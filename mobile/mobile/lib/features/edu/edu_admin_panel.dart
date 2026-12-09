@@ -11,6 +11,7 @@ import '../../widgets/brand.dart';
 import '../../widgets/states.dart';
 import '../auth/session.dart' show currentUserProvider;
 import '../guidance/contextual_help_sheet.dart';
+import '../guidance/tour_engine.dart';
 
 /// Structured Education Admin Panel (Task 7).
 /// Accessible only to authorized administrators/teachers.
@@ -154,7 +155,7 @@ class EduAdminPanelScreen extends ConsumerWidget {
         color: AppColors.goldDark,
         cards: [
           _AdminCard(
-            title: isEn ? 'Attendance Dashboard' : 'የተማሪዎች ክትትል ዳሽቦርድ',
+            title: isEn ? 'Attendance Dashboard' : 'የተማሪዎች ክትትል መከታተያ',
             subtitle: isEn ? 'Student attendance profiles & program performance' : 'የተማሪዎች ክትትል ዝርዝርና የውጤት ትንተና',
             icon: Icons.fact_check_outlined,
             route: '/edu/admin/attendance',
@@ -168,7 +169,7 @@ class EduAdminPanelScreen extends ConsumerWidget {
             permissions: const [Perm.educationReports, Perm.educationMarks, Perm.educationManage],
           ),
           _AdminCard(
-            title: isEn ? 'Marks Review' : 'የውጤት ማረጋገጫና ህትመት',
+            title: isEn ? 'Marks Review' : 'የውጤት ማረጋገጫና ይፋ ማድረጊያ',
             subtitle: isEn ? 'Review & publish official marks' : 'ውጤቶችን መርምረው ለተማሪዎች ይፋ ያድርጉ',
             icon: Icons.fact_check_rounded,
             route: '/edu/review',
@@ -180,6 +181,27 @@ class EduAdminPanelScreen extends ConsumerWidget {
             icon: Icons.feedback_outlined,
             route: '/edu/review?tab=complaints',
             permissions: const [Perm.educationView, Perm.educationManage],
+          ),
+          _AdminCard(
+            title: isEn ? 'Certificates' : 'የምስክር ወረቀቶች',
+            subtitle: isEn ? 'View, revoke & reissue certificates' : 'የምስክር ወረቀቶችን ይመልከቱ፣ ይሰርዙና እንደገና ይስጡ',
+            icon: Icons.workspace_premium_rounded,
+            route: '/edu/certificates',
+            permissions: const [Perm.educationCertify, Perm.educationManage],
+          ),
+          _AdminCard(
+            title: isEn ? 'Course Retakes' : 'የድጋሚ ፈተና ጥያቄዎች',
+            subtitle: isEn ? 'Approve or reject retake requests' : 'የድጋሚ ፈተና ጥያቄዎችን ይፈቅዱ ወይም ውድቅ ያድርጉ',
+            icon: Icons.replay_rounded,
+            route: '/edu/retakes',
+            permissions: const [Perm.educationMarks, Perm.educationAssessments, Perm.educationManage],
+          ),
+          _AdminCard(
+            title: isEn ? 'Academic Calendar' : 'የትምህርት ዘመን መቁጠሪያ',
+            subtitle: isEn ? 'Manage academic years, terms & levels' : 'የትምህርት ዘመናትን፣ ክፍለ ጊዜያትን እና ደረጃዎችን ያስተዳድሩ',
+            icon: Icons.calendar_month_rounded,
+            route: '/edu/admin/calendar',
+            permissions: const [Perm.educationCurriculum, Perm.educationManage],
           ),
         ],
       ),
@@ -256,6 +278,7 @@ class EduAdminPanelScreen extends ConsumerWidget {
       },
       child: PatternScaffold(
         appBar: AppBar(
+          key: TourKeys.eduAdminHeader,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () {
@@ -266,7 +289,7 @@ class EduAdminPanelScreen extends ConsumerWidget {
               }
             },
           ),
-          title: Text(isEn ? 'Education Admin Panel' : 'የትምህርት አስተዳደር ፓነል'),
+          title: Text(isEn ? 'Education Admin Panel' : 'የትምህርት አስተዳደር ማዕከል'),
           actions: const [
             ContextualHelpButton(screenRoute: '/edu/admin'),
           ],
@@ -434,6 +457,7 @@ class _AdminTileWidget extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
+        key: card.route == '/edu/content' ? TourKeys.eduAdminBtn : null,
         color: p.card,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(

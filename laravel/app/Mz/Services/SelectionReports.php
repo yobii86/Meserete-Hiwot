@@ -54,12 +54,21 @@ final class SelectionReports
         $cats = self::mezmurCategories($sel);
         $qb = DB::table('selection_results as r')->join('users as u', 'u.id', '=', 'r.user_id')->where('r.selection_id', $sel->id)
             ->select('r.*', 'u.full_name', 'u.member_no', 'u.member_group')->orderBy('u.member_no')->orderBy('u.full_name');
+        if (! empty($f['user_id'])) $qb->where('r.user_id', (int) $f['user_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+        }
         if (! empty($f['q'])) MemberIds::search($qb, $f['q']);
         $rows = [];
         foreach ($qb->get() as $r) {
             $comp = json_decode($r->components, true) ?: [];
             $result = self::result($r);
-            if (! empty($f['result']) && strtolower($result) !== $f['result']) continue;
+            if (! empty($f['result'])) {
+                $want = strtolower((string) $f['result']);
+                $norm = $want === 'qualified' ? 'pass' : ($want === 'not_qualified' ? 'fail' : $want);
+                if (strtolower($result) !== $norm) continue;
+            }
             $row = [
                 'applicant_id' => MemberIds::format($r->member_no, $r->member_group) ?? (string) $r->user_id,
                 'full_name' => $r->full_name,
@@ -67,11 +76,16 @@ final class SelectionReports
                 'result' => $final ? $result : "Provisional: $result",
                 'selection_status' => $final ? self::selectionStatus($r) : 'Pending final approval',
             ];
+            $matchedParticipation = empty($f['participation']);
             foreach ($cats as $c) {
                 $p = isset($comp[$c['key']]) ? self::participation($comp[$c['key']]) : 'pending';
+                if (! empty($f['participation']) && $p === $f['participation']) {
+                    $matchedParticipation = true;
+                }
                 $row['p_' . $c['key']] = self::PARTICIPATION[$p];
                 $row['s_' . $c['key']] = $comp[$c['key']]['points'] ?? null;
             }
+            if (! $matchedParticipation) continue;
             $rows[] = $row;
         }
         $layout = ($f['layout'] ?? 'wide') === 'long' ? 'long' : 'wide';

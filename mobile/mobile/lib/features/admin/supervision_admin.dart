@@ -50,6 +50,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ('mezmurs', l.reportMezmurs, Icons.library_music_outlined),
       ('attendance', l.reportAttendance, Icons.how_to_reg_outlined),
       ('borrowings', l.reportBorrowings, Icons.inventory_2_outlined),
+      ('inventory', l.isEn ? 'Inventory' : 'ንብረት ክምችት', Icons.warehouse_outlined),
+      ('inventory-fines', l.fines, Icons.request_quote_outlined),
       ('notifications', l.reportNotifications, Icons.notifications_none_rounded),
       if (me.can(Perm.auditLogsView)) ('admin-activity', l.reportAdminActivity, Icons.admin_panel_settings_outlined),
     ];
@@ -195,6 +197,53 @@ class _ReportView extends StatelessWidget {
               subtitle: '${o['phone']} · ${l.dueOn}: ${f.shortDate(Formatters.parseDateOnly(asStr(o['due_on'])))}',
               leading: const ListThumb(icon: Icons.warning_amber_rounded, active: true),
               onTap: () => context.push('/admin/borrowings/${o['id']}'),
+            ),
+        ]);
+      case 'inventory':
+        final items = asJsonList(data['items']);
+        final low = asJsonList(data['low_stock']);
+        children.addAll([
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.5,
+            children: [
+              StatTile(label: l.items, value: '${items.length}'),
+              StatTile(label: l.isEn ? 'Low Stock' : 'ዝቅተኛ ክምችት', value: '${low.length}', highlight: low.isNotEmpty),
+            ],
+          ),
+          SectionHeader(title: l.items),
+          for (final it in items.take(100))
+            TrackTile(
+              title: '${it['name']} (${it['code']})',
+              subtitle: '${it['tracking_mode']} · Avail: ${it['available_quantity']}/${it['quantity']} · Dmg: ${it['damaged_quantity']} · Lost: ${it['lost_quantity']}',
+              leading: const ListThumb(icon: Icons.inventory_2_outlined),
+            ),
+        ]);
+      case 'inventory-fines':
+        final sum = asJson(data['summary']);
+        final assessments = asJsonList(data['assessments']);
+        children.addAll([
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.2,
+            children: [
+              StatTile(label: 'Outstanding', value: f.money(asDouble(sum['outstanding_total']), 'ETB')),
+              StatTile(label: 'Paid', value: f.money(asDouble(sum['paid_total']), 'ETB')),
+              StatTile(label: 'Waived', value: f.money(asDouble(sum['waived_total']), 'ETB')),
+            ],
+          ),
+          SectionHeader(title: l.fines),
+          for (final a in assessments.take(100))
+            TrackTile(
+              title: '${a['user_name']} — ${a['fine_type']} (${a['reference']})',
+              subtitle: 'Bal: ${f.money(asDouble(a['remaining_balance']), 'ETB')} · ${a['status']}',
+              leading: const ListThumb(icon: Icons.request_quote_outlined),
             ),
         ]);
       case 'notifications':

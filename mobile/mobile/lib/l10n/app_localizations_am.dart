@@ -36,7 +36,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get ok => 'እሺ';
 
   @override
-  String get cancel => 'ይቅር';
+  String get cancel => 'ተወው';
 
   @override
   String get save => 'አስቀምጥ';
@@ -126,7 +126,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get deleted => 'ተሰርዟል';
 
   @override
-  String get done => 'ተጠናቋል';
+  String get done => 'ጨርስ';
 
   @override
   String get deleteConfirm => 'ይህን መሰረዝ ይፈልጋሉ? ይህ ተግባር ሊቀለበስ አይችልም።';
@@ -193,7 +193,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get errorSessionExpired => 'ክፍለ ጊዜዎ አብቅቷል። እባክዎ እንደገና ይግቡ።';
 
   @override
-  String get errorOffline => 'ከመስመር ውጭ ነዎት';
+  String get errorOffline => 'ያለ ኢንተርኔት ነዎት';
 
   @override
   String get errorTooMany => 'በጣም ብዙ ሙከራዎች ተደርገዋል። ትንሽ ቆይተው ይሞክሩ።';
@@ -468,7 +468,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String syncPendingLogoutBody(int count) {
-    return 'ከመስመር ውጭ የተመዘገቡ $count መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።';
+    return 'ያለ ኢንተርኔት የተመዘገቡ $count መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።';
   }
 
   @override
@@ -479,7 +479,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String syncDiscardConfirmBody(int count) {
-    return 'በእርግጥ $count ያልተመሳሰሉ ከመስመር ውጭ የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።';
+    return 'በእርግጥ $count ያልተመሳሰሉ ያለ ኢንተርኔት የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።';
   }
 
   @override
@@ -563,7 +563,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get offlineBanner => 'ከመስመር ውጭ ነዎት — የወረዱ መዝሙሮች ይገኛሉ';
+  String get offlineBanner => 'ያለ ኢንተርኔት ነዎት — የወረዱ መዝሙሮች ይገኛሉ';
 
   @override
   String offlineBannerWithSync(String time, int count) {
@@ -573,12 +573,12 @@ class AppLocalizationsAm extends AppLocalizations {
       other: '$count ያልተላኩ ለውጦች',
       one: '1 ያልተላከ ለውጥ',
     );
-    return 'ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው $time · $_temp0';
+    return 'ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው $time · $_temp0';
   }
 
   @override
   String offlineBannerNoPending(String time) {
-    return 'ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው $time';
+    return 'ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው $time';
   }
 
   @override
@@ -589,7 +589,7 @@ class AppLocalizationsAm extends AppLocalizations {
       other: '$count ያልተላኩ ለውጦች',
       one: '1 ያልተላከ ለውጥ',
     );
-    return 'ከመስመር ውጭ · $_temp0';
+    return 'ያለ ኢንተርኔት · $_temp0';
   }
 
   @override
@@ -627,7 +627,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get needsConnection => 'ኢንተርኔት ያስፈልጋል';
 
   @override
-  String get offlineNotCached => 'ወደፊት ከመስመር ውጭ ለመጠቀም አልተቀመጠም';
+  String get offlineNotCached => 'ወደፊት ያለ ኢንተርኔት ለመጠቀም አልተቀመጠም';
 
   @override
   String get notAvailableForAccount => 'ለመለያዎ አይፈቀድም';
@@ -705,7 +705,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get downloadLyricsOnly => 'ግጥሙን ብቻ አውርድ';
 
   @override
-  String get offlineCopy => 'ከመስመር ውጭ ቅጂ';
+  String get offlineCopy => 'ያለ ኢንተርኔት ቅጂ';
 
   @override
   String get nowPlaying => 'በመጫወት ላይ';
@@ -757,7 +757,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get clearRecent => 'አጽዳ';
 
   @override
-  String get searchOfflineNote => 'ከመስመር ውጭ — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል';
+  String get searchOfflineNote => 'ያለ ኢንተርኔት — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል';
 
   @override
   String get searchPrompt => 'የመዝሙር ርዕስ ወይም የግጥም ቃል ይጻፉ';
@@ -795,10 +795,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get removeAllDownloads => 'ሁሉንም ውርዶች አስወግድ';
 
   @override
-  String get confirmRemoveDownload => 'ይህን ውርድ ማስወገድ ይፈልጋሉ?';
+  String get confirmRemoveDownload => 'ይህን የወረደ ፋይል ማጥፋት ይፈልጋሉ?';
 
   @override
-  String get confirmRemoveAllDownloads => 'ሁሉንም ውርዶች ማስወገድ ይፈልጋሉ?';
+  String get confirmRemoveAllDownloads => 'የወረዱትን ሁሉ ማጥፋት ይፈልጋሉ?';
 
   @override
   String get staleDownload => 'አዲስ ስሪት አለ — እንደገና ያውርዱ';
@@ -1012,7 +1012,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get aboutBody =>
-      'መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ከመስመር ውጭ ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።';
+      'መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ያለ ኢንተርኔት ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።';
 
   @override
   String get version => 'እትም';
@@ -1021,7 +1021,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profile => 'መገለጫ';
 
   @override
-  String get editProfile => 'መገለጫ አስተካክል';
+  String get editProfile => 'የግል መረጃ አስተካክል';
 
   @override
   String get myAttendance => 'የተገኘሁባቸው ፕሮግራሞች';
@@ -1030,7 +1030,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get myBorrowings => 'የተዋስኳቸው እቃዎች';
 
   @override
-  String get adminPanel => 'የአስተዳዳሪ ፓነል';
+  String get adminPanel => 'የአስተዳዳሪ ማዕከል';
 
   @override
   String get profileSaved => 'መገለጫ ተቀምጧል';
@@ -1208,7 +1208,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get admin => 'አስተዳደር';
 
   @override
-  String get dashboard => 'ዳሽቦርድ';
+  String get dashboard => 'ዋና መቆጣጠሪያ';
 
   @override
   String get users => 'ተጠቃሚዎች';
@@ -1256,7 +1256,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get permissions => 'ፈቃዶች';
 
   @override
-  String get systemSettings => 'የሲስተም ማስተካከያ';
+  String get systemSettings => 'የሥርዓት ቅንብሮች';
 
   @override
   String get totalUsers => 'ጠቅላላ ተጠቃሚዎች';
@@ -1397,7 +1397,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get devLoginRejected => 'ውድቅ ተደርጓል';
 
   @override
-  String get devReset => 'ዳግም ተጀምሯል';
+  String get devReset => 'ዳግም አስጀምር';
 
   @override
   String get devForceLogout => 'እንዲወጣ ተደርጓል';
@@ -2064,7 +2064,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get perm_admins_manage => 'አስተዳዳሪዎችን ማስተዳደር';
 
   @override
-  String get perm_settings_manage => 'የሲስተም ማስተካከያ';
+  String get perm_settings_manage => 'የሥርዓት ቅንብሮች';
 
   @override
   String get reminderSettings => 'የማስታወሻ ማስተካከያ';
@@ -2085,13 +2085,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get notificationRetention => 'የተነበቡ ማሳወቂያዎች የሚቆዩበት (ቀን)';
 
   @override
-  String get systemLogin => 'የሲስተም መግቢያ';
+  String get systemLogin => 'የሥርዓት መግቢያ';
 
   @override
   String get totpCode => 'የማረጋገጫ ኮድ (6 አሃዝ)';
 
   @override
-  String get systemConsole => 'የሲስተም ቁጥጥር';
+  String get systemConsole => 'የሥርዓት መቆጣጠሪያ';
 
   @override
   String get hiddenEntries => 'የተደበቁ መዝገቦች';
@@ -2118,7 +2118,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get act_login_failed => 'መግባት አልተሳካም';
 
   @override
-  String get act_logout => 'ወጣ';
+  String get act_logout => 'ከመተግበሪያው ወጣ';
 
   @override
   String get act_password_change => 'ፒን ቀየረ';
@@ -2127,7 +2127,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get act_password_reset => 'ፒን መለሰ';
 
   @override
-  String get act_profile_update => 'መገለጫ አስተካከለ';
+  String get act_profile_update => 'የግል መረጃውን አስተካከለ';
 
   @override
   String get act_device_change => 'መሣሪያ ተቀየረ';
@@ -2154,10 +2154,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get act_download => 'አወረደ';
 
   @override
-  String get act_download_remove => 'ውርድ አስወገደ';
+  String get act_download_remove => 'የወረደውን አጠፋ';
 
   @override
-  String get act_offline_access => 'ከመስመር ውጭ ተጠቀመ';
+  String get act_offline_access => 'ያለ ኢንተርኔት ተጠቀመ';
 
   @override
   String get act_program_view => 'ፕሮግራም አየ';
@@ -3055,7 +3055,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get eduStudents => 'ተማሪዎች';
 
   @override
-  String get eduAssessments => 'የውጤት መግቢያ';
+  String get eduAssessments => 'ውጤት ማስገቢያ';
 
   @override
   String get eduGroupMembers => 'የቡድኑ አባላት';
@@ -3422,7 +3422,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String choirSelectAs(String type) {
-    return 'እንደ «$type» ምረጥ';
+    return 'ለ«$type» ምረጥ';
   }
 
   @override
@@ -3513,17 +3513,17 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get savedOffline => 'ከመስመር ውጭ ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል';
+  String get savedOffline => 'ያለ ኢንተርኔት ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል';
 
   @override
   String get attendanceOfflineNote =>
-      'ከመስመር ውጭ ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።';
+      'ያለ ኢንተርኔት ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።';
 
   @override
   String get pendingSync => 'ለመላክ በመጠባበቅ ላይ';
 
   @override
-  String get borrowingSavedOffline => 'ውሰቱ ከመስመር ውጭ ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል';
+  String get borrowingSavedOffline => 'ውሰቱ ያለ ኢንተርኔት ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል';
 
   @override
   String offlineChangeRejected(String what, String error) {
@@ -3531,16 +3531,16 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get syncWhatAttendance => 'ከመስመር ውጭ የተመዘገበው መገኘት';
+  String get syncWhatAttendance => 'ያለ ኢንተርኔት የተመዘገበው መገኘት';
 
   @override
-  String get syncWhatClassAttendance => 'ከመስመር ውጭ የተመዘገበው የክፍል መገኘት';
+  String get syncWhatClassAttendance => 'ያለ ኢንተርኔት የተመዘገበው የክፍል መገኘት';
 
   @override
-  String get syncWhatBorrowing => 'ከመስመር ውጭ የተመዘገበው ውሰት';
+  String get syncWhatBorrowing => 'ያለ ኢንተርኔት የተመዘገበው ውሰት';
 
   @override
-  String get syncWhatReturn => 'ከመስመር ውጭ የተመዘገበው መመለስ';
+  String get syncWhatReturn => 'ያለ ኢንተርኔት የተመዘገበው መመለስ';
 
   @override
   String get syncWhatReminder => 'የማስታወሻ ለውጥ';
@@ -5329,14 +5329,14 @@ class AppLocalizationsAm extends AppLocalizations {
   String get pmDeleteTaskConfirm => 'ይህን ተግባር መሰረዝ ይፈልጋሉ?';
 
   @override
-  String get pmOfflineQueued => 'ከመስመር ውጭ ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል';
+  String get pmOfflineQueued => 'ያለ ኢንተርኔት ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል';
 
   @override
   String get pmWaitingSync => 'ለመላክ በመጠባበቅ ላይ';
 
   @override
   String get pmSyncConflict =>
-      'ተግባሩ በሌላ ሰው ተቀይሯል፤ ከመስመር ውጭ ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።';
+      'ተግባሩ በሌላ ሰው ተቀይሯል፤ ያለ ኢንተርኔት ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።';
 
   @override
   String get syncWhatTask => 'የተግባር ለውጥ';
@@ -5363,7 +5363,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get pmFilterCompletion => 'የማጠናቀቂያ መጠን';
 
   @override
-  String get pmApply => 'ተግብር';
+  String get pmApply => 'አሳይ';
 
   @override
   String get pmClearFilters => 'ማጣሪያዎችን አጽዳ';
@@ -5919,7 +5919,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get adminGroupPromotion => 'የማስተዋወቅ አስተዳደር';
 
   @override
-  String get adminGroupAdministration => 'የአስተዳደር አስተዳደር';
+  String get adminGroupAdministration => 'አጠቃላይ አስተዳደር';
 
   @override
   String get eduManageCourses => 'ኮርሶች';
@@ -6040,7 +6040,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String fApply(String count) {
-    return 'ተግብር ($count)';
+    return 'አሳይ ($count)';
   }
 
   @override
@@ -6249,11 +6249,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get errMemberNotFound =>
-      'አባሉ አልተገኘም። ከመስመር ውጭ ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።';
+      'አባሉ አልተገኘም። ያለ ኢንተርኔት ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።';
 
   @override
   String get attOfflineChecked =>
-      'ከመስመር ውጭ ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።';
+      'ያለ ኢንተርኔት ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።';
 
   @override
   String get attNoMembersFound => 'ምንም አባል አልተገኘም';
@@ -6311,7 +6311,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get adminGroupProjects => 'የፕሮጀክትና ተግባር አስተዳደር';
 
   @override
-  String get adminGroupReports => 'ሪፖርትና ኦዲት';
+  String get adminGroupReports => 'ሪፖርትና ምርመራ';
 
   @override
   String eduCourseProgress(String p) {
@@ -6605,7 +6605,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get permissionCancelExcuseHint =>
-      'በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» አቴንዳንስ ይወገዳል፣ አባሉም ይነገራቸዋል።';
+      'በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» ክትትል ይወገዳል፣ አባሉም ይነገራቸዋል።';
 
   @override
   String get permissionCancelled => 'ተሰርዟል';
@@ -6617,7 +6617,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get wedManualSelectionHint =>
-      'ተሳታፊዎች በእጅ ይመረጣሉ፤ የአቴንዳንስ ወይም የፈተና መስፈርት የለም።';
+      'ተሳታፊዎች በእጅ ይመረጣሉ፤ የክትትል ወይም የፈተና መስፈርት የለም።';
 
   @override
   String wedReviewTitle(String n) {
@@ -6648,7 +6648,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get itemCategoryNew => 'አዲስ ምድብ';
 
   @override
-  String get itemCategoryEdit => 'ምድብ አርትዕ';
+  String get itemCategoryEdit => 'ምድብ አስተካክል';
 
   @override
   String get itemCategoryNameAm => 'የምድብ ስም (አማርኛ)';
@@ -6688,7 +6688,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get eaAmendReason => 'የማስተካከያው ምክንያት (ግዴታ)';
 
   @override
-  String get eaApproveAndPublish => 'አጽድቅ እና አትም';
+  String get eaApproveAndPublish => 'አጽድቅና ይፋ አድርግ';
 
   @override
   String get eaApproveConfirm => 'የቀረቡት ውጤቶች ይጽደቁ?';
@@ -6815,7 +6815,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get eaJMarkApproved => 'ውጤት ጸድቋል';
 
   @override
-  String get eaJMarkPublished => 'ውጤት ታትሟል';
+  String get eaJMarkPublished => 'ውጤት ይፋ ሆኗል';
 
   @override
   String get eaJMarkRejected => 'ውጤት ለማስተካከያ ተመልሷል';
@@ -7017,7 +7017,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get eaSubjects => 'ትምህርቶች';
 
   @override
-  String get eaSubmitMarks => 'ለማጽደቅ አቅርብ';
+  String get eaSubmitMarks => 'ለማጽደቅ ላክ';
 
   @override
   String get eaSubmitMarksConfirm =>
@@ -7055,7 +7055,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String eaPublishApproved(int n) {
-    return 'የጸደቁትን አትም ($n)';
+    return 'የጸደቁትን ይፋ አድርግ ($n)';
   }
 
   @override
@@ -7349,7 +7349,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get elListen => 'ያዳምጡ';
 
   @override
-  String get elMarkDone => 'እንዳጠናቀቅሁ ምልክት አድርግ';
+  String get elMarkDone => 'አጠናቅቄያለሁ';
 
   @override
   String get elMarkNotDone => 'እንዳላጠናቀቅሁ መልስ';
@@ -7376,7 +7376,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get elLessonProgress => 'የትምህርት እድገት';
 
   @override
-  String get elPublishedResults => 'የታተሙ ውጤቶች';
+  String get elPublishedResults => 'ይፋ የሆኑ ውጤቶች';
 
   @override
   String get elPending => 'በመጠባበቅ ላይ';
@@ -7557,7 +7557,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተማሪዎች ፈተናውን ስለጀመሩ ጥያቄዎችና የውጤት ደንቦች መቀየር አይችሉም። የመዝጊያ ቀን፣ መመሪያና ሁኔታ ግን ይቀየራሉ።';
 
   @override
-  String get elPublish => 'አትም';
+  String get elPublish => 'ይፋ አድርግ';
 
   @override
   String get elCloseQuiz => 'ዝጋ';
@@ -7999,7 +7999,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get errCaptureTooOld =>
-      'ይህ ከመስመር ውጭ የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።';
+      'ይህ ያለ ኢንተርኔት የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።';
 
   @override
   String get errOutsideOccurrence => 'የደረሱበት ሰዓት በፕሮግራሙ ሰዓት ውስጥ መሆን አለበት።';
@@ -8012,7 +8012,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get errLocalDataUnreadable =>
-      'በዚህ ስልክ ከመስመር ውጭ የተቀመጠው መረጃ ሊነበብ አልቻለም።';
+      'በዚህ ስልክ ያለ ኢንተርኔት የተቀመጠው መረጃ ሊነበብ አልቻለም።';
 
   @override
   String get attSentToHr => 'እንደተያዘ ሊመዘገብ ስላልቻለ ለሰው ሀብት ክፍል ግምገማ ተቀምጧል።';
@@ -8090,7 +8090,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get attStartedOffline => 'በዚህ ስልክ ከመስመር ውጭ ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል';
+  String get attStartedOffline => 'በዚህ ስልክ ያለ ኢንተርኔት ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል';
 
   @override
   String get attOnlyTakerRecords => 'ይህን መዝገብ የሚመዘግበው የተመደበው መዝጋቢ ብቻ ነው።';
@@ -8125,11 +8125,11 @@ class AppLocalizationsAm extends AppLocalizations {
   String get attSignatureRequiredShort => 'ሲመዘገብ ይፈርማል';
 
   @override
-  String get attConflicts => 'የሚገመገሙ ከመስመር ውጭ መዝገቦች';
+  String get attConflicts => 'የሚገመገሙ ያለ ኢንተርኔት መዝገቦች';
 
   @override
   String get attConflictsHint =>
-      'አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ከመስመር ውጭ ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።';
+      'አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ያለ ኢንተርኔት ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።';
 
   @override
   String get attConflictsEmpty => 'የሚገመገም የለም';
@@ -8294,7 +8294,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get eduVersion => 'ስሪት';
 
   @override
-  String get eduPublishAt => 'የሚታተምበት ቀን/ሰዓት';
+  String get eduPublishAt => 'ይፋ የሚሆንበት ቀን/ሰዓት';
 
   @override
   String get eduLatePolicy => 'ዘግይተው የሚቀርቡ';
@@ -8421,7 +8421,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libFavorite => 'ተወዳጅ';
 
   @override
-  String get libAddToFavorites => 'ወደ ተወዳጆች አክል';
+  String get libAddToFavorites => 'ወደ ተወዳጆች ጨምር';
 
   @override
   String get libRemoveFromFavorites => 'ከተወዳጆች አስወጣ';
@@ -8496,7 +8496,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libBorrower => 'ተበዳሪ';
 
   @override
-  String get libSelectBorrower => 'ተበዳሪ ምረጥ';
+  String get libSelectBorrower => 'ተዋሽ ምረጥ';
 
   @override
   String get libCopyCode => 'የቅጂ ኮድ';
@@ -8571,7 +8571,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libCopyNotFound => 'ይህ የመጽሐፍ ቅጂ አልተገኘም';
 
   @override
-  String get libDownloadToReadOffline => 'ከመስመር ውጭ ለማንበብ ያውርዱ';
+  String get libDownloadToReadOffline => 'ያለ ኢንተርኔት ለማንበብ ያውርዱ';
 
   @override
   String get elAttemptsExhausted => 'የፈተና ሙከራ ገደብ ተጠናቋል';

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../core/l10n/l10n.dart';
 import '../core/providers.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/formatters.dart';
 import '../services/sync_service.dart';
 import '../services/sync_status.dart';
 
@@ -21,7 +21,7 @@ class SyncStatusIndicator extends ConsumerWidget {
     final status = ref.read(syncStatusProvider);
     final online = ref.read(isOnlineProvider);
     final timeStr = status.lastSuccessfulSync != null
-        ? DateFormat('HH:mm').format(status.lastSuccessfulSync!.toLocal())
+        ? Formatters(l, Localizations.localeOf(context).languageCode).ethiopianTime(status.lastSuccessfulSync)
         : (isEn ? 'Not yet' : 'እስካሁን አልተመሳሰለም');
 
     showModalBottomSheet<void>(
@@ -49,7 +49,7 @@ class SyncStatusIndicator extends ConsumerWidget {
                         Text(
                           online
                               ? (isEn ? 'Connected (Online)' : 'መስመር ላይ (ኢንተርኔት አለ)')
-                              : (isEn ? 'Offline Mode' : 'ከመስመር ውጭ (ያለ ኢንተርኔት)'),
+                              : (isEn ? 'Offline Mode' : 'ያለ ኢንተርኔት ሁነታ'),
                           style: ctx.serif(18, weight: FontWeight.w600),
                         ),
                         Text(

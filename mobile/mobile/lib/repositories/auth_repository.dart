@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 
@@ -45,12 +47,48 @@ class AuthRepository {
   }
 
   /// New accounts are created "pending": nothing is stored locally until an admin approves and the user signs in.
-  Future<void> register({required String fullName, required String phone, String? email, required String password, Json extra = const {}}) async {
+  Future<void> register({
+    required String fullName,
+    required String phone,
+    String? email,
+    required String password,
+    Json extra = const {},
+    String? photoPath,
+    Uint8List? photoBytes,
+    String? photoName,
+  }) async {
     final d = await _device();
+    final trimmedEmail = (email?.trim().isEmpty ?? true) ? null : email!.trim();
+    if (photoPath != null && photoPath.isNotEmpty) {
+      final fields = <String, dynamic>{
+        'full_name': fullName.trim(),
+        'phone': phone.trim(),
+        if (trimmedEmail != null) 'email': trimmedEmail,
+        'pin': password,
+        'device_id': d.id,
+        'device_name': d.name,
+      };
+      for (final entry in extra.entries) {
+        if (entry.value == null) continue;
+        fields[entry.key] = entry.key == 'profile' && entry.value is Map
+            ? jsonEncode(entry.value)
+            : entry.value;
+      }
+      await _api.upload<Json>(
+        '/auth/register',
+        filePath: photoPath,
+        fileBytes: photoBytes,
+        filename: photoName,
+        fileField: 'photo',
+        fields: fields,
+        parse: asJson,
+      );
+      return;
+    }
     await _api.post<Json>('/auth/register', body: {
       'full_name': fullName.trim(),
       'phone': phone.trim(),
-      'email': (email?.trim().isEmpty ?? true) ? null : email!.trim(),
+      'email': trimmedEmail,
       'pin': password, // every account's secret is a PIN of 4 to 6 digits
       'device_id': d.id,
       'device_name': d.name,

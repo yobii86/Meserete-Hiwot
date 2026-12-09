@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 // Media Migration & In-App PDF Rendering
-Route::prefix('admin/media-migration')->middleware('mz')->group(function () {
+Route::prefix('admin/media-migration')->middleware(['mz', 'mz:any,settings.manage,mezmurs.manage,library.manage'])->group(function () {
     Route::get('summary', function () {
         return Http::ok(MediaMigration::summary());
     });
@@ -37,20 +37,26 @@ Route::prefix('admin/media-migration')->middleware('mz')->group(function () {
     });
 });
 
-Route::prefix('pdf')->group(function () {
+Route::prefix('pdf')->middleware('mz')->group(function () {
     /**
      * Get list of pre-rendered WebP pages for a document.
      * If pages are not yet rendered, automatically generates them.
      */
     Route::get('document/{type}/{id}/pages', function (string $type, int $id) {
         $type = strtolower($type);
+        $auth = Ctx::auth();
 
         $pdfPath = null;
         $visibility = 'private';
         $storageSubfolder = 'pdf_pages/' . $type . '_' . $id;
 
         if ($type === 'item' || $type === 'book') {
-            $book = DB::table('items')->where('id', $id)->whereNull('deleted_at')->first();
+            $book = \Illuminate\Support\Facades\Schema::hasTable('books')
+                ? DB::table('books')->where('id', $id)->whereNull('deleted_at')->first()
+                : null;
+            if (! $book) {
+                $book = DB::table('items')->where('id', $id)->whereNull('deleted_at')->first();
+            }
             if (! $book || ! $book->file_path) {
                 throw ApiError::notFound('DOCUMENT_NOT_FOUND', 'Book PDF not found');
             }
@@ -61,6 +67,9 @@ Route::prefix('pdf')->group(function () {
             $mag = DB::table('edu_magazines')->where('id', $id)->whereNull('deleted_at')->first();
             if (! $mag || ! $mag->pdf_path) {
                 throw ApiError::notFound('DOCUMENT_NOT_FOUND', 'Magazine PDF not found');
+            }
+            if (($mag->status ?? 'published') !== 'published' && ! $auth->can('education.content') && ! $auth->can('education.manage')) {
+                throw ApiError::forbidden('FORBIDDEN', 'Magazine is not published');
             }
             $pdfPath = $mag->pdf_path;
             $visibility = 'public';
@@ -150,6 +159,10 @@ Route::prefix('pdf')->group(function () {
      * Trigger manual re-rendering of PDF document pages.
      */
     Route::post('document/{type}/{id}/render', function (string $type, int $id) {
+        $auth = Ctx::auth();
+        if (! $auth->can('library.manage') && ! $auth->can('education.content') && ! $auth->can('education.manage') && ! $auth->can('settings.manage')) {
+            throw ApiError::forbidden('FORBIDDEN', 'Permission required to render PDF pages');
+        }
         $type = strtolower($type);
         if ($type === 'book') $type = 'item';
         if ($type === 'edu_magazine') $type = 'magazine';
@@ -159,7 +172,12 @@ Route::prefix('pdf')->group(function () {
         $storageSubfolder = 'pdf_pages/' . $type . '_' . $id;
 
         if ($type === 'item') {
-            $book = DB::table('items')->where('id', $id)->whereNull('deleted_at')->first();
+            $book = \Illuminate\Support\Facades\Schema::hasTable('books')
+                ? DB::table('books')->where('id', $id)->whereNull('deleted_at')->first()
+                : null;
+            if (! $book) {
+                $book = DB::table('items')->where('id', $id)->whereNull('deleted_at')->first();
+            }
             if (! $book || ! $book->file_path) throw ApiError::notFound();
             $pdfPath = $book->file_path;
             $visibility = 'private';

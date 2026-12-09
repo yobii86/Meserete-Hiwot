@@ -1228,6 +1228,7 @@ class _EduLessonEditorScreenState extends ConsumerState<EduLessonEditorScreen> {
   final _notes = TextEditingController();
   final _minutes = TextEditingController();
   bool _requiresQuiz = false;
+  bool _isLocked = false;
   String _status = 'draft';
   int? _unit;
   int? _subjectId;
@@ -1275,6 +1276,7 @@ class _EduLessonEditorScreenState extends ConsumerState<EduLessonEditorScreen> {
         _minutes.text = asInt(x['est_minutes'])?.toString() ?? '';
         _status = asStr(x['status']) ?? 'draft';
         _requiresQuiz = asBool(x['requires_quiz']);
+        _isLocked = asBool(x['is_locked']);
         _unit = asInt(x['unit_id']) ?? widget.unitId;
         _materials = asJsonList(x['materials']);
         _quizzes = asJsonList(x['quizzes']);
@@ -1470,6 +1472,26 @@ class _EduLessonEditorScreenState extends ConsumerState<EduLessonEditorScreen> {
                     items: [for (final s in const ['draft', 'published', 'archived']) DropdownMenuItem(value: s, child: Text(_statusLabel(l, s)))],
                     onChanged: (v) => setState(() => _status = v ?? 'draft'),
                   ),
+                  if (_lessonId != null) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile.adaptive(
+                      value: _isLocked,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(isEn ? 'Lock Lesson Access' : 'ትምህርቱን ቆልፍ (Lock Lesson)'),
+                      subtitle: Text(isEn ? 'Prevents students from opening lesson or materials' : 'ተማሪዎች ትምህርቱን እና ፋይሎቹን እንዳይከፍቱ ይከለክላል'),
+                      onChanged: (v) async {
+                        final res = await runWithProgress(
+                          context,
+                          () => ref.read(eduRepositoryProvider).setLessonLock(_lessonId!, v),
+                          success: l.saved,
+                        );
+                        if (res != null && mounted) {
+                          setState(() => _isLocked = v);
+                          ref.invalidate(eduLessonProvider(_lessonId!));
+                        }
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

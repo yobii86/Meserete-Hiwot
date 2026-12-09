@@ -1085,7 +1085,7 @@ class _EduMarksExportSheetState extends ConsumerState<EduMarksExportSheet> {
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 16, 20, 20), children: [
         Row(children: [
           Expanded(child: Text(l.eaMarksExport, style: context.serif(19))),
-          ReportExportButton(kind: 'education-marks', filters: _filters),
+          ReportExportButton(kind: 'education-marks', filters: _filters, showFilterSheet: false),
         ]),
         const SizedBox(height: 10),
         DropdownButtonFormField<int?>(

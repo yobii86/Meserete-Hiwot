@@ -15,6 +15,9 @@ Route::prefix('import')->middleware('mz')->group(function () {
         'mezmurs' => ['mezmurs.create', 'mezmurs', 'mezmurs-template.txt', 'text/plain'],
         'categories' => ['categories.manage', 'categories', 'categories-template.csv', 'text/csv'],
         'users' => ['users.create', 'users', 'users-template.csv', 'text/csv'],
+        'items' => ['items.manage', 'items', 'items-template.csv', 'text/csv'],
+        'assets' => ['items.manage', 'assets', 'assets-template.csv', 'text/csv'],
+        'stock_receipts' => ['items.manage', 'stockReceipts', 'stock-receipts-template.csv', 'text/csv'],
     ];
     $kindOf = function (string $kind) use ($kinds): array {
         $k = $kinds[$kind] ?? null;

@@ -15,6 +15,7 @@ import '../../../widgets/dialogs.dart';
 import '../../../widgets/states.dart';
 import '../../../widgets/typed_picker.dart';
 import '../../auth/session.dart';
+import '../../guidance/contextual_help_sheet.dart';
 
 final classroomAssignmentsProvider = FutureProvider.autoDispose.family<List<Json>, int?>(
   (ref, courseId) => ref.watch(eduRepositoryProvider).classroomAssignments(courseId: courseId),
@@ -30,6 +31,10 @@ final teacherAssignmentsProvider = FutureProvider.autoDispose.family<List<Json>,
 
 final assignmentSubmissionsProvider = FutureProvider.autoDispose.family<List<Json>, int>(
   (ref, assignmentId) => ref.watch(eduRepositoryProvider).classroomSubmissions(assignmentId),
+);
+
+final _assignOverviewProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(eduRepositoryProvider).overview(),
 );
 
 /// Main assignments screen providing student dashboard and teacher management.
@@ -50,10 +55,14 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
     final l = context.l10n;
     final isEn = l.isEn;
     final session = ref.watch(sessionProvider);
+    final overviewAsync = ref.watch(_assignOverviewProvider);
+    final teachesCourse = overviewAsync.asData?.value != null &&
+        asJsonList(overviewAsync.asData!.value['teaching']).isNotEmpty;
     final canTeach = session is SignedIn &&
         (session.user.can(Perm.educationManage) ||
             session.user.can(Perm.educationContent) ||
-            session.user.isSuperAdmin);
+            session.user.isSuperAdmin ||
+            teachesCourse);
 
     if (canTeach && _tabController == null) {
       _tabController = TabController(length: 2, vsync: this);
@@ -62,12 +71,13 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
     return PatternScaffold(
       appBar: AppBar(
         title: Text(l.elAssignments),
+        actions: const [ContextualHelpButton(screenRoute: '/edu/assignments')],
         bottom: canTeach && _tabController != null
             ? TabBar(
                 controller: _tabController,
                 indicatorColor: AppColors.gold,
-                labelColor: AppColors.goldLight,
-                unselectedLabelColor: Colors.white70,
+                labelColor: context.palette.text,
+                unselectedLabelColor: context.palette.muted,
                 tabs: [
                   Tab(text: isEn ? 'My Work' : 'የእኔ ሥራዎች', icon: const Icon(Icons.assignment_outlined, size: 18)),
                   Tab(text: isEn ? 'Teacher Desk' : 'የአስተማሪ ክፍል', icon: const Icon(Icons.rate_review_outlined, size: 18)),
@@ -384,7 +394,12 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
                                 label: Text(l.elSubmissions),
                                 onPressed: () => _viewSubmissionsModal(context, id, title),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 4),
+                              IconButton(
+                                tooltip: l.edit,
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                onPressed: () => _createAssignmentDialog(context, existing: a),
+                              ),
                               IconButton(
                                 tooltip: l.delete,
                                 icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger, size: 20),
@@ -412,14 +427,15 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
     );
   }
 
-  Future<void> _createAssignmentDialog(BuildContext context) async {
+  Future<void> _createAssignmentDialog(BuildContext context, {Json? existing}) async {
     final l = context.l10n;
     final isEn = l.isEn;
-    final titleCtrl = TextEditingController();
-    final instructionsCtrl = TextEditingController();
-    final scoreCtrl = TextEditingController(text: '100');
-    int selectedGrade = 1;
-    bool publishNow = true;
+    final isEdit = existing != null;
+    final titleCtrl = TextEditingController(text: asStr(existing?['title']) ?? '');
+    final instructionsCtrl = TextEditingController(text: asStr(existing?['instructions']) ?? '');
+    final scoreCtrl = TextEditingController(text: existing == null ? '100' : '${asDouble(existing['max_score'], 100)}'.replaceAll(RegExp(r'\.0+$'), ''));
+    int selectedGrade = asInt(existing?['grade']) ?? 1;
+    bool publishNow = existing == null ? true : asStr(existing['status']) == 'published';
 
     await showModalBottomSheet<void>(
       context: context,
@@ -434,7 +450,7 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l.elCreateAssignment, style: ctx.serif(17, weight: FontWeight.w700)),
+                  Text(isEdit ? (isEn ? 'Edit Assignment' : 'የቤት ሥራ አርም') : l.elCreateAssignment, style: ctx.serif(17, weight: FontWeight.w700)),
                   const SizedBox(height: 14),
                   TextField(
                     controller: titleCtrl,
@@ -501,20 +517,23 @@ class _EduAssignmentsScreenState extends ConsumerState<EduAssignmentsScreen> wit
                         return;
                       }
                       Navigator.pop(ctx);
+                      final body = <String, dynamic>{
+                        'title': title,
+                        'instructions': instructionsCtrl.text.trim().isEmpty ? null : instructionsCtrl.text.trim(),
+                        'grade': selectedGrade,
+                        'max_score': double.tryParse(scoreCtrl.text.trim()) ?? 100.0,
+                        'status': publishNow ? 'published' : 'draft',
+                      };
                       await runWithProgress(
                         context,
-                        () => ref.read(eduRepositoryProvider).createClassroomAssignment({
-                          'title': title,
-                          'instructions': instructionsCtrl.text.trim().isEmpty ? null : instructionsCtrl.text.trim(),
-                          'grade': selectedGrade,
-                          'max_score': double.tryParse(scoreCtrl.text.trim()) ?? 100.0,
-                          'status': publishNow ? 'published' : 'draft',
-                        }),
+                        () => isEdit
+                            ? ref.read(eduRepositoryProvider).updateClassroomAssignment(asIntOr(existing['id']), body)
+                            : ref.read(eduRepositoryProvider).createClassroomAssignment(body),
                       );
                       ref.invalidate(teacherAssignmentsProvider(widget.courseId));
                       ref.invalidate(classroomAssignmentsProvider(widget.courseId));
                     },
-                    child: Text(isEn ? 'Create Assignment' : 'የቤት ሥራውን ፍጠር'),
+                    child: Text(isEdit ? l.save : (isEn ? 'Create Assignment' : 'የቤት ሥራውን ፍጠር')),
                   ),
                 ],
               ),
@@ -954,15 +973,16 @@ class _EduAssignmentDetailScreenState extends ConsumerState<EduAssignmentDetailS
     final ok = await showConfirm(context, isEn ? 'Submit assignment response?' : 'የቤት ሥራውን ማስረከብ ይፈልጋሉ?');
     if (!ok || !context.mounted) return;
 
-    await runWithProgress(
+    final res = await runWithProgress(
       context,
       () => ref.read(eduRepositoryProvider).submitClassroomAssignment(
         widget.id,
         text: text.isEmpty ? null : text,
         filePath: _pickedFilePath,
+        fileName: _pickedFileName,
       ),
     );
-
+    if (res == null || !mounted) return;
     ref.invalidate(classroomAssignmentDetailProvider(widget.id));
     ref.invalidate(classroomAssignmentsProvider(null));
   }

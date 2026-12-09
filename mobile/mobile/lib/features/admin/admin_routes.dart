@@ -10,6 +10,7 @@ import 'choir_admin.dart';
 import 'content_admin.dart';
 import 'extra_admin.dart';
 import 'import_admin.dart';
+import 'inventory_dashboard_screen.dart';
 import 'org_admin.dart';
 import 'library_admin.dart';
 import 'library_requests_admin.dart';
@@ -32,7 +33,7 @@ import 'media_migration_screen.dart';
 import 'contribution_details_screen.dart';
 import '../programs/calendar/unified_calendar_screen.dart';
 
-int _id(GoRouterState s) => int.parse(s.pathParameters['id']!);
+int _id(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '') ?? 0;
 int? _optId(GoRouterState s) => int.tryParse(s.pathParameters['id'] ?? '');
 
 /// Admin & system routes. They sit on the root navigator (full-screen, no bottom bar).
@@ -102,6 +103,9 @@ List<RouteBase> adminRoutes(GlobalKey<NavigatorState> root) => [
           GoRoute(path: 'notify/:id', builder: (_, s) => BroadcastDetailScreen(broadcastId: _id(s))),
           GoRoute(path: 'notification-health', builder: (_, _) => const NotificationHealthScreen()),
           GoRoute(path: 'items', builder: (_, _) => const ItemsAdminScreen()),
+          GoRoute(path: 'inventory', builder: (_, _) => const InventoryDashboardScreen()),
+          GoRoute(path: 'assets', builder: (_, _) => const InventoryAssetsScreen()),
+          GoRoute(path: 'stock-movements', builder: (_, _) => const StockMovementsScreen()),
           GoRoute(path: 'borrowings', builder: (_, s) => BorrowingsAdminScreen(initialFilter: s.extra as Map<String, dynamic>?)),
           GoRoute(path: 'borrowings/new', builder: (_, _) => const IssueBorrowingScreen()),
           GoRoute(path: 'borrowings/bulk', builder: (_, s) => BulkBorrowingScreen(initial: s.extra as UserSelection?)),

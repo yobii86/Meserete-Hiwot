@@ -1,15 +1,23 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/admin.dart';
 import '../../models/guidance.dart';
+import '../../models/user.dart';
 import '../../repositories/guidance_repository.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/dialogs.dart';
 import '../auth/session.dart';
+import 'guidance_catalog.dart';
 import 'guidance_navigator.dart';
 import 'tour_engine.dart';
 
@@ -29,16 +37,28 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
   static const _categories = [
     {'key': 'all', 'labelAm': 'ሁሉም', 'labelEn': 'All', 'icon': Icons.all_inclusive_rounded},
     {'key': 'getting_started', 'labelAm': 'መግቢያ', 'labelEn': 'Getting Started', 'icon': Icons.flag_rounded},
-    {'key': 'mezmurs', 'labelAm': 'መዝሙራት', 'labelEn': 'Mezmurs', 'icon': Icons.music_note_rounded},
-    {'key': 'programs', 'labelAm': 'መርሐ ግብሮች', 'labelEn': 'Programs', 'icon': Icons.event_rounded},
-    {'key': 'attendance', 'labelAm': 'አቴንዳንስ', 'labelEn': 'Attendance', 'icon': Icons.qr_code_rounded},
     {'key': 'education', 'labelAm': 'ትምህርት', 'labelEn': 'Education', 'icon': Icons.school_rounded},
-    {'key': 'projects', 'labelAm': 'ፕሮጀክቶች', 'labelEn': 'Projects', 'icon': Icons.assignment_rounded},
+    {'key': 'mezmurs', 'labelAm': 'መዝሙራት', 'labelEn': 'Mezmurs', 'icon': Icons.music_note_rounded},
     {'key': 'library', 'labelAm': 'ቤተ-መጽሐፍት', 'labelEn': 'Library', 'icon': Icons.local_library_rounded},
+    {'key': 'programs', 'labelAm': 'መርሐ ግብሮች', 'labelEn': 'Programs', 'icon': Icons.event_rounded},
+    {'key': 'attendance', 'labelAm': 'ክትትል', 'labelEn': 'Attendance', 'icon': Icons.qr_code_rounded},
+    {'key': 'accounts', 'labelAm': 'መለያዎች', 'labelEn': 'Accounts', 'icon': Icons.person_rounded},
+    {'key': 'projects', 'labelAm': 'ፕሮጀክቶች', 'labelEn': 'Projects', 'icon': Icons.assignment_rounded},
     {'key': 'choir', 'labelAm': 'መረጣ', 'labelEn': 'Choir', 'icon': Icons.groups_rounded},
+    {'key': 'notifications', 'labelAm': 'ማሳወቂያ', 'labelEn': 'Notifications', 'icon': Icons.notifications_rounded},
+    {'key': 'settings', 'labelAm': 'ቅንብሮች', 'labelEn': 'Settings', 'icon': Icons.settings_rounded},
+    {'key': 'other', 'labelAm': 'ስንክሳር እና ሌሎች', 'labelEn': 'Sinksar & More', 'icon': Icons.menu_book_rounded},
     {'key': 'admin', 'labelAm': 'አስተዳዳሪ', 'labelEn': 'Admin', 'icon': Icons.shield_outlined},
     {'key': 'troubleshooting', 'labelAm': 'መፍትሔዎች', 'labelEn': 'Troubleshoot', 'icon': Icons.build_rounded},
   ];
+
+  bool _isCategoryVisible(String key, AppUser? user, bool canManage) {
+    if (key == 'admin') return canManage;
+    if (key == 'projects') return (user?.moduleAccess.mezmur ?? true) && (user?.can('projects.view') ?? false);
+    if (key == 'education' && !(user?.moduleAccess.education ?? true) && !(user?.can('education.view') ?? false)) return false;
+    if ((key == 'mezmurs' || key == 'choir') && !(user?.moduleAccess.mezmur ?? true) && !(user?.can('mezmurs.view') ?? false)) return false;
+    return true;
+  }
 
   @override
   void dispose() {
@@ -126,13 +146,42 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
             ),
             const SizedBox(height: 14),
 
+            // Official User Manuals (Member & Admin RBAC-protected)
+            _OfficialManualsCard(
+              isEn: isEn,
+              isAdmin: user != null && user.isAdmin,
+              onDownload: (audience, format) async {
+                final repo = ref.read(guidanceRepositoryProvider);
+                final bytes = await runWithProgress(context, () => repo.downloadManual(audience, format));
+                if (bytes == null || !context.mounted) return;
+                final filename = audience == 'admin'
+                    ? 'MESERETE_HIWOT_ADMIN_MANUAL.$format'
+                    : 'MESERETE_HIWOT_MEMBER_MANUAL.$format';
+                final mime = format == 'pptx'
+                    ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                    : 'text/html';
+                if (kIsWeb) {
+                  await SharePlus.instance.share(
+                    ShareParams(files: [XFile.fromData(bytes, mimeType: mime, name: filename)], subject: filename),
+                  );
+                } else {
+                  final f = File(p.join((await getTemporaryDirectory()).path, filename));
+                  await f.writeAsBytes(bytes, flush: true);
+                  await SharePlus.instance.share(
+                    ShareParams(files: [XFile(f.path, mimeType: mime)], subject: filename),
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+
             // Category Chips
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   for (final cat in _categories) ...[
-                    if (cat['key'] != 'admin' || canManage)
+                    if (_isCategoryVisible(cat['key'] as String, user, canManage))
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterChip(
@@ -194,11 +243,7 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
                 ),
               ),
               data: (articles) {
-                final visibleArticles = articles.where((a) {
-                  if (a.targetRole == 'admin' && !canManage) return false;
-                  if (a.requiredPermission != null && !canManage && !(user?.can(a.requiredPermission!) ?? false)) return false;
-                  return true;
-                }).toList();
+                final visibleArticles = articles.where((a) => GuidanceCatalog.isAccessible(a, user)).toList();
 
                 if (visibleArticles.isEmpty) {
                   return Card(
@@ -210,6 +255,34 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
                         children: [
                           Icon(Icons.search_off_rounded, size: 48, color: context.palette.muted),
                           const SizedBox(height: 12),
+
+            // Official User Manuals (Member & Admin RBAC-protected)
+            _OfficialManualsCard(
+              isEn: isEn,
+              isAdmin: user != null && user.isAdmin,
+              onDownload: (audience, format) async {
+                final repo = ref.read(guidanceRepositoryProvider);
+                final bytes = await runWithProgress(context, () => repo.downloadManual(audience, format));
+                if (bytes == null || !context.mounted) return;
+                final filename = audience == 'admin'
+                    ? 'MESERETE_HIWOT_ADMIN_MANUAL.$format'
+                    : 'MESERETE_HIWOT_MEMBER_MANUAL.$format';
+                final mime = format == 'pptx'
+                    ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                    : 'text/html';
+                if (kIsWeb) {
+                  await SharePlus.instance.share(
+                    ShareParams(files: [XFile.fromData(bytes, mimeType: mime, name: filename)], subject: filename),
+                  );
+                } else {
+                  final f = File(p.join((await getTemporaryDirectory()).path, filename));
+                  await f.writeAsBytes(bytes, flush: true);
+                  await SharePlus.instance.share(
+                    ShareParams(files: [XFile(f.path, mimeType: mime)], subject: filename),
+                  );
+                }
+              },
+            ),
                           Text(isEn ? 'No guidance articles found' : 'ምንም መመሪያ አልተገኘም', style: context.sans(16, weight: FontWeight.bold)),
                           const SizedBox(height: 4),
                           Text(
@@ -242,55 +315,7 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
     final progressMap = progressAsync.asData?.value ?? {};
     final user = ref.watch(currentUserProvider);
     final isEn = Localizations.localeOf(context).languageCode == 'en';
-
-    final tourList = [
-      {
-        'id': 'welcome_tour',
-        'titleAm': 'የመተግበሪያው መግቢያ',
-        'titleEn': 'App Welcome Tour',
-        'descAm': 'የመሠረተ ሕይወት መተግበሪያ ዋና ገጽታዎች አጭር ጉብኝት።',
-        'descEn': 'A quick walkthrough of the core features and navigation.',
-        'route': '/hub',
-        'icon': Icons.explore_rounded,
-      },
-      {
-        'id': 'mezmur_tour',
-        'titleAm': 'የመዝሙር ክፍል',
-        'titleEn': 'Mezmur & Audio',
-        'descAm': 'መዝሙራትን መፈለግ፣ ማዳመጥ እና ከመስመር ውጭ ማውረድ።',
-        'descEn': 'Search, playback, lyrics, and offline downloads.',
-        'route': '/home',
-        'icon': Icons.music_note_rounded,
-      },
-      {
-        'id': 'programs_tour',
-        'titleAm': 'መርሐ ግብር እና ማንቂያ',
-        'titleEn': 'Programs & Alarms',
-        'descAm': 'መርሐ ግብሮች እና የ30 ደቂቃ ማንቂያ (Alarm) ማብራት።',
-        'descEn': 'Schedule viewing and 30-minute advance alarm setup.',
-        'route': '/programs',
-        'icon': Icons.alarm_rounded,
-      },
-      {
-        'id': 'attendance_tour',
-        'titleAm': 'የአባልነት ካርድ እና QR',
-        'titleEn': 'Member Card & Attendance',
-        'descAm': 'የግል ዲጂታል QR መታወቂያ እና የክትትል የቀን መቁጠሪያ።',
-        'descEn': 'Your digital QR member badge and attendance calendar.',
-        'route': '/settings/me',
-        'icon': Icons.qr_code_rounded,
-      },
-      if (user?.isAdmin ?? false)
-        {
-          'id': 'admin_tour',
-          'titleAm': 'የአስተዳዳሪ ማዕከል',
-          'titleEn': 'Admin Workflows',
-          'descAm': 'የአባላት አስተዳደር፣ አቴንዳንስ መዝጋት እና ሪፖርቶች።',
-          'descEn': 'Member administration, attendance marking, and reports.',
-          'route': '/admin',
-          'icon': Icons.shield_rounded,
-        },
-    ];
+    final tourList = TourCatalog.availableFor(user);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,20 +336,41 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 140,
+          height: 146,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: tourList.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (ctx, i) {
               final t = tourList[i];
-              final tid = t['id'] as String;
-              final completed = progressMap[tid]?.completed ?? false;
-              final title = isEn ? (t['titleEn'] as String) : (t['titleAm'] as String);
-              final desc = isEn ? (t['descEn'] as String) : (t['descAm'] as String);
+              final prog = progressMap[t.id];
+              final completed = prog?.completed ?? false;
+              final needsUpdate = completed && (prog?.shouldPromptForVersion(t.version) ?? false);
+              final interrupted = prog?.interrupted ?? false;
+              final title = isEn ? t.titleEn : t.titleAm;
+              final desc = isEn ? t.descEn : t.descAm;
+
+              final badgeLabel = needsUpdate
+                  ? (isEn ? 'Updated' : 'አዲስ')
+                  : completed
+                      ? (isEn ? 'Restart ✓' : 'ድጋሚ ✓')
+                      : interrupted
+                          ? (isEn ? 'Resume →' : 'ቀጥል →')
+                          : (isEn ? 'Start →' : 'ጀምር →');
+
+              final badgeBg = needsUpdate
+                  ? AppColors.gold.withValues(alpha: 0.2)
+                  : completed
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : AppColors.maroon.withValues(alpha: 0.1);
+              final badgeFg = needsUpdate
+                  ? AppColors.goldDark
+                  : completed
+                      ? Colors.green.shade800
+                      : AppColors.maroon;
 
               return SizedBox(
-                width: 240,
+                width: 245,
                 child: Card(
                   elevation: 2,
                   shape: RoundedRectangleBorder(
@@ -333,9 +379,14 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      final route = t['route'] as String;
-                      GuidanceNavigator.navigateTo(context, ref, route, tourId: tid);
+                    onTap: () async {
+                      if (completed) {
+                        await ref.read(guidanceRepositoryProvider).resetTourProgress(tourId: t.id);
+                        ref.invalidate(tourProgressProvider);
+                      }
+                      if (context.mounted) {
+                        GuidanceNavigator.navigateTo(context, ref, t.route, tourId: t.id);
+                      }
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(14),
@@ -344,17 +395,17 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(t['icon'] as IconData, size: 22, color: AppColors.maroon),
+                              Icon(t.icon, size: 22, color: AppColors.maroon),
                               const Spacer(),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: completed ? Colors.green.withValues(alpha: 0.15) : AppColors.maroon.withValues(alpha: 0.1),
+                                  color: badgeBg,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  completed ? (isEn ? 'Completed ✓' : 'ተጠናቋል ✓') : (isEn ? 'Start →' : 'ጀምር →'),
-                                  style: context.sans(11, weight: FontWeight.bold, color: completed ? Colors.green.shade800 : AppColors.maroon),
+                                  badgeLabel,
+                                  style: context.sans(11, weight: FontWeight.bold, color: badgeFg),
                                 ),
                               ),
                             ],
@@ -405,7 +456,7 @@ class _GuidanceCenterScreenState extends ConsumerState<GuidanceCenterScreen> {
           child: ExpansionTile(
             leading: const Icon(Icons.cloud_off_rounded, color: AppColors.maroon),
             title: Text(isEn ? 'Listening to Mezmurs Offline' : 'ያለ ኢንተርኔት መዝሙር ማዳመጥ', style: context.sans(14, weight: FontWeight.bold)),
-            subtitle: Text(isEn ? 'How offline caching and storage works' : 'ከመስመር ውጭ ሙሉ በሙሉ እንዴት እንደሚሰራ', style: context.sans(12, color: context.palette.muted)),
+            subtitle: Text(isEn ? 'How offline caching and storage works' : 'ያለ ኢንተርኔት ሙሉ በሙሉ እንዴት እንደሚሰራ', style: context.sans(12, color: context.palette.muted)),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -760,6 +811,101 @@ class GuidanceArticleDetailScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OfficialManualsCard extends StatelessWidget {
+  const _OfficialManualsCard({
+    required this.isEn,
+    required this.isAdmin,
+    required this.onDownload,
+  });
+
+  final bool isEn;
+  final bool isAdmin;
+  final Future<void> Function(String audience, String format) onDownload;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.gold.withValues(alpha: 0.4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.menu_book_rounded, color: AppColors.maroon),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isEn ? 'Official User Manuals (v1.5.3+43)' : 'የተጠቃሚ መመሪያዎች (v1.5.3+43)',
+                    style: context.sans(15, weight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const CircleAvatar(child: Icon(Icons.person_outline_rounded)),
+              title: Text(isEn ? 'Member User Manual' : 'የአባላት የተጠቃሚ መመሪያ', style: context.sans(14, weight: FontWeight.w600)),
+              subtitle: Text(
+                isEn ? 'For church members & students' : 'ለቤተ ክርስቲያን አባላት እና ተማሪዎች',
+                style: context.sans(12, color: p.muted),
+              ),
+              trailing: Wrap(
+                spacing: 6,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => onDownload('member', 'html'),
+                    child: const Text('HTML'),
+                  ),
+                  FilledButton(
+                    onPressed: () => onDownload('member', 'pptx'),
+                    child: const Text('PPTX'),
+                  ),
+                ],
+              ),
+            ),
+            if (isAdmin) ...[
+              const Divider(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.maroon.withValues(alpha: 0.12),
+                  child: Icon(Icons.admin_panel_settings_outlined, color: AppColors.maroon),
+                ),
+                title: Text(isEn ? 'Administrator User Manual' : 'የአስተዳዳሪዎች መመሪያ', style: context.sans(14, weight: FontWeight.w600)),
+                subtitle: Text(
+                  isEn ? 'Protected for authorized administrators' : 'ለተፈቀደላቸው አስተዳዳሪዎች ብቻ',
+                  style: context.sans(12, color: p.muted),
+                ),
+                trailing: Wrap(
+                  spacing: 6,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => onDownload('admin', 'html'),
+                      child: const Text('HTML'),
+                    ),
+                    FilledButton(
+                      onPressed: () => onDownload('admin', 'pptx'),
+                      child: const Text('PPTX'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

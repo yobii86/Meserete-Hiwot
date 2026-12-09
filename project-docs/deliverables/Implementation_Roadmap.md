@@ -1,4 +1,7 @@
 # IMPLEMENTATION ROADMAP & SEQUENTIAL EXECUTION PLAN
+
+> [!NOTE]
+> **Historical Plan Notice (Reconciled 2026-11-26):** This roadmap was authored prior to the **Stage 1** launch decision and focuses primarily on Education module expansion and stabilization. Per current direction, **Education must remain completely hidden in the Stage 1 UX** (deferred to Stage 2). See Section 10 of [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md) for the active **Stage 1** prioritized roadmap.
 **Project:** Mezmur Zemseretee Hiwot (`MH-app-1.5.3`)  
 **Phase:** Investigation & Technical Design Deliverable 4  
 **Document Status:** Phased Technical Execution Plan & Verification Matrix  

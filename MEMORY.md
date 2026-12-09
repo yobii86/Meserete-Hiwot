@@ -1,8 +1,14 @@
 # MEMORY.md — Meserete Hiwot Super-App (MH-app-1.5.3)
 
-> **Persistent Memory File**  
-> **Last Updated:** 2026-10-25 (Move 43: Sinksar Android Home-Screen Widget Implementation, Verification & Production Deployment)  
-> **Authoritative Context:** Preserves full technical implementation history, system architecture, deployment credentials, bug fixes, and operational procedures across session resets and context compactions.
+> [!IMPORTANT]
+> **Stage 1 Baseline Notice (2026-11-26):** The authoritative current baseline is documented in [project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md](project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md) and [project-docs/deliverables/IMPLEMENTATION_STATUS.md](project-docs/deliverables/IMPLEMENTATION_STATUS.md).  
+> - **Source Version:** `1.5.3+38` (plus uncommitted `2026-11-25` working-tree edits).  
+> - **Stage 1 Launch Direction:** Focus on Members, Roles/Departments/Permissions, Mezmur (Categories, Lyrics, Audio, Favorites, Downloads), Offline Access, Sunday-School & Program Attendance, and Stage 1 Admin Communication. **Education must remain completely hidden in Stage 1 UX** (preserved in source for Stage 2).  
+> - **Security Note:** Historical sections below contain legacy operational notes; production credentials should be rotated and never stored in plaintext.
+
+> **Persistent Memory File (Historical Log)**  
+> **Last Historical Entry:** 2026-10-25 (Move 43: Sinksar Android Home-Screen Widget Implementation, Verification & Production Deployment)  
+> **Authoritative Context:** Preserves full technical implementation history, system architecture, bug fixes, and operational procedures across session resets and context compactions.
 
 ---
 

@@ -101,18 +101,13 @@ class ModuleBackgroundWrapper extends StatelessWidget {
     if (kind == null) return child;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isEdu = kind == ModuleBackgroundKind.education;
     final String asset = switch (kind!) {
       ModuleBackgroundKind.education => 'assets/images/education_pattern.png',
       ModuleBackgroundKind.mezmur => 'assets/images/mezmur_pattern.png',
       ModuleBackgroundKind.general => 'assets/images/general_pattern.png',
     };
-    final bgColor = isEdu
-        ? (isDark ? const Color(0xFF1A1113) : const Color(0xFFFFFFFF))
-        : (isDark ? const Color(0xFF1A1113) : const Color(0xFFFBF9F5));
-    final patternOpacity = isEdu
-        ? (isDark ? 0.08 : 0.04)
-        : (isDark ? 0.20 : 0.45);
+    final bgColor = isDark ? const Color(0xFF1A1113) : const Color(0xFFFBF9F5);
+    final patternOpacity = isDark ? 0.20 : 0.45;
 
     return ModuleBackgroundScope(
       kind: kind!,

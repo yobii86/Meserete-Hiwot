@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,10 +39,12 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
 
   // Filter state for Month Details
   String? _statusFilter; // 'present', 'absent', 'excused', null/all
+  String? _programStatusFilter; // 'upcoming', 'active', 'completed', 'suspended', 'cancelled', null/all
   int? _programFilter;
   int? _categoryFilter;
   String? _memberGroupFilter;
   String _searchQuery = '';
+  Timer? _searchDebounce;
 
   // Data state
   Json _yearSummary = const {};
@@ -61,6 +65,8 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
   List<Json> _memberSearchResults = const [];
   int _memberGroupTab = 0; // 0: By Month, 1: By Program, 2: Full History
   final _memberSearchCtrl = TextEditingController();
+  Json _monthMatrix = const {};
+  bool _loadingMatrix = false;
 
   static const _ethMonthsAm = [
     'መስከረም', 'ጥቅምት', 'ሕዳር', 'ታኅሣሥ',
@@ -89,8 +95,29 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _memberSearchCtrl.dispose();
     super.dispose();
+  }
+
+  void _stepMonth(int delta) {
+    var nextMonth = _month + delta;
+    var nextYear = _year;
+    if (nextMonth < 1) {
+      nextMonth = 13;
+      nextYear--;
+    } else if (nextMonth > 13) {
+      nextMonth = 1;
+      nextYear++;
+    }
+    setState(() {
+      _year = nextYear;
+      _month = nextMonth;
+      _currentView = 1;
+    });
+    _loadYearSummary();
+    _loadMonthSummary();
+    _recordsCtrl.refresh();
   }
 
   void _setYear(int year) {
@@ -167,16 +194,35 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
   }
 
   Future<void> _loadMonthSummary() async {
+    if (mounted) setState(() => _loadingMatrix = true);
     try {
-      final s = await ref.read(adminRepositoryProvider).adminAttendanceMonthlySummary(
-            year: _year,
-            month: _month,
-            memberGroup: _memberGroupFilter,
-            categoryId: _categoryFilter,
-            programId: _programFilter,
-          );
-      if (mounted) setState(() => _monthSummary = s);
+      final repo = ref.read(adminRepositoryProvider);
+      final results = await Future.wait([
+        repo.adminAttendanceMonthlySummary(
+          year: _year,
+          month: _month,
+          memberGroup: _memberGroupFilter,
+          categoryId: _categoryFilter,
+          programId: _programFilter,
+        ),
+        repo.adminAttendanceMonthlyMatrix(
+          year: _year,
+          month: _month,
+          memberGroup: _memberGroupFilter,
+          categoryId: _categoryFilter,
+          programId: _programFilter,
+          status: _statusFilter,
+          q: _searchQuery.isNotEmpty ? _searchQuery : null,
+        ),
+      ]);
+      if (mounted) {
+        setState(() {
+          _monthSummary = results[0];
+          _monthMatrix = results[1];
+        });
+      }
     } catch (_) {}
+    if (mounted) setState(() => _loadingMatrix = false);
   }
 
   Future<void> _loadPrograms() async {
@@ -220,6 +266,9 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     return c;
   }
 
+  Color _accent(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? AppColors.goldLight : AppColors.maroon;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -230,8 +279,9 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isEn ? 'Attendance Management' : 'የመገኘት አስተዳደር',
-          style: context.serif(18, weight: FontWeight.w700),
+          isEn ? 'Attendance Management' : 'የክትትል አስተዳደር',
+          style: context.serif(17, weight: FontWeight.w700),
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           ReportExportButton(
@@ -276,15 +326,15 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
           IconButton(
             tooltip: isEn ? 'Refresh' : 'አድስ',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () {
-              if (_currentView == 0) _loadYearSummary();
-              if (_currentView == 1) {
-                _loadMonthSummary();
-                _recordsCtrl.refresh();
-              }
-              if (_currentView == 2) _loadPrograms();
-              if (_currentView == 3 && _selectedMemberId != null) _loadMemberProfile(_selectedMemberId!);
-            },
+          onPressed: () {
+            if (_currentView == 0) _loadYearSummary();
+            if (_currentView == 1) {
+              _loadMonthSummary();
+              _recordsCtrl.refresh();
+            }
+            if (_currentView == 2) _loadPrograms();
+            if (_currentView == 3 && _selectedMemberId != null) _loadMemberProfile(_selectedMemberId!);
+          },
           ),
         ],
       ),
@@ -377,11 +427,11 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isEn ? 'Take Attendance' : 'አቴንዳንስ ውሰድ',
+                      isEn ? 'Take Attendance' : 'መገኘት መዝግብ',
                       style: context.serif(14, weight: FontWeight.w700, color: AppColors.maroon),
                     ),
                     Text(
-                      isEn ? 'Direct program attendance taking with QR scanner and roster' : 'በ QR ኮድ ወይም በስም ዝርዝር ፈጣን አቴንዳንስ መመዝገቢያ',
+                      isEn ? 'Direct program attendance taking with QR scanner and roster' : 'በQR ኮድ ወይም በስም ዝርዝር ፈጣን መገኘት መመዝገቢያ',
                       style: context.sans(11, color: p.muted),
                     ),
                   ],
@@ -398,7 +448,7 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
             ),
             icon: const Icon(Icons.qr_code_scanner_rounded, size: 20, color: Colors.white),
             label: Text(
-              isEn ? 'Take Attendance' : 'አቴንዳንስ ውሰድ',
+              isEn ? 'Take Attendance' : 'መገኘት መዝግብ',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
             ),
             onPressed: () => _openTakeAttendance(context, isEn),
@@ -442,7 +492,7 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    isEn ? 'Select Program to Take Attendance' : 'አቴንዳንስ የሚወስዱበትን ፕሮግራም ይምረጡ',
+                    isEn ? 'Select Program to Take Attendance' : 'መገኘት የሚመዘግቡበትን ፕሮግራም ይምረጡ',
                     style: context.serif(16, weight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
@@ -517,17 +567,23 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                   tooltip: isEn ? 'Previous Year' : 'ያለፈው ዓመት',
                   onPressed: () => _setYear(_year - 1),
                 ),
-                Column(
-                  children: [
-                    Text(
-                      '$_year ${isEn ? 'E.C. Annual Attendance Overview' : 'ዓ.ም. ዓመታዊ የመገኘት ማጠቃለያ'}',
-                      style: context.serif(16, weight: FontWeight.w700, color: AppColors.maroon),
-                    ),
-                    Text(
-                      isEn ? 'Tap any month card to view its detailed roster' : 'የአባላቱን ዝርዝር ለማየት ወሩን ይጫኑ',
-                      style: context.sans(11, color: p.muted),
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '$_year ${isEn ? 'E.C. Annual Attendance' : 'ዓ.ም. ዓመታዊ ክትትል'}',
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.serif(15, weight: FontWeight.w700, color: _accent(context)),
+                      ),
+                      Text(
+                        isEn ? 'Tap any month or bar to inspect details' : 'ዝርዝሩን ለማየት ወሩን ይጫኑ',
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.sans(11, color: p.muted),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_right_rounded),
@@ -543,51 +599,59 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
           _buildFastAttendanceActionCard(context, isEn),
           const SizedBox(height: 8),
 
-          // 4 Dashboard Overview Summary Cards
+          // 4 Dashboard Overview Summary Cards (responsive 2x2 on mobile, 4x1 on tablet/desktop)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _overviewMetricCard(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cards = [
+                  _overviewMetricCard(
                     title: isEn ? 'Total Records' : 'ጠቅላላ መዝገቦች',
                     value: '${asIntOr(_overviewData['total_records'], totalPres + totalAbs + totalExp)}',
-                    color: AppColors.maroon,
+                    color: _accent(context),
                     icon: Icons.assignment_outlined,
                     context: context,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _overviewMetricCard(
+                  _overviewMetricCard(
                     title: isEn ? 'Unique Attendees' : 'ተሳታፊ አባላት',
-                    value: '${asIntOr(_overviewData['unique_attendees'], totalPres > 0 ? (totalPres * 0.7).toInt() : 0)}',
+                    value: '${asIntOr(_overviewData['unique_attendees'], 0)}',
                     color: AppColors.success,
                     icon: Icons.people_outline_rounded,
                     context: context,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _overviewMetricCard(
+                  _overviewMetricCard(
                     title: isEn ? 'Active Programs' : 'መርሐ ግብሮች',
                     value: '${asIntOr(_overviewData['programs_count'], sessions)}',
                     color: AppColors.goldDark,
                     icon: Icons.event_note_outlined,
                     context: context,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _overviewMetricCard(
-                    title: isEn ? 'Attendance Rate' : 'የመገኘት ምጣኔ',
+                  _overviewMetricCard(
+                    title: isEn ? 'Attendance Rate' : 'የክትትል ምጣኔ',
                     value: '$rate%',
                     color: rate >= 80 ? AppColors.success : (rate >= 50 ? AppColors.gold : AppColors.danger),
                     icon: Icons.insights_rounded,
                     context: context,
                   ),
-                ),
-              ],
+                ];
+                if (constraints.maxWidth >= 600) {
+                  return Row(
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: cards[i]),
+                      ],
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    Row(children: [Expanded(child: cards[0]), const SizedBox(width: 8), Expanded(child: cards[1])]),
+                    const SizedBox(height: 8),
+                    Row(children: [Expanded(child: cards[2]), const SizedBox(width: 8), Expanded(child: cards[3])]),
+                  ],
+                );
+              },
             ),
           ),
 
@@ -674,7 +738,7 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(isEn ? 'Sessions' : 'ክስተቶች', style: context.sans(11, color: p.muted)),
-                          Text('$sessions', style: context.sans(14, weight: FontWeight.w700, color: AppColors.maroon)),
+                          Text('$sessions', style: context.sans(14, weight: FontWeight.w700, color: _accent(context))),
                         ],
                       ),
                     ),
@@ -684,6 +748,11 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
             ),
           ),
           const SizedBox(height: 16),
+
+          if (months.isNotEmpty) ...[
+            _buildYearTrendChart(context, months, isEn),
+            const SizedBox(height: 16),
+          ],
 
           // 13 Months Grid
           Text(
@@ -811,6 +880,204 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     );
   }
 
+  Widget _buildYearTrendChart(BuildContext context, List<Json> months, bool isEn) {
+    final p = context.palette;
+    final accent = _accent(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bar_chart_rounded, size: 18, color: accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isEn ? 'Monthly Attendance Trend ($_year E.C.)' : 'የ$_year ዓ.ም. ወርሃዊ የክትትል ግራፍ',
+                  style: context.serif(14.5, weight: FontWeight.w700),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 138,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: months.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (ctx, idx) {
+                final m = months[idx];
+                final mNum = asIntOr(m['month'], idx + 1);
+                final mRate = asDouble(m['attendance_rate'], 0);
+                final mName = _monthName(mNum, isEn);
+                final shortName = mName.length > 4 ? mName.substring(0, 4) : mName;
+                final barColor = mRate >= 80
+                    ? AppColors.success
+                    : (mRate >= 50 ? AppColors.gold : (mRate > 0 ? accent : p.border));
+                return InkWell(
+                  onTap: () => _selectMonth(mNum),
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 44,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${mRate.round()}%',
+                          style: context.sans(9.5, weight: FontWeight.w700, color: mRate > 0 ? p.text : p.muted),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 22,
+                          height: 82,
+                          alignment: Alignment.bottomCenter,
+                          decoration: BoxDecoration(
+                            color: p.border.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Container(
+                            width: 22,
+                            height: (82 * (mRate / 100)).clamp(mRate > 0 ? 4.0 : 2.0, 82.0),
+                            decoration: BoxDecoration(
+                              color: barColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          shortName,
+                          style: context.sans(10, weight: FontWeight.w600, color: p.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openEthiopianCalendarPicker(BuildContext context, bool isEn) async {
+    final daysCount = EthiopianDate.daysInMonth(_year, _month);
+    final occs = asJsonList(_monthSummary['occurrences']);
+    final occByDmy = <String, List<Json>>{};
+    for (final oc in occs) {
+      final dmy = asStr(oc['eth_date_dmy']);
+      if (dmy != null) {
+        occByDmy.putIfAbsent(dmy, () => []).add(oc);
+      }
+    }
+    final mm = _month.toString().padLeft(2, '0');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          maxChildSize: 0.9,
+          minChildSize: 0.4,
+          builder: (ctx, scrollCtrl) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_monthName(_month, isEn)} $_year ${isEn ? 'E.C. Calendar (DD/MM/YYYY)' : 'ዓ.ም. የቀን መቁጠሪያ (ቀን/ወር/ዓመት)'}',
+                  style: context.serif(16, weight: FontWeight.w700, color: _accent(context)),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isEn ? 'Highlighted dates have scheduled programs. Tap to open.' : 'የተለዩ ቀናት መርሐ ግብር ያላቸው ናቸው። ለመክፈት ይጫኑ።',
+                  style: context.sans(11.5, color: context.palette.muted),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: GridView.builder(
+                    controller: scrollCtrl,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 3.1,
+                    ),
+                    itemCount: daysCount,
+                    itemBuilder: (ctx, i) {
+                      final day = i + 1;
+                      final dd = day.toString().padLeft(2, '0');
+                      final dmy = '$dd/$mm/$_year';
+                      final dayOccs = occByDmy[dmy] ?? const <Json>[];
+                      final hasOcc = dayOccs.isNotEmpty;
+                      return InkWell(
+                        onTap: !hasOcc
+                            ? null
+                            : () {
+                                Navigator.pop(ctx);
+                                final first = dayOccs.first;
+                                final pid = asInt(first['program_id']);
+                                final gDate = asStr(first['date']);
+                                if (pid != null && gDate != null) {
+                                  context.push('/admin/programs/$pid/attendance?date=$gDate');
+                                }
+                              },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: hasOcc ? AppColors.maroon.withValues(alpha: 0.08) : context.palette.card,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: hasOcc ? AppColors.gold : context.palette.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  dmy,
+                                  style: context.sans(12.5, weight: hasOcc ? FontWeight.w700 : FontWeight.w500, color: hasOcc ? _accent(context) : null),
+                                ),
+                              ),
+                              if (hasOcc)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.gold.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${dayOccs.length}',
+                                    style: context.sans(10.5, weight: FontWeight.w700, color: AppColors.goldDark),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // 2. MONTH DETAILS VIEW (Roster & Filters)
   // ---------------------------------------------------------------------------
@@ -818,18 +1085,85 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
     final p = context.palette;
     final present = asIntOr(_monthSummary['present'], 0);
     final absent = asIntOr(_monthSummary['absent'], 0);
+    final excused = asIntOr(_monthSummary['excused'], 0);
     final expected = asIntOr(_monthSummary['expected'], 0);
     final rate = asDouble(_monthSummary['attendance_rate'], 0);
     final sessionCount = asIntOr(_monthSummary['session_count'], 0);
-    final fromDate = asStr(_monthSummary['from_date']) ?? '';
-    final toDate = asStr(_monthSummary['to_date']) ?? '';
+    final fromDmy = asStr(_monthSummary['from_date_dmy']) ?? '';
+    final toDmy = asStr(_monthSummary['to_date_dmy']) ?? '';
+
+    void toggleStatus(String status) {
+      setState(() {
+        _statusFilter = _statusFilter == status ? null : status;
+      });
+      _loadMonthSummary();
+      _recordsCtrl.refresh();
+    }
 
     return Column(
       children: [
-        // Month Pill Carousel
-        Container(
-          height: 44,
-          margin: const EdgeInsets.symmetric(vertical: 4),
+        // Year + Prev/Next Month Navigation Bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+          child: Row(
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: isEn ? 'Previous Month' : 'ያለፈው ወር',
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () => _stepMonth(-1),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showDialog<int>(
+                      context: context,
+                      builder: (ctx) => SimpleDialog(
+                        title: Text(isEn ? 'Select Ethiopian Year' : 'የኢትዮጵያ ዓመት ይምረጡ'),
+                        children: [
+                          for (var y = _year - 3; y <= _year + 1; y++)
+                            SimpleDialogOption(
+                              onPressed: () => Navigator.pop(ctx, y),
+                              child: Text(
+                                '$y ${isEn ? 'E.C.' : 'ዓ.ም.'}',
+                                style: context.sans(14, weight: y == _year ? FontWeight.w700 : FontWeight.normal, color: y == _year ? AppColors.maroon : null),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                    if (picked != null && picked != _year) _setYear(picked);
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      '${_monthName(_month, isEn)} $_year ${isEn ? 'E.C.' : 'ዓ.ም.'}',
+                      textAlign: TextAlign.center,
+                      style: context.serif(15, weight: FontWeight.w700, color: _accent(context)),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: isEn ? 'Ethiopian Calendar (DD/MM/YYYY)' : 'የኢትዮጵያ ቀን መቁጠሪያ',
+                icon: Icon(Icons.calendar_view_month_rounded, size: 20, color: _accent(context)),
+                onPressed: () => _openEthiopianCalendarPicker(context, isEn),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: isEn ? 'Next Month' : 'ቀጣይ ወር',
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: () => _stepMonth(1),
+              ),
+            ],
+          ),
+        ),
+
+        // Month Pill Carousel (13 Ethiopian Months)
+        SizedBox(
+          height: 38,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -840,6 +1174,7 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: ChoiceChip(
+                  showCheckmark: false,
                   label: Text(_monthName(m, isEn)),
                   selected: selected,
                   selectedColor: AppColors.maroon,
@@ -857,10 +1192,10 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
           ),
         ),
 
-        // Month Summary KPI
+        // Month Summary KPI (clickable status filter cards)
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: p.card,
             borderRadius: BorderRadius.circular(10),
@@ -871,10 +1206,14 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${_monthName(_month, isEn)} $_year (${isEn ? "Range" : "የቀን ገደብ"}: $fromDate - $toDate)',
-                    style: context.sans(12, weight: FontWeight.w600, color: p.muted),
+                  Expanded(
+                    child: Text(
+                      '${_monthName(_month, isEn)} $_year ($fromDmy – $toDmy)',
+                      style: context.sans(11.5, weight: FontWeight.w600, color: p.muted),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
@@ -888,194 +1227,544 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceAround,
                 children: [
-                  _kpiMini(isEn ? 'Present' : 'የተገኙ', '$present', AppColors.success, context),
-                  _kpiMini(isEn ? 'Absent' : 'የቀሩ', '$absent', AppColors.danger, context),
-                  _kpiMini(isEn ? 'Expected' : 'የሚጠበቁ', '$expected', Colors.grey.shade700, context),
-                  _kpiMini(isEn ? 'Sessions' : 'ክስተቶች', '$sessionCount', AppColors.maroon, context),
+                  _kpiMini(
+                    isEn ? 'Present' : 'የተገኙ',
+                    '$present',
+                    AppColors.success,
+                    context,
+                    selected: _statusFilter == 'present',
+                    onTap: () => toggleStatus('present'),
+                  ),
+                  _kpiMini(
+                    isEn ? 'Absent' : 'የቀሩ',
+                    '$absent',
+                    AppColors.danger,
+                    context,
+                    selected: _statusFilter == 'absent',
+                    onTap: () => toggleStatus('absent'),
+                  ),
+                  _kpiMini(
+                    isEn ? 'Excused' : 'ፈቃድ',
+                    '$excused',
+                    AppColors.goldDark,
+                    context,
+                    selected: _statusFilter == 'excused',
+                    onTap: () => toggleStatus('excused'),
+                  ),
+                  _kpiMini(isEn ? 'Expected' : 'የሚጠበቁ', '$expected', p.muted, context),
+                  _kpiMini(isEn ? 'Sessions' : 'ክስተቶች', '$sessionCount', _accent(context), context),
+                  _kpiMini(isEn ? 'Rate' : 'ምጣኔ', '$rate%', rate >= 80 ? AppColors.success : AppColors.goldDark, context),
                 ],
               ),
             ],
           ),
         ),
 
-        // Program Occurrences in this Month
+        // Program Occurrences in this Month + Status Filter Chips
         Builder(builder: (ctx) {
-          final occs = asJsonList(_monthSummary['occurrences']);
-          if (occs.isEmpty) return const SizedBox.shrink();
+          final allOccs = asJsonList(_monthSummary['occurrences']);
+          if (allOccs.isEmpty) return const SizedBox.shrink();
+          final occs = _programStatusFilter == null
+              ? allOccs
+              : allOccs.where((o) => asStr(o['status']) == _programStatusFilter).toList();
           return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isEn ? 'Programs in ${_monthName(_month, isEn)} (${occs.length})' : 'በ${_monthName(_month, isEn)} የተካሄዱ መርሐ ግብራት (${occs.length})',
-                  style: context.sans(12.5, weight: FontWeight.w700, color: p.text),
+                  isEn ? 'Programs in ${_monthName(_month, isEn)} (${occs.length})' : 'በ${_monthName(_month, isEn)} መርሐ ግብራት (${occs.length})',
+                  style: context.sans(12, weight: FontWeight.w700, color: p.text),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  height: 30,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final st in [
+                        (null, isEn ? 'All' : 'ሁሉም'),
+                        ('upcoming', isEn ? 'Upcoming' : 'ቀጣይ'),
+                        ('active', isEn ? 'Active' : 'በሂደት ላይ'),
+                        ('completed', isEn ? 'Completed' : 'ተጠናቋል'),
+                        ('suspended', isEn ? 'Suspended' : 'የታገደ'),
+                        ('cancelled', isEn ? 'Cancelled' : 'የተሰረዘ'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            showCheckmark: false,
+                            visualDensity: VisualDensity.compact,
+                            label: Text(st.$2, style: const TextStyle(fontSize: 11)),
+                            selected: _programStatusFilter == st.$1,
+                            selectedColor: AppColors.maroon.withValues(alpha: 0.16),
+                            onSelected: (_) => setState(() => _programStatusFilter = st.$1),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 6),
-                SizedBox(
-                  height: 98,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: occs.length,
-                    separatorBuilder: (context, index) => const SizedBox(width: 8),
-                    itemBuilder: (c, i) {
-                      final oc = occs[i];
-                      final pid = asIntOr(oc['program_id']);
-                      final ocDate = asStr(oc['date']) ?? '';
-                      final isToday = oc['is_today'] == true;
-                      final title = asStr(oc['title']) ?? 'Program';
-                      final timeStr = '${asStr(oc['starts_time']) ?? ''} - ${asStr(oc['ends_time']) ?? ''}';
-                      final pres = asIntOr(oc['present']);
-                      final exp = asIntOr(oc['expected']);
+                if (occs.isNotEmpty)
+                  SizedBox(
+                    height: 112,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: occs.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (c, i) {
+                        final oc = occs[i];
+                        final pid = asIntOr(oc['program_id']);
+                        final ocDate = asStr(oc['date']) ?? '';
+                        final isToday = oc['is_today'] == true;
+                        final title = asStr(oc['program_title']) ?? asStr(oc['title']) ?? (isEn ? 'Program' : 'መርሐ ግብር');
+                        final ethDate = asStr(oc['eth_date_dmy']) ?? (isEn ? (asStr(oc['eth_date_en']) ?? ocDate) : (asStr(oc['eth_date_am']) ?? ocDate));
+                        final tStart = isEn ? (asStr(oc['eth_time_start_en']) ?? asStr(oc['starts_time']) ?? '') : (asStr(oc['eth_time_start_am']) ?? asStr(oc['starts_time']) ?? '');
+                        final tEnd = isEn ? (asStr(oc['eth_time_end_en']) ?? asStr(oc['ends_time']) ?? '') : (asStr(oc['eth_time_end_am']) ?? asStr(oc['ends_time']) ?? '');
+                        final loc = asStr(oc['location']);
+                        final st = asStr(oc['status']) ?? 'upcoming';
+                        final pres = asIntOr(oc['present']);
+                        final exp = asIntOr(oc['expected']);
+                        final occRate = asDouble(oc['attendance_rate'], 0);
+                        final doneMark = oc['completed_marking'] == true;
+                        final stColor = switch (st) {
+                          'active' => AppColors.success,
+                          'completed' => AppColors.maroon,
+                          'suspended' => Colors.orange,
+                          'cancelled' => AppColors.danger,
+                          _ => AppColors.goldDark,
+                        };
+                        final stLabel = switch (st) {
+                          'active' => isEn ? 'Active' : 'በሂደት ላይ',
+                          'completed' => isEn ? 'Completed' : 'ተጠናቋል',
+                          'suspended' => isEn ? 'Suspended' : 'የታገደ',
+                          'cancelled' => isEn ? 'Cancelled' : 'የተሰረዘ',
+                          _ => isEn ? 'Upcoming' : 'ቀጣይ',
+                        };
 
-                      return InkWell(
-                        onTap: () {
-                          context.push('/admin/programs/$pid/attendance?date=$ocDate');
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          width: 170,
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: isToday ? AppColors.gold.withValues(alpha: 0.12) : p.card,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isToday ? AppColors.gold : p.muted.withValues(alpha: 0.2),
-                              width: isToday ? 1.5 : 1,
+                        return InkWell(
+                          onTap: () => context.push('/admin/programs/$pid/attendance?date=$ocDate'),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            width: 210,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: isToday ? AppColors.gold.withValues(alpha: 0.12) : p.card,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isToday ? AppColors.gold : p.muted.withValues(alpha: 0.2),
+                                width: isToday ? 1.5 : 1,
+                              ),
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: context.sans(12, weight: FontWeight.w700),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: context.sans(12, weight: FontWeight.w700),
+                                          ),
                                         ),
-                                      ),
-                                      if (isToday)
+                                        const SizedBox(width: 4),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                           decoration: BoxDecoration(
-                                            color: AppColors.maroon,
+                                            color: stColor.withValues(alpha: 0.14),
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            isEn ? 'Today' : 'ዛሬ',
-                                            style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold),
+                                            stLabel,
+                                            style: TextStyle(fontSize: 9, color: stColor, fontWeight: FontWeight.w700),
                                           ),
                                         ),
-                                    ],
-                                  ),
-                                  Text('$ocDate · $timeStr', style: context.sans(10, color: p.muted)),
-                                ],
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    isEn ? 'Present: $pres / $exp' : 'የተገኙ: $pres / $exp',
-                                    style: context.sans(10.5, weight: FontWeight.w600, color: pres > 0 ? AppColors.success : p.muted),
-                                  ),
-                                  const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.gold),
-                                ],
-                              ),
-                            ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$ethDate · $tStart – $tEnd',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.sans(10, color: p.muted),
+                                    ),
+                                    if (loc != null && loc.isNotEmpty)
+                                      Text(
+                                        loc,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.sans(9.5, color: p.subtle),
+                                      ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      isEn ? 'Present: $pres / $exp ($occRate%)' : 'የተገኙ: $pres / $exp ($occRate%)',
+                                      style: context.sans(10.5, weight: FontWeight.w600, color: pres > 0 ? AppColors.success : p.muted),
+                                    ),
+                                    Icon(
+                                      doneMark ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                                      size: 14,
+                                      color: doneMark ? AppColors.success : p.muted,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ),
           );
         }),
 
-        // Search Bar & Filter Indicators
+        // Debounced Search Bar
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+          child: SizedBox(
+            height: 38,
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: isEn ? 'Search by member name, ID, phone...' : 'በአባል ስም፣ መታወቂያ ወይም ስልክ ይፈልጉ...',
+                hintStyle: context.sans(12, color: p.muted),
+                prefixIcon: const Icon(Icons.search, size: 18),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 16),
+                        onPressed: () {
+                          _searchDebounce?.cancel();
+                          setState(() => _searchQuery = '');
+                          _loadMonthSummary();
+                          _recordsCtrl.refresh();
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onChanged: (val) {
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+                  if (!mounted) return;
+                  setState(() => _searchQuery = val.trim());
+                  _loadMonthSummary();
+                  _recordsCtrl.refresh();
+                });
+              },
+              onSubmitted: (val) {
+                _searchDebounce?.cancel();
+                setState(() => _searchQuery = val.trim());
+                _loadMonthSummary();
+                _recordsCtrl.refresh();
+              },
+            ),
+          ),
+        ),
+
+        // Legend for table values
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
           child: Row(
             children: [
               Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: isEn ? 'Search by member name, ID, phone...' : 'በአባል ስም፣ መታወቂያ ወይም ስልክ ይፈልጉ...',
-                      hintStyle: context.sans(12, color: p.muted),
-                      prefixIcon: const Icon(Icons.search, size: 18),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 16),
-                              onPressed: () {
-                                setState(() => _searchQuery = '');
-                                _recordsCtrl.refresh();
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onSubmitted: (val) {
-                      setState(() => _searchQuery = val.trim());
-                      _recordsCtrl.refresh();
-                    },
-                  ),
+                child: Text(
+                  isEn
+                      ? 'HH:MM = Attended (Ethiopian Clock)  ·  ፈ = Excused  ·  x = Missing'
+                      : 'HH:MM = የተገኘ (በኢትዮጵያ ሰዓት)  ·  ፈ = ፈቃድ  ·  x = የቀረ',
+                  style: context.sans(10.5, color: p.muted, weight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
         ),
 
-        // Paged List of Records
+        // Frozen-Name Monthly Attendance Matrix
         Expanded(
-          child: PagedListView<Json>(
-            key: ValueKey('$_year-$_month-$_statusFilter-$_programFilter-$_categoryFilter-$_memberGroupFilter-$_searchQuery'),
-            controller: _recordsCtrl,
-            fetch: (page) async {
-              final days = EthiopianDate.daysInMonth(_year, _month);
-              final from = Formatters.isoDate(EthiopianDate(_year, _month, 1).toGregorian());
-              final to = Formatters.isoDate(EthiopianDate(_year, _month, days).toGregorian());
-
-              return ref.read(adminRepositoryProvider).adminAttendanceRecords(
-                    from: from,
-                    to: to,
-                    status: _statusFilter,
-                    programId: _programFilter,
-                    categoryId: _categoryFilter,
-                    q: _searchQuery.isNotEmpty ? _searchQuery : null,
-                    page: page,
-                    limit: 30,
-                  );
-            },
-            emptyMessage: isEn ? 'No attendance records found' : 'ምንም የመገኘት መዝገብ አልተገኘም',
-            itemBuilder: (ctx, rec, _) => _buildRecordCard(ctx, rec, f, isEn),
-          ),
+          child: _buildMonthMatrixTable(context, isEn),
         ),
       ],
     );
   }
 
-  Widget _kpiMini(String label, String value, Color color, BuildContext context) {
-    return Column(
-      children: [
-        Text(value, style: context.sans(14, weight: FontWeight.w700, color: color)),
-        Text(label, style: context.sans(10, color: Colors.grey)),
-      ],
+  Widget _buildMonthMatrixTable(BuildContext context, bool isEn) {
+    final p = context.palette;
+    if (_loadingMatrix && _monthMatrix.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final dates = asJsonList(_monthMatrix['dates']);
+    final rows = asJsonList(_monthMatrix['rows']);
+    if (dates.isEmpty || rows.isEmpty) {
+      return Center(
+        child: Text(
+          isEn ? 'No attendance records found' : 'ምንም የመገኘት መዝገብ አልተገኘም',
+          style: context.sans(13, color: p.muted),
+        ),
+      );
+    }
+
+    const nameColWidth = 148.0;
+    const dateColWidth = 94.0;
+    const headerHeight = 46.0;
+    const rowHeight = 44.0;
+
+    return RefreshIndicator(
+      color: AppColors.gold,
+      onRefresh: _loadMonthSummary,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 24),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: p.border, width: 0.9),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Frozen Left Name Column
+              SizedBox(
+                width: nameColWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      height: headerHeight,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.maroon.withValues(alpha: 0.08),
+                        border: Border(
+                          bottom: BorderSide(color: p.border, width: 0.8),
+                          right: BorderSide(color: p.border, width: 0.8),
+                        ),
+                      ),
+                      child: Text(
+                        isEn ? 'Name' : 'ስም',
+                        style: context.sans(12, weight: FontWeight.w700, color: AppColors.maroon),
+                      ),
+                    ),
+                    for (final r in rows)
+                      InkWell(
+                        onTap: () {
+                          final uid = asInt(r['user_id']);
+                          if (uid != null) {
+                            setState(() => _currentView = 3);
+                            _loadMemberProfile(uid);
+                          }
+                        },
+                        child: Container(
+                          height: rowHeight,
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: p.border.withValues(alpha: 0.6), width: 0.6),
+                              right: BorderSide(color: p.border, width: 0.8),
+                            ),
+                          ),
+                          child: Text(
+                            asStr(r['full_name']) ?? '',
+                            style: context.sans(11.5, weight: FontWeight.w600),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              // Horizontally Scrollable Date Columns
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Header Row
+                      Row(
+                        children: [
+                          for (final d in dates)
+                            InkWell(
+                              onTap: () {
+                                final pid = asInt(d['program_id']);
+                                final dateStr = asStr(d['date']);
+                                if (pid != null && dateStr != null) {
+                                  context.push('/admin/programs/$pid/attendance?date=$dateStr');
+                                }
+                              },
+                              child: Container(
+                                width: dateColWidth,
+                                height: headerHeight,
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                decoration: BoxDecoration(
+                                  color: AppColors.maroon.withValues(alpha: 0.08),
+                                  border: Border(
+                                    bottom: BorderSide(color: p.border, width: 0.8),
+                                    right: BorderSide(color: p.border.withValues(alpha: 0.6), width: 0.6),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      asStr(d['eth_date_dmy']) ?? (asStr(d['date']) ?? ''),
+                                      style: context.sans(11, weight: FontWeight.w700, color: _accent(context)),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      isEn ? (asStr(d['label_en']) ?? '') : (asStr(d['label_am']) ?? ''),
+                                      style: context.sans(9.5, color: p.muted),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      // Data Rows
+                      for (final r in rows)
+                        Row(
+                          children: [
+                            for (final d in dates)
+                              Builder(builder: (context) {
+                                final dateKey = asStr(d['date']) ?? '';
+                                final val = asStr(asJson(r['cells'])[dateKey]) ?? '—';
+                                final meta = asJson(asJson(r['cell_meta'])[dateKey]);
+                                return InkWell(
+                                  onTap: meta.isEmpty
+                                      ? null
+                                      : () => _showMatrixCellDetail(context, isEn, r, d, val, meta),
+                                  child: Container(
+                                    width: dateColWidth,
+                                    height: rowHeight,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(color: p.border.withValues(alpha: 0.6), width: 0.6),
+                                        right: BorderSide(color: p.border.withValues(alpha: 0.5), width: 0.5),
+                                      ),
+                                    ),
+                                    child: _matrixCell(context, val),
+                                  ),
+                                );
+                              }),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
+  }
+
+  void _showMatrixCellDetail(BuildContext context, bool isEn, Json row, Json dateInfo, String val, Json meta) {
+    final name = asStr(row['full_name']) ?? '';
+    final ethLabel = isEn ? (asStr(dateInfo['label_en']) ?? '') : (asStr(dateInfo['label_am']) ?? '');
+    final progTitle = asStr(meta['program_title']) ?? '';
+    final pid = asInt(meta['program_id']);
+    final dateStr = asStr(dateInfo['date']) ?? '';
+    final ethTime = isEn ? asStr(meta['eth_time_en']) : asStr(meta['eth_time_am']);
+    final notes = asStr(meta['notes']);
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: context.serif(17, weight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('$progTitle · $ethLabel ($dateStr)', style: context.sans(12.5, color: context.palette.muted)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _matrixCell(context, val),
+                  const SizedBox(width: 10),
+                  if (ethTime != null) Text(ethTime, style: context.sans(13, weight: FontWeight.w600)),
+                ],
+              ),
+              if (notes != null && notes.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(notes, style: context.sans(12.5)),
+              ],
+              if (pid != null && dateStr.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/admin/programs/$pid/attendance?date=$dateStr');
+                  },
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: Text(isEn ? 'Open Program Roster / Corrections' : 'የመርሐ ግብር መዝገብ / ማስተካከያ ክፈት'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _matrixCell(BuildContext context, String val) {
+    final p = context.palette;
+    if (val == 'x') {
+      return Text('x', style: context.sans(13, weight: FontWeight.w700, color: AppColors.danger));
+    }
+    if (val == 'ፈ') {
+      return Text('ፈ', style: context.sans(13, weight: FontWeight.w700, color: AppColors.goldDark));
+    }
+    if (val == '—' || val.isEmpty) {
+      return Text('—', style: context.sans(12, color: p.muted));
+    }
+    return Text(val, style: context.sans(12, weight: FontWeight.w700, color: AppColors.success));
+  }
+
+  Widget _kpiMini(String label, String value, Color color, BuildContext context, {bool selected = false, VoidCallback? onTap}) {
+    final child = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        border: selected ? Border.all(color: color, width: 1.2) : null,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(value, style: context.sans(13.5, weight: FontWeight.w700, color: color)),
+          Text(label, style: context.sans(10, color: selected ? color : Colors.grey.shade600, weight: selected ? FontWeight.w700 : FontWeight.normal)),
+        ],
+      ),
+    );
+    return onTap != null ? InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: child) : child;
   }
 
   Widget _overviewMetricCard({
@@ -1227,7 +1916,7 @@ class _AttendanceManagementScreenState extends ConsumerState<AttendanceManagemen
                       if (attendedAt != null) ...[
                         const SizedBox(width: 8),
                         Text(
-                          attendedAt.length >= 16 ? attendedAt.substring(11, 16) : attendedAt,
+                          f.ethiopianTime(DateTime.tryParse(attendedAt)),
                           style: context.sans(11, weight: FontWeight.w600),
                         ),
                       ],

@@ -127,9 +127,12 @@ class _AcademicYearsTab extends ConsumerWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      name,
-                                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                    Flexible(
+                                      child: Text(
+                                        name,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                      ),
                                     ),
                                     if (isCurrent) ...[
                                       const SizedBox(width: 8),

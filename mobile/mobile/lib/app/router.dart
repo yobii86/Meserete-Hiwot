@@ -13,10 +13,12 @@ import '../features/auth/session.dart';
 import '../features/auth/system_login_screen.dart';
 import '../features/support/report_problem_screen.dart';
 import '../features/edu/edu_academics.dart';
+import '../features/edu/edu_academic_calendar.dart';
 import '../features/edu/edu_admin_panel.dart';
 import '../features/edu/edu_assign.dart';
 import '../features/edu/edu_manage.dart';
 import '../features/edu/edu_registration.dart';
+import '../features/edu/edu_results_screens.dart';
 import '../features/edu/edu_screens.dart';
 import '../features/edu/edu_scores_screen.dart';
 import '../features/edu/learn/content_admin.dart';
@@ -40,6 +42,7 @@ import '../features/home/home_screen.dart';
 import '../features/hub/hub_screen.dart';
 import '../features/library/books_screen.dart';
 import '../features/library/circulation_screen.dart';
+import '../features/library/my_borrowed_books_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/mezmurs/category_screen.dart';
 import '../features/mezmurs/mezmur_screen.dart';
@@ -284,8 +287,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: '/edu',
               builder: (_, _) => const EduHomeScreen(),
               routes: [
-                // ትምህርት tabs: Home (/edu) · Learn · Classes · Progress · More.
-                GoRoute(path: 'learn', builder: (_, _) => const EduLearnScreen()),
+                // ትምህርት tabs: Home (/edu) · Class · My Library · Progress · Settings.
+                GoRoute(
+              path: 'learn',
+              builder: (_, s) => EduLearnScreen(
+                initialGrade: int.tryParse(s.uri.queryParameters['grade'] ?? ''),
+              ),
+            ),
                 GoRoute(path: 'learn/category/:id', builder: (_, s) => EduCategoryScreen(categoryId: _id(s))),
                 GoRoute(path: 'learn/subject/:id', builder: (_, s) => EduSubjectScreen(subjectId: _id(s))),
                 GoRoute(path: 'learn/lesson/:id', builder: (_, s) => EduLessonScreen(lessonId: _id(s))),
@@ -295,7 +303,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 GoRoute(path: 'subject/:id/grade/:grade', builder: (_, s) => EduGradeContentScreen(subjectId: _id(s), gradeNumber: _id(s, 'grade'))),
                 GoRoute(path: 'classes', builder: (_, _) => const EduClassesScreen()),
                 GoRoute(path: 'progress', builder: (_, _) => const EduProgressScreen()),
-                GoRoute(path: 'more', builder: (_, _) => const EduMoreScreen()),
+                GoRoute(path: 'more', redirect: (_, _) => '/edu/progress'),
                 GoRoute(path: 'search', builder: (_, _) => const EduSearchScreen()),
                 // Quizzes: students take them; teachers edit, see results and grade written answers.
                 GoRoute(
@@ -619,9 +627,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   builder: (_, _) => const MyBorrowingsScreen(domain: 'timhirt', detailBase: '/edu/borrowings'),
                   routes: [GoRoute(path: ':id', builder: (_, s) => MyBorrowingDetailScreen(borrowingId: _id(s)))],
                 ),
+                // Dedicated Member My Borrowed Books (physical books, separate from generic Item Borrowing)
+                GoRoute(
+                  path: 'my-books',
+                  builder: (_, _) => const MyBorrowedBooksScreen(catalogRoute: '/edu/library'),
+                ),
                 // The education library: digital books (PDF downloads), printed books to request and
-                // the member's requests / borrowings. It replaces "My Library" in the ትምህርት tab bar.
-                GoRoute(path: 'library', builder: (_, _) => const LibraryBooksScreen(domain: 'timhirt', borrowingsRoute: '/edu/borrowings')),
+                // the member's requests / borrowed books. It replaces "My Library" in the ትምህርት tab bar.
+                GoRoute(path: 'library', builder: (_, _) => const LibraryBooksScreen(domain: 'timhirt', borrowingsRoute: '/edu/my-books')),
                 GoRoute(
                   path: 'circulation',
                   parentNavigatorKey: rootNavigatorKey,
@@ -760,7 +773,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 GoRoute(path: 'about', builder: (_, _) => const AboutScreen()),
                 GoRoute(
                   path: 'borrowings',
-                  builder: (_, _) => const MyBorrowingsScreen(domain: 'mezmur'),
+                  builder: (_, _) => const MyBorrowingsScreen(),
                   routes: [GoRoute(path: ':id', builder: (_, s) => MyBorrowingDetailScreen(borrowingId: _id(s)))],
                 ),
               ],
@@ -790,11 +803,39 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/about', redirect: (_, _) => '/settings/about'),
       GoRoute(path: '/offline-status', redirect: (_, _) => '/hub'),
       GoRoute(path: '/library/books', redirect: (_, _) => '/edu/library'),
-      GoRoute(path: '/edu/results', redirect: (_, _) => '/edu/progress'),
-      GoRoute(path: '/edu/retakes', redirect: (_, _) => '/edu/services'),
+      GoRoute(path: '/edu/results', redirect: (_, _) => '/edu/report-card'),
+      GoRoute(
+        path: '/edu/report-card',
+        builder: (_, s) => ModuleBackgroundWrapper(
+          kind: ModuleBackgroundKind.education,
+          child: EduReportCardScreen(
+            studentId: int.tryParse(s.uri.queryParameters['student_id'] ?? ''),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/edu/retakes',
+        builder: (_, _) => const ModuleBackgroundWrapper(
+          kind: ModuleBackgroundKind.education,
+          child: EduRetakesScreen(),
+        ),
+      ),
       GoRoute(path: '/edu/exams', redirect: (_, _) => '/edu'),
-      GoRoute(path: '/edu/certificates', redirect: (_, _) => '/edu'),
-      GoRoute(path: '/admin/edu/certificates', redirect: (_, _) => '/edu/manage'),
+      GoRoute(
+        path: '/edu/certificates',
+        builder: (_, _) => const ModuleBackgroundWrapper(
+          kind: ModuleBackgroundKind.education,
+          child: EduCertificatesScreen(),
+        ),
+      ),
+      GoRoute(path: '/admin/edu/certificates', redirect: (_, _) => '/edu/certificates'),
+      GoRoute(
+        path: '/edu/admin/calendar',
+        builder: (_, _) => const ModuleBackgroundWrapper(
+          kind: ModuleBackgroundKind.education,
+          child: EduAcademicCalendarScreen(),
+        ),
+      ),
       GoRoute(path: '/admin/edu/assignments', redirect: (_, _) => '/edu/assignments'),
       GoRoute(path: '/admin/edu/classes', redirect: (_, _) => '/edu/manage'),
       GoRoute(path: '/admin/edu/academic-years', redirect: (_, _) => '/edu/manage'),
@@ -803,9 +844,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/admin/edu/scores', redirect: (_, _) => '/edu/admin/scores'),
       GoRoute(path: '/admin/edu/attendance', redirect: (_, _) => '/edu/admin/attendance'),
       GoRoute(path: '/admin/edu/magazines', redirect: (_, _) => '/edu/admin/magazines'),
+      GoRoute(path: '/attendance', redirect: (_, _) => '/settings/attendance'),
+      GoRoute(path: '/choir', redirect: (_, _) => '/settings/me'),
       GoRoute(path: '/admin/catalog', redirect: (_, _) => '/edu/admin/catalog'),
       GoRoute(path: '/admin/edu/catalog', redirect: (_, _) => '/edu/admin/catalog'),
-      GoRoute(path: '/edu/library', redirect: (_, _) => '/edu/admin/catalog'),
       ...adminRoutes(rootNavigatorKey),
       ...projectRoutes(rootNavigatorKey),
     ],

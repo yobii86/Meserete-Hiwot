@@ -383,7 +383,7 @@ class AppTopBar extends ConsumerWidget {
             const SyncStatusIndicator(),
             if (section == HomeSection.education)
               IconButton(
-                key: const ValueKey('edu-search'),
+                key: TourKeys.topBarEduSearch,
                 tooltip: l.search,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
@@ -402,6 +402,7 @@ class AppTopBar extends ConsumerWidget {
                 onPressed: () => context.push('/home/search'),
               ),
             IconButton(
+              key: TourKeys.topBarNotifications,
               tooltip: l.navNotifications,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),

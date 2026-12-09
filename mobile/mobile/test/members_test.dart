@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,6 +84,35 @@ void main() {
         await tester.binding.setSurfaceSize(null);
       });
     }
+
+    testWidgets('registration form shows photo preview and remove action when photo is selected', (tester) async {
+      final pngBytes = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      final data = MemberFormData();
+      await tester.pumpWidget(_wrap(Scaffold(body: SingleChildScrollView(child: MemberFormFields(data: data, mode: MemberFormMode.register))), locale: const Locale('am')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ፎቶ ይምረጡ'), findsOneWidget);
+      expect(find.byKey(const ValueKey('gf-photo-remove')), findsNothing);
+
+      data.photoPath = 'web_upload_1_avatar.png';
+      data.photoBytes = Uint8List.fromList(pngBytes);
+      data.photoName = 'avatar.png';
+
+      await tester.pumpWidget(_wrap(Scaffold(body: SingleChildScrollView(child: MemberFormFields(key: UniqueKey(), data: data, mode: MemberFormMode.register))), locale: const Locale('am')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ፎቶ ቀይር'), findsOneWidget);
+      expect(find.text('avatar.png'), findsOneWidget);
+      expect(find.byKey(const ValueKey('gf-photo-remove')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('gf-photo-remove')));
+      await tester.tap(find.byKey(const ValueKey('gf-photo-remove')));
+      await tester.pumpAndSettle();
+
+      expect(data.photoPath, isNull);
+      expect(data.photoBytes, isNull);
+      expect(find.text('ፎቶ ይምረጡ'), findsOneWidget);
+    });
   });
 
   for (final locale in const [Locale('en'), Locale('am')]) {

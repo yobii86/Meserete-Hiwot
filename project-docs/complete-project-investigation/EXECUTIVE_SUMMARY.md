@@ -1,4 +1,7 @@
 # EXECUTIVE SUMMARY: COMPREHENSIVE PROJECT INVESTIGATION
+
+> [!NOTE]
+> **Historical Investigation Notice (Reconciled 2026-11-26):** This investigation reflects the **November 11, 2026** snapshot (`1.5.3+30`, 45 migrations, 741 routes). Current source (`1.5.3+38`) has **51** migrations, **767** routes (**753** API), **78** permissions, and **Stage 1** launch scope (Education hidden in UX). See [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md).
 **Project:** Mezmur Zemseretee Hiwot (መዝሙር ዘመሠረተ ሕይወት)  
 **Current Workspace:** `C:\Users\HP\Documents\MH-app-1.5.3`  
 **Current App Version:** `1.5.3` (Android Version Code `30`)  

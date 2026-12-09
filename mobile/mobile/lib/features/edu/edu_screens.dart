@@ -19,6 +19,7 @@ import '../admin/admin_widgets.dart' show DateTimeField;
 import '../admin/report_export.dart';
 import '../../widgets/typed_picker.dart';
 import '../guidance/contextual_help_sheet.dart';
+import '../guidance/tour_engine.dart';
 import '../auth/session.dart' show currentUserProvider;
 import 'edu_academics.dart';
 import 'edu_formatters.dart';
@@ -123,6 +124,7 @@ class EduClassesScreen extends ConsumerWidget {
       },
       child: PatternScaffold(
         appBar: AppBar(
+          key: TourKeys.eduClassesHeader,
           automaticallyImplyLeading: false,
           leading: (canPop && !isClassTabRoot)
               ? IconButton(
@@ -153,6 +155,7 @@ class EduClassesScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: AppCard(
+                          key: TourKeys.eduAssignmentsBtn,
                           onTap: () => context.push('/edu/assignments'),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                           child: Row(
@@ -1826,17 +1829,29 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
         _future = ref.read(eduRepositoryProvider).assignments(widget.courseId),
   );
 
-  Future<void> _create() async {
+  Future<void> _openEditor({Json? existing}) async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useRootNavigator: true,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: _AssignmentEditor(courseId: widget.courseId),
+        child: _AssignmentEditor(courseId: widget.courseId, existing: existing),
       ),
     );
     if (ok == true) _reload();
+  }
+
+  Future<void> _deleteAssignment(Json a) async {
+    final l = context.l10n;
+    final id = asIntOr(a['id']);
+    final ok = await showConfirm(context, '${l.delete} "${a['title']}"?', destructive: true);
+    if (!ok || !mounted) return;
+    final done = await runWithProgress(context, () async {
+      await ref.read(eduRepositoryProvider).deleteAssignment(id);
+      return true;
+    }, success: l.deleted);
+    if (done == true && mounted) _reload();
   }
 
   @override
@@ -1847,7 +1862,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'new-assignment',
-        onPressed: _create,
+        onPressed: () => _openEditor(),
         icon: const Icon(Icons.add_rounded),
         label: Text(l.eduNewAssignment),
       ),
@@ -1877,7 +1892,19 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                     if (a['is_group'] == true) l.eduGroupWork,
                   ].join(' · '),
                   leading: const ListThumb(icon: Icons.assignment_rounded),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'edit') {
+                        _openEditor(existing: a);
+                      } else if (v == 'delete') {
+                        _deleteAssignment(a);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'edit', child: Text(l.edit)),
+                      PopupMenuItem(value: 'delete', child: Text(l.delete, style: const TextStyle(color: AppColors.danger))),
+                    ],
+                  ),
                   onTap: () async {
                     await Navigator.of(context).push(
                       MaterialPageRoute(
@@ -1897,8 +1924,9 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
 }
 
 class _AssignmentEditor extends ConsumerStatefulWidget {
-  const _AssignmentEditor({required this.courseId});
+  const _AssignmentEditor({required this.courseId, this.existing});
   final int courseId;
+  final Json? existing;
   @override
   ConsumerState<_AssignmentEditor> createState() => _AssignmentEditorState();
 }
@@ -1917,12 +1945,29 @@ class _AssignmentEditorState extends ConsumerState<_AssignmentEditor> {
   Object? _error;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e != null) {
+      _title.text = asStr(e['title']) ?? '';
+      _instructions.text = asStr(e['instructions']) ?? '';
+      _max.text = '${asDouble(e['max_score'], 100)}'.replaceAll(RegExp(r'\.0+$'), '');
+      _due = asDate(e['due_at']);
+      _publishAt = asDate(e['publish_at']);
+      _latePolicy = asStr(e['late_policy']) ?? (e['allow_late'] == true ? 'accept_marked' : 'refuse');
+      _lateUntil = asDate(e['late_until']);
+      _allowResubmit = e['allow_resubmit'] != false;
+      _group = e['is_group'] == true;
+    }
+  }
+
   Future<void> _save() async {
     if (_title.text.trim().isEmpty) return;
     setState(() => _busy = true);
     try {
       final repo = ref.read(eduRepositoryProvider);
-      final a = await repo.createAssignment(widget.courseId, {
+      final body = <String, dynamic>{
         'title': _title.text.trim(),
         'instructions': _instructions.text.trim().isEmpty
             ? null
@@ -1936,9 +1981,13 @@ class _AssignmentEditorState extends ConsumerState<_AssignmentEditor> {
             ? _lateUntil?.toUtc().toIso8601String()
             : null,
         'allow_resubmit': _allowResubmit,
-      });
+      };
+      final existing = widget.existing;
+      final a = existing != null
+          ? await repo.updateAssignment(asIntOr(existing['id']), body)
+          : await repo.createAssignment(widget.courseId, body);
       if (_file != null)
-        await repo.uploadAssignmentFile(asIntOr(a['id']), _file!);
+        await repo.uploadAssignmentFile(asIntOr(a['id'] ?? existing?['id']), _file!);
       if (!mounted) return;
       showSnack(context, context.l10n.saved);
       Navigator.pop(context, true);
@@ -2067,13 +2116,13 @@ class _SubmissionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
-  late Future<Json> _future = ref
+  late Future<List<Json>> _future = ref
       .read(eduRepositoryProvider)
-      .submissions(widget.assignmentId);
+      .classroomSubmissions(widget.assignmentId);
   void _reload() => setState(
     () => _future = ref
         .read(eduRepositoryProvider)
-        .submissions(widget.assignmentId),
+        .classroomSubmissions(widget.assignmentId),
   );
 
   Future<void> _grade(Json s, double max) async {
@@ -2084,7 +2133,7 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
-        title: Text('${s['full_name']}'),
+        title: Text('${s['student_name'] ?? s['full_name'] ?? ''}'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2122,9 +2171,9 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
       context,
       () => ref
           .read(eduRepositoryProvider)
-          .grade(
+          .gradeClassroomSubmission(
             asIntOr(s['id']),
-            score: double.tryParse(score.text.trim()),
+            score: double.tryParse(score.text.trim()) ?? 0.0,
             feedback: feedback.text.trim().isEmpty
                 ? null
                 : feedback.text.trim(),
@@ -2140,19 +2189,18 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
     final f = Formatters(l, Localizations.localeOf(context).languageCode);
     return PatternScaffold(
       appBar: AppBar(title: Text(l.eduSubmissions)),
-      body: FutureBuilder<Json>(
+      body: FutureBuilder<List<Json>>(
         future: _future,
         builder: (context, snap) {
           if (!snap.hasData)
             return snap.hasError
                 ? ErrorView(error: snap.error!, onRetry: _reload)
                 : const LoadingView();
-          final a = asJson(snap.data!['assignment']);
-          final subs = asJsonList(snap.data!['submissions']);
+          final subs = snap.data!;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Text('${a['title']}', style: context.serif(19)),
+              Text(l.eduSubmissions, style: context.serif(19)),
               const SizedBox(height: 8),
               if (subs.isEmpty)
                 EmptyView(
@@ -2172,7 +2220,7 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
                             Expanded(
                               child: Text(
                                 [
-                                  s['full_name'],
+                                  s['student_name'] ?? s['full_name'] ?? '',
                                   if (s['group_name'] != null) s['group_name'],
                                 ].join(' · '),
                                 style: context.sans(
@@ -2190,10 +2238,10 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
                             ),
                           ],
                         ),
-                        if (asStr(s['text']) != null)
+                        if (asStr(s['text_response'] ?? s['text']) != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
-                            child: SelectableText(asStr(s['text'])!),
+                            child: SelectableText(asStr(s['text_response'] ?? s['text'])!),
                           ),
                         if (asStr(s['file_url']) != null)
                           Align(
@@ -2212,14 +2260,14 @@ class _SubmissionsScreenState extends ConsumerState<_SubmissionsScreen> {
                               Pill(
                                 l.eduScore(
                                   _score(s['score'])!,
-                                  _score(a['max_score'])!,
+                                  _score(s['max_score'] ?? 100)!,
                                 ),
                                 color: AppColors.success,
                               ),
                             const Spacer(),
                             TextButton.icon(
                               onPressed: () =>
-                                  _grade(s, asDouble(a['max_score'])),
+                                  _grade(s, asDouble(s['max_score'] ?? 100)),
                               icon: const Icon(Icons.grade_rounded),
                               label: Text(l.eduGrade),
                             ),
@@ -2258,43 +2306,78 @@ class _AssessmentsTabState extends ConsumerState<_AssessmentsTab> {
     final title = TextEditingController();
     final max = TextEditingController(text: '100');
     final weight = TextEditingController(text: '0');
+    var type = 'other';
+    DateTime? heldOn;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text(l.eduNewAssessment),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              decoration: InputDecoration(
-                labelText: l.title,
-                hintText: l.eduAssessmentHint,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          scrollable: true,
+          title: Text(l.eduNewAssessment),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                decoration: InputDecoration(
+                  labelText: l.title,
+                  hintText: l.eduAssessmentHint,
+                ),
               ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: type,
+                decoration: InputDecoration(labelText: l.isEn ? 'Assessment Type' : 'የምዘና ዓይነት'),
+                items: const [
+                  DropdownMenuItem(value: 'assignment', child: Text('Assignment / የቤት ሥራ')),
+                  DropdownMenuItem(value: 'quiz', child: Text('Quiz / ሙከራ')),
+                  DropdownMenuItem(value: 'midterm', child: Text('Midterm Examination / አጋማሽ ፈተና')),
+                  DropdownMenuItem(value: 'final', child: Text('Final Examination / ማጠቃለያ ፈተና')),
+                  DropdownMenuItem(value: 'project', child: Text('Project / ፕሮጀክት')),
+                  DropdownMenuItem(value: 'classwork', child: Text('Classwork / የክፍል ሥራ')),
+                  DropdownMenuItem(value: 'other', child: Text('Other / ሌላ')),
+                ],
+                onChanged: (v) => setDlg(() => type = v ?? 'other'),
+              ),
+              TextField(
+                controller: max,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l.eduMaxScore),
+              ),
+              TextField(
+                controller: weight,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: l.eduWeight),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_rounded),
+                title: Text(l.isEn ? 'Assessment Date (EC)' : 'የምዘና ቀን (ዓ.ም.)'),
+                subtitle: Text(heldOn == null ? (l.isEn ? 'Tap to select date' : 'ቀን ለመምረጥ ይንኩ') : Formatters.isoDate(heldOn!)),
+                onTap: () async {
+                  final picked = await showEthiopianDatePicker(
+                    context: ctx,
+                    initialDate: heldOn ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) setDlg(() => heldOn = picked);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l.cancel),
             ),
-            TextField(
-              controller: max,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l.eduMaxScore),
-            ),
-            TextField(
-              controller: weight,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: l.eduWeight),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l.save),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l.save),
-          ),
-        ],
       ),
     );
     if (ok != true || title.text.trim().isEmpty || !mounted) return;
@@ -2302,8 +2385,10 @@ class _AssessmentsTabState extends ConsumerState<_AssessmentsTab> {
       context,
       () => ref.read(eduRepositoryProvider).createAssessment(widget.courseId, {
         'title': title.text.trim(),
+        'assessment_type': type,
         'max_score': double.tryParse(max.text) ?? 100,
         'weight': double.tryParse(weight.text) ?? 0,
+        if (heldOn != null) 'held_on': Formatters.isoDate(heldOn!),
       }),
       success: l.saved,
     );

@@ -44,7 +44,19 @@ class SessionController extends Notifier<SessionState> {
   final _onSignIn = <SessionHook>[];
   final _onSignOut = <SessionHook>[];
 
-  void addSignInHook(SessionHook h) => _onSignIn.add(h);
+  void addSignInHook(SessionHook h) {
+    _onSignIn.add(h);
+    final current = state;
+    if (current is SignedIn) {
+      unawaited(Future.microtask(() async {
+        try {
+          await h(current.user);
+        } catch (e) {
+          debugPrint('session hook failed: $e');
+        }
+      }));
+    }
+  }
   void addSignOutHook(SessionHook h) => _onSignOut.add(h);
 
   @override
@@ -109,8 +121,26 @@ class SessionController extends Notifier<SessionState> {
   Future<void> login(String identifier, String password) async => _enter(await ref.read(authRepositoryProvider).login(identifier, password));
 
   /// Registration does not sign in: the account waits for an administrator's approval.
-  Future<void> register({required String fullName, required String phone, String? email, required String password, Json extra = const {}}) =>
-      ref.read(authRepositoryProvider).register(fullName: fullName, phone: phone, email: email, password: password, extra: extra);
+  Future<void> register({
+    required String fullName,
+    required String phone,
+    String? email,
+    required String password,
+    Json extra = const {},
+    String? photoPath,
+    Uint8List? photoBytes,
+    String? photoName,
+  }) =>
+      ref.read(authRepositoryProvider).register(
+            fullName: fullName,
+            phone: phone,
+            email: email,
+            password: password,
+            extra: extra,
+            photoPath: photoPath,
+            photoBytes: photoBytes,
+            photoName: photoName,
+          );
 
   Future<void> systemLogin(String identifier, String password, String totp) async =>
       _enter(await ref.read(authRepositoryProvider).systemLogin(identifier, password, totp));

@@ -45,3 +45,22 @@ Route::prefix('admin/notifications')->middleware(['mz', 'mz:all,notifications.se
 // Delivery chain health (push / email status counts, providers, background jobs).
 Route::get('admin/notifications/health', fn () => Http::ok(\App\Mz\Notifications\Notifications::health()))
     ->middleware(['mz', 'mz:any,notifications.send,settings.manage']);
+
+// Email diagnostics: send one test notification email to the caller (or specified address).
+Route::post('admin/notifications/email-test', function () {
+    $b = Ctx::body(Z::object(['to' => V::email()->optional()])->strict());
+    $to = $b['to'] ?? (string) (\Illuminate\Support\Facades\DB::table('users')->where('id', Ctx::auth()->id)->value('email') ?? '');
+    if (! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        throw ApiError::field('to', 'INVALID_EMAIL');
+    }
+    $sent = \App\Mz\Notifications\Mailer::sendNotification($to, [
+        'name' => Ctx::auth()->fullName,
+        'title' => 'የኢሜል ሙከራ (Email Test)',
+        'body' => 'ይህ ከመሠረተ ሕይወት መተግበሪያ የተላከ የSMTP ኢሜል ማረጋገጫ መልዕክት ነው።',
+        'topic' => 'system',
+        'at' => gmdate('Y-m-d H:i:s'),
+        'link' => \App\Mz\Notifications\DeepLinks::forEntity('notification', 0),
+    ]);
+    $status = \App\Mz\Notifications\Mailer::status();
+    return Http::ok(['configured' => $status['configured'], 'sent' => $sent, 'to' => $to, 'error' => $status['error']]);
+})->middleware(['mz', 'mz:any,notifications.send,settings.manage']);

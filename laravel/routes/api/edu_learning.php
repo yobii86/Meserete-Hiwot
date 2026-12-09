@@ -94,6 +94,11 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
         $id = Ctx::id();
         return Http::ok(EduLearning::updateLesson(Ctx::actx(), $id, Ctx::body(EduSchemas::lesson()->partial()->strict())));
     });
+    Route::post('lessons/{id}/lock', function () {
+        $id = Ctx::id();
+        $b = Ctx::body(Z::object(['locked' => Z::boolean()])->strict());
+        return Http::ok(EduLearning::setLessonLock(Ctx::actx(), $id, (bool) $b['locked']));
+    });
     Route::delete('lessons/{id}', function () {
         EduLearning::deleteLesson(Ctx::actx(), Ctx::id());
         return Http::ok(null);
@@ -226,53 +231,10 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
 
     // ---- quizzes: teachers & subject editors ----
     Route::get('admin/quizzes', fn () => Http::ok(EduQuizzes::allAdminQuizzes(Ctx::auth(), Ctx::q())));
-    Route::get('quizzes/{id}/prerequisites', fn () => Http::ok(EduQuizzes::checkPrerequisites(Ctx::id())));
+    Route::get('quizzes/{id}/prerequisites', fn () => Http::ok(EduQuizzes::checkPrerequisites(Ctx::auth(), Ctx::id())));
     Route::post('courses/{id}/assessments/ensure-final', function () {
-        $courseId = Ctx::id();
-        $auth = Ctx::auth();
-        $course = DB::table('edu_courses')->where('id', $courseId)->first();
-        if (! $course) throw \App\Mz\Support\ApiError::notFound('COURSE_NOT_FOUND', 'Course not found');
-        if (! (App\Mz\Services\Edu::isModerator($auth) || App\Mz\Services\EduTeachers::isActive($courseId, $auth->id) || (! empty($course->subject_id) && App\Mz\Services\EduLearning::canEditSubject($auth, (int) $course->subject_id)))) {
-            App\Mz\Services\Edu::assertTeachesCourse($auth, $courseId);
-        }
-        $existing = DB::table('edu_assessments')
-            ->where('course_id', $courseId)
-            ->where(function ($w) {
-                $w->where('title', 'like', '%final%')
-                  ->orWhere('title', 'like', '%exam%')
-                  ->orWhere('title', 'like', '%ማጠቃለያ%');
-            })
-            ->first();
-        if ($existing) {
-            return Http::ok([
-                'id' => (int) $existing->id,
-                'assessment_id' => (int) $existing->id,
-                'title' => $existing->title,
-            ]);
-        }
-        $firstAss = DB::table('edu_assessments')->where('course_id', $courseId)->first();
-        if ($firstAss) {
-            return Http::ok([
-                'id' => (int) $firstAss->id,
-                'assessment_id' => (int) $firstAss->id,
-                'title' => $firstAss->title,
-            ]);
-        }
-        $insert = [
-            'course_id' => $courseId,
-            'title' => ($course->name ?? 'Course') . ' - Final Exam (የማጠቃለያ ፈተና)',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ];
-        if (\Illuminate\Support\Facades\Schema::hasColumn('edu_assessments', 'max_score')) $insert['max_score'] = 100;
-        if (\Illuminate\Support\Facades\Schema::hasColumn('edu_assessments', 'weight')) $insert['weight'] = 50;
-        if (\Illuminate\Support\Facades\Schema::hasColumn('edu_assessments', 'held_on')) $insert['held_on'] = \App\Mz\Support\Dates::sql(\App\Mz\Support\Dates::now());
-        $newId = DB::table('edu_assessments')->insertGetId($insert);
-        return Http::created([
-            'id' => (int) $newId,
-            'assessment_id' => (int) $newId,
-            'title' => $insert['title'],
-        ]);
+        $res = \App\Mz\Services\Edu::ensureFinalAssessment(Ctx::auth(), Ctx::id());
+        return ! empty($res['created']) ? Http::created($res) : Http::ok($res);
     });
     Route::get('courses/{id}/quizzes', fn () => Http::ok(EduQuizzes::forCourse(Ctx::auth(), Ctx::id())));
     Route::post('courses/{id}/quizzes', function () {

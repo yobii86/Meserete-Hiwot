@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,7 +100,7 @@ class GuidanceRepository {
 
       final res = await _api.get<dynamic>('/guidance', query: query);
       final list = (res is List ? res : (res is Map ? (res['data'] as List? ?? const []) : const []))
-          .map((e) => GuidanceArticle.fromJson(e as Json))
+          .map((e) => GuidanceCatalog.enrich(GuidanceArticle.fromJson(e as Json)))
           .toList();
 
       // Cache articles locally for offline use
@@ -121,7 +122,7 @@ class GuidanceRepository {
       final res = await _api.get<dynamic>('/guidance/contextual', query: {'screen': screenRoute});
       final data = res is Map ? (res['data'] ?? res) : null;
       if (data != null && data is Map<String, dynamic> && data.isNotEmpty) {
-        return GuidanceArticle.fromJson(data);
+        return GuidanceCatalog.enrich(GuidanceArticle.fromJson(data));
       }
     } catch (_) {
       // fall back to local
@@ -186,13 +187,34 @@ class GuidanceRepository {
     return map;
   }
 
-  /// Save tour progress
-  Future<void> saveTourProgress(String tourId, {required bool completed, bool dismissed = false}) async {
+  /// Save tour progress with version, step tracking, and historical preservation.
+  Future<void> saveTourProgress(
+    String tourId, {
+    required bool completed,
+    bool dismissed = false,
+    int tourVersion = 1,
+    int lastStep = 0,
+    bool interrupted = false,
+  }) async {
+    TourProgress? prev;
+    final raw = _prefs.getString('$_keyPrefix$tourId');
+    if (raw != null) {
+      try {
+        prev = TourProgress.fromJson(jsonDecode(raw) as Json);
+      } catch (_) {}
+    }
+
     final tp = TourProgress(
       tourId: tourId,
       completed: completed,
       dismissed: dismissed,
-      completedAt: completed ? DateTime.now() : null,
+      completedAt: completed ? DateTime.now() : prev?.completedAt,
+      tourVersion: tourVersion,
+      currentTourVersion: tourVersion,
+      needsReOnboarding: false,
+      lastStep: lastStep,
+      interrupted: interrupted,
+      completionCount: (prev?.completionCount ?? 0) + (completed ? 1 : 0),
     );
 
     // Save locally immediately
@@ -204,18 +226,44 @@ class GuidanceRepository {
         'tour_id': tourId,
         'completed': completed,
         'dismissed': dismissed,
+        'tour_version': tourVersion,
+        'last_step': lastStep,
+        'interrupted': interrupted,
       });
     } catch (_) {}
   }
 
-  /// Reset tour progress
+  /// Reset tour progress while preserving historical completion counts/dates.
   Future<void> resetTourProgress({String? tourId}) async {
+    Future<void> resetLocalKey(String k) async {
+      final raw = _prefs.getString(k);
+      if (raw != null) {
+        try {
+          final prev = TourProgress.fromJson(jsonDecode(raw) as Json);
+          final preserved = TourProgress(
+            tourId: prev.tourId,
+            completed: false,
+            dismissed: false,
+            completedAt: prev.completedAt,
+            tourVersion: prev.tourVersion,
+            currentTourVersion: prev.currentTourVersion,
+            lastStep: 0,
+            interrupted: false,
+            completionCount: prev.completionCount,
+          );
+          await _prefs.setString(k, jsonEncode(preserved.toJson()));
+          return;
+        } catch (_) {}
+      }
+      await _prefs.remove(k);
+    }
+
     if (tourId != null) {
-      await _prefs.remove('$_keyPrefix$tourId');
+      await resetLocalKey('$_keyPrefix$tourId');
     } else {
       final keys = _prefs.getKeys().where((k) => k.startsWith(_keyPrefix)).toList();
       for (final k in keys) {
-        await _prefs.remove(k);
+        await resetLocalKey(k);
       }
     }
 
@@ -295,11 +343,18 @@ class GuidanceRepository {
       if (search != null && search.isNotEmpty) {
         final term = search.toLowerCase();
         final match = a.title.toLowerCase().contains(term) ||
+            (a.titleEn?.toLowerCase().contains(term) ?? false) ||
             (a.summary?.toLowerCase().contains(term) ?? false) ||
-            a.content.toLowerCase().contains(term);
+            (a.summaryEn?.toLowerCase().contains(term) ?? false) ||
+            a.content.toLowerCase().contains(term) ||
+            (a.contentEn?.toLowerCase().contains(term) ?? false) ||
+            a.category.toLowerCase().contains(term);
         if (!match) return false;
       }
       return true;
     }).toList();
   }
+
+  Future<Uint8List> downloadManual(String audience, String format) =>
+      _api.downloadBytes('/guidance/manuals/$audience/$format');
 }

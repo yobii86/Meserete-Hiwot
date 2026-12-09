@@ -12,6 +12,7 @@ use App\Mz\Support\Num;
 use App\Mz\Support\Page;
 use App\Mz\Support\T;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Log;
 final class Selections
 {
     public const COMPONENTS = ['course_attendance', 'exam', 'mezmur_attendance', 'contribution', 'participation'];
-    public const BONUS_MAX = 30;
+    public const BONUS_MAX = 5;
     public const CATEGORY_WEREB = 'ለወረብ አገልግሎት የተመረጡ';
     public const CATEGORY_MEZMUR = 'ለመዝሙር አገልግሎት የተመረጡ';
     public const SERVICE_CATEGORIES = [self::CATEGORY_WEREB, self::CATEGORY_MEZMUR];
@@ -38,10 +39,30 @@ final class Selections
         'weights' => ['course_attendance' => 25, 'exam' => 25, 'mezmur_attendance' => 30, 'contribution' => 10, 'participation' => 10],
         'minimums' => ['course_attendance' => 10, 'exam' => 10, 'mezmur_attendance' => 15, 'contribution' => 3, 'participation' => 5],
         'total_minimum' => 43,
-        'education' => ['class_ids' => [], 'course_ids' => [], 'teacher_credit' => 25],
+        'education' => [
+            'class_ids' => [],
+            'course_ids' => [],
+            'teacher_credit' => 25,
+            'assessment_types' => [],
+            'assessment_ids' => [],
+            'missing_marks_policy' => 'incomplete',
+        ],
         'mezmur' => ['category_ids' => [], 'included_program_ids' => [], 'excluded_program_ids' => []],
         'contribution' => ['late_credit' => 1, 'start_month' => null, 'end_month' => null, 'year' => null],
-        'bonus' => ['type' => 'percentage', 'max' => 30, 'points' => 0, 'base_component' => 'service_attendance', 'category_ids' => [], 'program_ids' => []],
+        'bonus' => [
+            'enabled' => true,
+            'type' => 'percentage',
+            'max' => 5,
+            'points' => 0,
+            'base_component' => 'service_attendance',
+            'category_ids' => [],
+            'program_ids' => [],
+            'academic_year_id' => null,
+            'term_id' => null,
+            'mezmur_max_limit' => null,
+            'use_as_eligibility' => false,
+            'min_eligibility_rate' => 0,
+        ],
         'attendance' => ['present' => 100, 'late' => 100, 'excused' => null, 'absent' => 0, 'program_weights' => []],
         'attendance_rules' => [
             'mezmur' => [
@@ -572,21 +593,75 @@ final class Selections
         if ($cfg['education']['class_ids']) $coursesQ->whereIn('class_id', $cfg['education']['class_ids']);
         if ($cfg['education']['course_ids']) $coursesQ->whereIn('id', $cfg['education']['course_ids']);
         $courses = [];
+        $allowedTypes = array_values(array_filter((array) ($cfg['education']['assessment_types'] ?? [])));
+        $allowedIds = array_values(array_filter(array_map('intval', (array) ($cfg['education']['assessment_ids'] ?? []))));
+        $missingPolicy = $cfg['education']['missing_marks_policy'] ?? 'incomplete';
+        $hasTypeCol = Schema::hasColumn('edu_assessments', 'assessment_type');
+        $hasStatusCol = Schema::hasColumn('edu_assessments', 'status');
+
         foreach ($coursesQ->select('id', 'name', 'class_id')->get() as $c) {
             if (! Edu::onRoster($c, $userId)) continue;
-            $assessments = DB::table('edu_assessments as a')->where('a.course_id', $c->id)
+            $aq = DB::table('edu_assessments as a')->where('a.course_id', $c->id)
                 ->whereRaw('COALESCE(a.held_on, DATE(a.created_at)) BETWEEN ? AND ?', [$from, $to])
-                // Only reviewed marks (approved / published) count; a mark still in review is "missing", never 0.
-                ->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_scores as s')->whereColumn('s.assessment_id', 'a.id')->whereNotNull('s.score')->whereIn('s.status', EduMarks::FINAL))
-                ->leftJoin('edu_scores as m', fn ($j) => $j->on('m.assessment_id', '=', 'a.id')->where('m.user_id', '=', $userId)->whereIn('m.status', EduMarks::FINAL))
-                ->select('a.id', 'a.title', 'a.max_score', 'm.score')->get()->all();
+                // Only officially published Education marks count (unpublished 'approved' marks are excluded).
+                ->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_scores as s')->whereColumn('s.assessment_id', 'a.id')->whereNotNull('s.score')->where('s.status', 'published'))
+                ->leftJoin('edu_scores as m', fn ($j) => $j->on('m.assessment_id', '=', 'a.id')->where('m.user_id', '=', $userId)->where('m.status', '=', 'published'));
+            if ($hasStatusCol) {
+                $aq->where('a.status', '<>', 'archived');
+            }
+            if ($hasTypeCol && $allowedTypes) {
+                $aq->whereIn('a.assessment_type', $allowedTypes);
+            }
+            if ($allowedIds) {
+                $aq->whereIn('a.id', $allowedIds);
+            }
+            $assessments = $aq->select('a.id', 'a.title', 'a.max_score', 'a.weight', 'm.score')->get()->all();
             if (! $assessments) continue;
-            $obtained = array_sum(array_map(fn ($a) => (float) ($a->score ?? 0), $assessments));
-            $max = array_sum(array_map(fn ($a) => (float) $a->max_score, $assessments));
-            $courses[] = ['course_id' => $c->id, 'course_name' => $c->name, 'obtained' => Num::round1($obtained), 'max' => Num::round1($max), 'percent' => self::pct($obtained, $max), 'missing_scores' => array_values(array_map(fn ($a) => $a->title, array_filter($assessments, fn ($a) => $a->score === null)))];
+
+            $missingTitles = [];
+            $satisfiedTitles = [];
+            $obtained = 0.0;
+            $max = 0.0;
+            $weightedEarned = 0.0;
+            $weightedTotal = 0.0;
+            foreach ($assessments as $a) {
+                if ($a->score === null) {
+                    $missingTitles[] = $a->title;
+                    if ($missingPolicy === 'exclude') {
+                        continue;
+                    }
+                    // 'incomplete' or 'zero': include max/weight in denominator
+                    $max += (float) $a->max_score;
+                    $weightedTotal += (float) ($a->weight ?? 0);
+                } else {
+                    $satisfiedTitles[] = $a->title;
+                    $obtained += (float) $a->score;
+                    $max += (float) $a->max_score;
+                    if ((float) $a->max_score > 0) {
+                        $weightedEarned += ((float) $a->score / (float) $a->max_score) * (float) ($a->weight ?? 0);
+                    }
+                    $weightedTotal += (float) ($a->weight ?? 0);
+                }
+            }
+            $coursePct = ($missingPolicy === 'incomplete' && $missingTitles)
+                ? null
+                : ($weightedTotal > 0 ? Num::round1(($weightedEarned / $weightedTotal) * 100) : self::pct($obtained, $max));
+            $courses[] = [
+                'course_id' => $c->id,
+                'course_name' => $c->name,
+                'obtained' => Num::round1($obtained),
+                'max' => Num::round1($max),
+                'percent' => $coursePct,
+                'satisfied_scores' => $satisfiedTitles,
+                'missing_scores' => $missingTitles,
+            ];
         }
         $obtained = array_sum(array_column($courses, 'obtained'));
         $max = array_sum(array_column($courses, 'max'));
+        $anyIncomplete = $missingPolicy === 'incomplete' && collect($courses)->contains(fn ($c) => $c['percent'] === null);
+        $overallExamPct = $anyIncomplete ? null : (count($courses) > 0
+            ? Num::round1(array_sum(array_column($courses, 'percent')) / count($courses))
+            : null);
         return [
             'enrolled' => count($classes) > 0,
             'attendance' => [
@@ -598,7 +673,16 @@ final class Selections
                     'explanation' => self::formatIntervalExplanation($defaultIntervals, $defaultAlp),
                 ],
             ],
-            'exam' => ['percent' => self::pct($obtained, $max), 'detail' => ['obtained' => Num::round1($obtained), 'max' => Num::round1($max), 'courses' => $courses]],
+            'exam' => [
+                'percent' => $overallExamPct,
+                'detail' => [
+                    'obtained' => Num::round1($obtained),
+                    'max' => Num::round1($max),
+                    'assessment_types' => $allowedTypes,
+                    'missing_marks_policy' => $missingPolicy,
+                    'courses' => $courses,
+                ],
+            ],
         ];
     }
 
@@ -743,16 +827,37 @@ final class Selections
                 ];
             }
 
-            // Req 19: Exam weight determines whether exam results are required (weight > 0 = required)
+            // Exam weight > 0 AND exams_required !== false means exam results are required
             $examWeight = Num::clean((float) ($cfg['weights']['exam'] ?? 0));
-            if ($examWeight > 0) {
+            $examsRequired = array_key_exists('exams_required', $cfg) ? (bool) $cfg['exams_required'] : ($examWeight > 0);
+            if ($examWeight > 0 && $examsRequired) {
+                $examPct = $edu['exam']['percent'];
+                $examDetail = $edu['exam']['detail'] + ['source' => $examPct !== null ? 'official' : null];
+                $hasMissingScores = collect($edu['exam']['detail']['courses'] ?? [])->contains(fn ($c) => ! empty($c['missing_scores']));
+                $reason = ! $edu['enrolled'] ? 'not_enrolled' : ($examPct === null ? ($hasMissingScores ? 'missing_exam_scores' : 'no_exam') : null);
+
+                if ($examPct === null && Schema::hasTable('selection_exam_scores')) {
+                    $manual = DB::table('selection_exam_scores')->where(['selection_id' => $sel->id, 'user_id' => $userId])->first();
+                    if ($manual && (float) $manual->max_score > 0) {
+                        $examPct = Num::round1(((float) $manual->score / (float) $manual->max_score) * 100);
+                        $reason = null;
+                        $examDetail['source'] = 'manual';
+                        $examDetail['manual'] = [
+                            'score' => (float) $manual->score,
+                            'max_score' => (float) $manual->max_score,
+                            'reason' => $manual->reason,
+                            'entered_by' => (int) $manual->entered_by,
+                        ];
+                    }
+                }
+
                 $parts['exam'] = [
-                    'percent' => $edu['exam']['percent'],
-                    'reason' => ! $edu['enrolled'] ? 'not_enrolled' : ($edu['exam']['percent'] === null ? 'no_exam' : null),
-                    'detail' => $edu['exam']['detail'],
+                    'percent' => $examPct,
+                    'reason' => $reason,
+                    'detail' => $examDetail,
                 ];
                 if ($parts['exam']['percent'] === null) {
-                    $missing[] = ['component' => 'exam', 'reason' => $parts['exam']['reason']];
+                    $missing[] = ['component' => 'exam', 'reason' => $reason];
                 }
             } else {
                 $parts['exam'] = [
@@ -764,32 +869,36 @@ final class Selections
 
             $mez = self::attendancePart($userId, $from, $to, $cfg['mezmur']['category_ids'], [], fn ($o) => self::countsFor($cfg, $o), $now, $cfg['attendance'], $cfg['attendance_rules']['mezmur'] ?? null);
 
-            // Req 21: Service bonus applied ONLY to Mezmur attendance component and ONLY when member has 100% of Mezmur attendance requirement
+            // Configurable Service Bonus: Earned Bonus = Max Bonus * Eligible Program Attendance Rate.
+            // Added to Mezmur attendance result, capped at configured mezmur_max_limit (defaults to mezWeight).
+            // Never mutates original Mezmur attendance records.
             $bonusCfg = $cfg['bonus'] ?? [];
+            $bonusEnabled = array_key_exists('enabled', $bonusCfg) ? (bool) $bonusCfg['enabled'] : true;
             $bonusType = $bonusCfg['type'] ?? 'percentage';
-            $bonusMax = Num::clean(min(self::BONUS_MAX, (float) ($bonusCfg['max'] ?? 30)));
+            $bonusMax = $bonusEnabled ? Num::clean(min(self::BONUS_MAX, (float) ($bonusCfg['max'] ?? self::BONUS_MAX))) : 0;
             $bonusBaseKey = $bonusCfg['base_component'] ?? 'service_attendance';
+            $useAsEligibility = ! empty($bonusCfg['use_as_eligibility']);
+            $minEligibilityRate = (float) ($bonusCfg['min_eligibility_rate'] ?? 0);
             $bonus = [
+                'enabled' => $bonusEnabled,
                 'type' => $bonusType,
                 'max' => $bonusMax,
                 'base_component' => $bonusBaseKey,
                 'percent' => null,
                 'points' => 0,
+                'use_as_eligibility' => $useAsEligibility,
+                'min_eligibility_rate' => $minEligibilityRate,
+                'eligibility_met' => true,
                 'detail' => ['configured' => false],
             ];
-            if ($from <= $to) {
+            if ($bonusEnabled && $from <= $to) {
                 $b = self::attendancePart($userId, $from, $to, $bonusCfg['category_ids'] ?? [], $bonusCfg['program_ids'] ?? [], null, $now, $cfg['attendance']);
                 if ($bonusType === 'fixed') {
                     $fixedPts = Num::clean(min(self::BONUS_MAX, (float) ($bonusCfg['points'] ?? 0)));
                     $bPoints = ($b['percent'] !== null && $b['percent'] > 0) ? $fixedPts : 0;
-                    $bonus = [
-                        'type' => 'fixed',
-                        'max' => $bonusMax,
-                        'base_component' => $bonusBaseKey,
-                        'percent' => $b['percent'],
-                        'points' => $bPoints,
-                        'detail' => $b['detail'],
-                    ];
+                    $bonus['percent'] = $b['percent'];
+                    $bonus['points'] = $bPoints;
+                    $bonus['detail'] = $b['detail'];
                 } else {
                     $basePercent = $b['percent'];
                     if ($bonusBaseKey === 'course_attendance' && isset($parts['course_attendance'])) {
@@ -798,35 +907,41 @@ final class Selections
                         $basePercent = $parts['exam']['percent'];
                     }
                     $bPoints = $basePercent === null ? 0 : Num::clean(min($bonusMax, Num::round1(($basePercent / 100) * $bonusMax)));
-                    $bonus = [
-                        'type' => 'percentage',
-                        'max' => $bonusMax,
-                        'base_component' => $bonusBaseKey,
-                        'percent' => $basePercent,
-                        'points' => $bPoints,
-                        'detail' => $b['detail'],
-                    ];
+                    $bonus['percent'] = $basePercent;
+                    $bonus['points'] = $bPoints;
+                    $bonus['detail'] = $b['detail'];
+                }
+                if ($useAsEligibility) {
+                    $rate = (float) ($bonus['percent'] ?? 0);
+                    $bonus['eligibility_met'] = $minEligibilityRate > 0 ? ($rate >= $minEligibilityRate) : ($rate > 0);
                 }
             }
 
             $mezPercent = $mez['percent'];
-            $eligibleForBonus = ($mezPercent !== null && $mezPercent >= 100.0);
-            $rawBonusPoints = $eligibleForBonus ? $bonus['points'] : 0;
-            $mezWeight = Num::clean((float) ($cfg['weights']['mezmur_attendance'] ?? 30));
-            $baseMezPts = $mezPercent !== null ? ($mezPercent / 100) * $mezWeight : 0;
-            // Cap the final Mezmur attendance component at 100% only (cannot exceed weight capacity)
-            $maxPossibleBonus = max(0, $mezWeight - $baseMezPts);
-            $bonusPointsAwarded = min($rawBonusPoints, $maxPossibleBonus);
+            $mezWeight = min(30.0, Num::clean((float) ($cfg['weights']['mezmur_attendance'] ?? 30)));
+            $mezmurMaxLimit = min(30.0, isset($bonusCfg['mezmur_max_limit']) && $bonusCfg['mezmur_max_limit'] !== null
+                ? Num::clean((float) $bonusCfg['mezmur_max_limit'])
+                : $mezWeight);
+            $baseMezPts = $mezPercent !== null ? Num::round1(($mezPercent / 100) * $mezWeight) : 0.0;
+            $rawBonusPoints = $bonusEnabled ? (float) $bonus['points'] : 0.0;
+            $maxPossibleBonus = max(0.0, $mezmurMaxLimit - $baseMezPts);
+            $bonusPointsAwarded = ($bonusEnabled && $mezPercent !== null)
+                ? Num::clean(min($rawBonusPoints, $maxPossibleBonus))
+                : 0.0;
+            $bonus['applied_points'] = $bonusPointsAwarded;
+            $bonus['mezmur_before_bonus'] = $baseMezPts;
+            $bonus['mezmur_max_limit'] = $mezmurMaxLimit;
+            $bonus['mezmur_after_bonus'] = Num::clean(min($mezmurMaxLimit, $baseMezPts + $bonusPointsAwarded));
 
             $parts['mezmur_attendance'] = [
                 'percent' => $mezPercent,
                 'bonus_points' => $bonusPointsAwarded,
-                'eligible_for_bonus' => $eligibleForBonus,
+                'eligible_for_bonus' => $bonusEnabled && $mezPercent !== null,
                 'reason' => ($mez['detail']['configured'] ?? null) === false ? 'not_configured' : ($mezPercent === null ? 'no_sessions' : null),
                 'detail' => array_merge($mez['detail'], [
                     'bonus' => $bonus,
                     'bonus_points_awarded' => $bonusPointsAwarded,
-                    'eligible_for_bonus' => $eligibleForBonus,
+                    'eligible_for_bonus' => $bonusEnabled && $mezPercent !== null,
                 ]),
             ];
 
@@ -914,7 +1029,8 @@ final class Selections
             $included = $weight > 0 && $p['percent'] !== null;
             $pts = $included ? Num::round1(($p['percent'] / 100) * $weight) : null;
             if ($k === 'mezmur_attendance' && $included && ! empty($p['bonus_points'])) {
-                $pts = Num::clean(min($weight, Num::round1($pts + $p['bonus_points'])));
+                $cap = $bonus['mezmur_max_limit'] ?? $weight;
+                $pts = Num::clean(min($cap, Num::round1($pts + $p['bonus_points'])));
             }
             $compPercent = $p['percent'];
             if ($k === 'mezmur_attendance' && $included && $pts !== null && $weight > 0) {
@@ -932,6 +1048,14 @@ final class Selections
         }
         $base = $counted > 0 ? Num::round1(($points / $counted) * 100) : 0;
         $total = Num::round1($base);
+        if (! empty($bonus['enabled']) && ! empty($bonus['use_as_eligibility']) && empty($bonus['eligibility_met'])) {
+            $failed[] = [
+                'component' => 'service_bonus',
+                'required' => $bonus['min_eligibility_rate'] ?? 0,
+                'current' => $bonus['percent'] ?? 0,
+                'shortfall' => Num::round1(max(0, ($bonus['min_eligibility_rate'] ?? 0) - ($bonus['percent'] ?? 0))),
+            ];
+        }
         if ($total < $cfg['total_minimum']) $failed[] = ['component' => 'total', 'required' => $cfg['total_minimum'], 'current' => $total, 'shortfall' => Num::round1($cfg['total_minimum'] - $total)];
         if ($counted == 0) $missing[] = ['component' => 'all', 'reason' => 'no_data'];
         return [
@@ -1095,6 +1219,120 @@ final class Selections
         DB::table('selection_results')->where('id', $r->id)->update($patch);
         Audit::log($actx, Audit::SELECTION_OVERRIDE, 'selection', $id, ['user_id' => $userId, 'calculated' => $r->qualified ? 'qualified' : 'not_qualified', 'previous_override' => $r->override, 'decision' => $decision, 'reason' => $reason, 'after_finalization' => $sel->status === 'finalized']);
         return self::result($id, $userId);
+    }
+
+    /**
+     * Authorized Education Admin / Super Admin manual selection-specific exam score entry
+     * when official Education results are unavailable. Never mutates `edu_scores`.
+     */
+    public static function setManualExamScore(array $actx, int $selectionId, int $userId, float $score, float $maxScore, string $reason): array
+    {
+        $auth = $actx['auth'];
+        if (! $auth->isSystem && ! $auth->can('education.manage')) {
+            throw ApiError::forbidden('FORBIDDEN', 'Only Education Admin or Super Admin can enter selection exam scores');
+        }
+        $sel = self::row($selectionId);
+        if (! in_array($sel->status, ['draft', 'open', 'review'], true)) {
+            throw ApiError::conflict('INVALID_SELECTION_STATUS', 'Manual exam scores cannot be changed after finalization');
+        }
+        if ($maxScore <= 0 || $score < 0 || $score > $maxScore) {
+            throw ApiError::field('score', 'INVALID_SCORE_RANGE', 'Score must be between 0 and max_score');
+        }
+        if (! Schema::hasTable('selection_exam_scores')) {
+            throw ApiError::conflict('MIGRATION_REQUIRED', 'selection_exam_scores table not found');
+        }
+
+        $now = Dates::sql(Dates::now());
+        $existing = DB::table('selection_exam_scores')->where(['selection_id' => $selectionId, 'user_id' => $userId])->first();
+        if ($existing) {
+            DB::table('selection_exam_scores')->where('id', $existing->id)->update([
+                'score' => $score,
+                'max_score' => $maxScore,
+                'source' => 'manual',
+                'reason' => $reason,
+                'updated_by' => $auth->id,
+                'updated_at' => $now,
+            ]);
+        } else {
+            DB::table('selection_exam_scores')->insert([
+                'selection_id' => $selectionId,
+                'user_id' => $userId,
+                'score' => $score,
+                'max_score' => $maxScore,
+                'source' => 'manual',
+                'reason' => $reason,
+                'entered_by' => $auth->id,
+                'updated_by' => $auth->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        Audit::log($actx, Audit::SELECTION_OVERRIDE, 'selection_exam_score', $selectionId, [
+            'user_id' => $userId,
+            'old_score' => $existing ? (float) $existing->score : null,
+            'new_score' => $score,
+            'max_score' => $maxScore,
+            'source' => 'manual',
+            'reason' => $reason,
+        ]);
+
+        return self::evaluate($sel, $userId);
+    }
+
+    public static function manualExamScoreHistory(int $selectionId, int $userId): array
+    {
+        if (! DB::table('holiday_selections')->where('id', $selectionId)->exists()) {
+            throw ApiError::notFound('SELECTION_NOT_FOUND');
+        }
+        $current = DB::table('selection_exam_scores as ses')
+            ->leftJoin('users as eb', 'eb.id', '=', 'ses.entered_by')
+            ->leftJoin('users as ub', 'ub.id', '=', 'ses.updated_by')
+            ->where(['ses.selection_id' => $selectionId, 'ses.user_id' => $userId])
+            ->first([
+                'ses.score',
+                'ses.max_score',
+                'ses.source',
+                'ses.reason',
+                'ses.created_at',
+                'ses.updated_at',
+                'eb.full_name as entered_by_name',
+                'ub.full_name as updated_by_name',
+            ]);
+
+        $logs = DB::table('audit_logs as a')
+            ->leftJoin('users as u', 'u.id', '=', 'a.actor_id')
+            ->where('a.entity_type', 'selection_exam_score')
+            ->where('a.entity_id', $selectionId)
+            ->orderByDesc('a.id')
+            ->get(['a.id', 'a.actor_id', 'u.full_name as actor_name', 'a.metadata', 'a.created_at'])
+            ->map(function ($row) {
+                $detail = is_string($row->metadata) ? json_decode($row->metadata, true) : (array) $row->metadata;
+                return [
+                    'id' => (int) $row->id,
+                    'actor_id' => $row->actor_id !== null ? (int) $row->actor_id : null,
+                    'actor_name' => $row->actor_name,
+                    'detail' => is_array($detail) ? $detail : [],
+                    'created_at' => $row->created_at,
+                ];
+            })
+            ->filter(fn ($row) => (int) ($row['detail']['user_id'] ?? 0) === $userId)
+            ->values()
+            ->all();
+
+        return [
+            'current' => $current ? [
+                'score' => (float) $current->score,
+                'max_score' => (float) $current->max_score,
+                'source' => $current->source,
+                'reason' => $current->reason,
+                'entered_by_name' => $current->entered_by_name,
+                'updated_by_name' => $current->updated_by_name,
+                'created_at' => $current->created_at,
+                'updated_at' => $current->updated_at,
+            ] : null,
+            'history' => $logs,
+        ];
     }
 
     /** Req 23: The member's own view: ONLY finalized and published results are exposed. Draft results are private. */

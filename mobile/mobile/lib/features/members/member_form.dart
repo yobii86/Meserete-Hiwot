@@ -1,6 +1,11 @@
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart' show XFile;
 
 import '../../core/l10n/l10n.dart';
+import '../../core/network/file_upload_helper.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -8,6 +13,7 @@ import '../../core/utils/validators.dart';
 import '../../models/json.dart';
 import '../../models/user.dart';
 import '../../widgets/brand.dart';
+import '../../widgets/typed_picker.dart';
 import '../admin/admin_widgets.dart' show DateTimeField;
 import '../../core/member_groups.dart';
 import '../../widgets/profession_selector.dart';
@@ -54,6 +60,7 @@ class MemberFormData {
     statusDate = Formatters.parseDateOnly(user?.membershipStatusDate);
     statusDetail.text = user?.membershipStatusDetail ?? '';
     spiritualLevel = user?.spiritualLevel;
+    avatarUrl = user?.avatarUrl;
     for (final k in _texts) {
       text(k).text = asStr(p[k]) ?? '';
     }
@@ -63,11 +70,16 @@ class MemberFormData {
     birthDate = Formatters.parseDateOnly(asStr(p['birth_date']));
     baptismDate = Formatters.parseDateOnly(asStr(p['baptism_date']));
     professionId = asInt(p['profession_id']);
+    if (p['priesthood_ranks'] is List) {
+      priesthoodRanks.addAll((p['priesthood_ranks'] as List).map((e) => e.toString()));
+    }
+    pledgeConfirmed = p['pledge_confirmed'] == true || p['pledge_confirmed'] == 1;
   }
 
   static const _texts = [
     'mother_name', 'birth_diocese', 'birth_city', 'birth_woreda', 'birth_kebele', 'birth_place_name', 'christian_name', 'baptism_church',
-    'address_woreda', 'house_number', 'phone_home', 'emergency_name', 'emergency_phone_home', 'emergency_phone_mobile', 'abinet_other',
+    'sub_city', 'address_woreda', 'house_number', 'neighborhood', 'phone_home', 'emergency_name', 'emergency_phone_home', 'emergency_phone_mobile',
+    'abinet_other', 'abinet_detail', 'spiritual_institution',
     'institution_name', 'field_of_study', 'profession', 'profession_category', 'profession_other', 'experience_profession', 'church_service', 'school_name', 'confession_father_name',
     'confession_father_phone', 'marriage_other',
   ];
@@ -89,6 +101,12 @@ class MemberFormData {
   DateTime? birthDate;
   DateTime? baptismDate;
   int? professionId;
+  final Set<String> priesthoodRanks = {};
+  bool pledgeConfirmed = false;
+  String? photoPath;
+  Uint8List? photoBytes;
+  String? photoName;
+  String? avatarUrl;
 
   TextEditingController text(String k) => _textCtrls.putIfAbsent(k, TextEditingController.new);
 
@@ -100,6 +118,8 @@ class MemberFormData {
         'profession_id': professionId,
         'birth_date': birthDate == null ? null : Formatters.isoDate(birthDate!),
         'baptism_date': baptismDate == null ? null : Formatters.isoDate(baptismDate!),
+        if (priesthoodRanks.isNotEmpty) 'priesthood_ranks': priesthoodRanks.toList(),
+        'pledge_confirmed': pledgeConfirmed,
       };
 
   /// Body for the admin create / update endpoints.
@@ -177,6 +197,7 @@ class _MemberFormFieldsState extends State<MemberFormFields> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final v = Validators(l);
+    if (!admin) return _buildGoogleFormRegistration(context, l, v);
     final isChild = d.group == 'children';
     final edu = {'masters': l.eduMasters, 'degree': l.eduDegree, 'diploma': l.eduDiploma, 'certificate': l.eduCertificate};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -323,6 +344,379 @@ class _MemberFormFieldsState extends State<MemberFormFields> {
         ]),
     ]);
   }
+
+  Widget _gfText(
+    String key,
+    String label, {
+    bool required = false,
+    String? hint,
+    int maxLines = 1,
+    TextInputType? keyboard,
+    String? Function(String?)? validator,
+  }) =>
+      TextFormField(
+        controller: d.text(key),
+        keyboardType: keyboard,
+        maxLines: maxLines,
+        validator: validator ?? (required ? (s) => (s ?? '').trim().isEmpty ? context.l10n.vRequired : null : null),
+        decoration: InputDecoration(
+          labelText: required ? '$label *' : label,
+          hintText: hint,
+          alignLabelWithHint: maxLines > 1,
+          errorText: widget.serverError?.call('profile.$key'),
+        ),
+      );
+
+  Widget _gfChoice(
+    String key,
+    String label,
+    Map<String, String> options, {
+    bool required = false,
+    void Function(String? val)? onChanged,
+  }) =>
+      FormField<String>(
+        initialValue: d.choices[key],
+        validator: required ? (_) => d.choices[key] == null ? context.l10n.vRequired : null : null,
+        builder: (state) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(required ? '$label *' : label, style: context.sans(13, weight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final e in options.entries)
+              ChoiceChip(
+                label: Text(e.value),
+                selected: d.choices[key] == e.key,
+                onSelected: (v) {
+                  final next = v ? e.key : null;
+                  setState(() => d.choices[key] = next);
+                  state.didChange(next);
+                  onChanged?.call(next);
+                },
+              ),
+          ]),
+          if (state.hasError) ...[
+            const SizedBox(height: 4),
+            Text(state.errorText!, style: context.sans(12, color: AppColors.danger)),
+          ],
+        ]),
+      );
+
+  Widget _gfPriesthood() {
+    const ranks = {'qes': 'ቅስና', 'deacon': 'ዲቁና', 'none': 'የለኝም', 'other': 'ሌላ'};
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('መዓርገ ክህነት', style: context.sans(13, weight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final e in ranks.entries)
+          FilterChip(
+            label: Text(e.value),
+            selected: d.priesthoodRanks.contains(e.key),
+            onSelected: (sel) => setState(() {
+              if (sel) {
+                if (e.key == 'none') {
+                  d.priesthoodRanks..clear()..add('none');
+                } else {
+                  d.priesthoodRanks.remove('none');
+                  d.priesthoodRanks.add(e.key);
+                }
+              } else {
+                d.priesthoodRanks.remove(e.key);
+              }
+            }),
+          ),
+      ]),
+      if (d.priesthoodRanks.contains('other')) ...[
+        const SizedBox(height: 10),
+        _gfText('abinet_other', 'ሌላ ከሆነ ይግለጹ'),
+      ],
+    ]);
+  }
+
+  Widget _gfPhoto(BuildContext context) {
+    final p = context.palette;
+    final hasPicked = d.photoBytes != null || (d.photoPath != null && d.photoPath!.isNotEmpty);
+    final hasAnyPhoto = d.photoBytes != null || (d.avatarUrl != null && d.avatarUrl!.isNotEmpty);
+    Widget preview;
+    if (d.photoBytes != null) {
+      preview = Image.memory(d.photoBytes!, fit: BoxFit.cover);
+    } else if (d.avatarUrl != null && d.avatarUrl!.isNotEmpty) {
+      preview = Image.network(d.avatarUrl!, fit: BoxFit.cover);
+    } else {
+      preview = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.person_outline_rounded, size: 28, color: p.muted),
+          const SizedBox(height: 2),
+          Text('ጉርድ ፎቶ', style: context.sans(10, color: p.muted), textAlign: TextAlign.center),
+        ],
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('ጉርድ ፎቶ', style: context.sans(13, weight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text('ጥራት ያለው ፓስፖርት ሳይዝ ፎቶ ቢሆን ይመረጣል', style: context.sans(12, color: p.muted)),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 72,
+            height: 88,
+            decoration: BoxDecoration(
+              border: Border.all(color: p.border),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: preview,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            OutlinedButton.icon(
+              key: const ValueKey('gf-photo-pick'),
+              onPressed: () async {
+                final picked = await pickTypedFile(context, kinds: const {PickKind.image});
+                if (picked == null || !mounted) return;
+                Uint8List? bytes = getUploadBytes(picked.path);
+                if (bytes == null && !kIsWeb) {
+                  try {
+                    bytes = await XFile(picked.path).readAsBytes();
+                  } catch (_) {}
+                }
+                if (!mounted) return;
+                setState(() {
+                  d.photoPath = picked.path;
+                  d.photoBytes = bytes;
+                  d.photoName = picked.name;
+                });
+              },
+              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              label: Text(hasAnyPhoto ? 'ፎቶ ቀይር' : 'ፎቶ ይምረጡ'),
+            ),
+            if (hasPicked)
+              IconButton(
+                key: const ValueKey('gf-photo-remove'),
+                tooltip: 'Remove',
+                onPressed: () => setState(() {
+                  d.photoPath = null;
+                  d.photoBytes = null;
+                  d.photoName = null;
+                }),
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+          ]),
+        ),
+      ]),
+      if (d.photoName != null && d.photoName!.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(d.photoName!, style: context.sans(11, color: p.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+      ],
+    ]);
+  }
+
+  Widget _buildGoogleFormRegistration(BuildContext context, AppLocalizations l, Validators v) {
+    final p = context.palette;
+    const theologyOpts = {
+      'masters': 'ቲዎሎጂ ማስተርስ',
+      'degree': 'ቲዎሎጂ ዲግሪ',
+      'diploma': 'ቲዎሎጂ ዲፕሎማ',
+      'certificate': 'ቲዎሎጂ ሰርተፊኬት',
+      'ss_7': 'የሰ/ት/ቤት 7ኛ ክፍል',
+      'ss_8': 'የሰ/ት/ቤት 8ኛ ክፍል',
+      'ss_9': 'የሰ/ት/ቤት 9ኛ ክፍል',
+      'ss_10': 'የሰ/ት/ቤት 10ኛ ክፍል',
+      'ss_11': 'የሰ/ት/ቤት 11ኛ ክፍል',
+      'ss_12': 'የሰ/ት/ቤት 12ኛ ክፍል',
+      'none': 'የለኝም',
+      'other': 'ሌላ',
+    };
+    const secularOpts = {
+      'doctorate': 'ዶክትሬት',
+      'masters': 'ማስተርስ',
+      'degree': 'ዲግሪ',
+      'diploma': 'ዲፕሎማ',
+      'certificate': 'ሰርተፊኬት',
+      'none': 'የለኝም',
+      'other': 'ሌላ',
+    };
+    const employerOpts = {
+      'private': 'ሠራተኛ / የግል',
+      'government': 'ሠራተኛ / የመንግሥት',
+      'student': 'ተማሪ',
+      'other': 'ሌላ',
+    };
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AppCard(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('የመሠረተ ሕይወት ሰንበት ትምህርት ቤት – የአባልነት መመዝገቢያ ቅጽ', style: context.serif(16, weight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text(
+            'ይህ የመሠረተ ሕይወት ሰንበት ትምህርት ቤት የአባላት መመዝገቢያ ቅጽ ነው፡፡\n'
+            '• መረጃዎ በሚስጥር የተጠበቀ ነው፡፡\n'
+            '• መረጃውን በአማርኛ ቋንቋ ብቻ ይሙሉት፡፡\n'
+            '• (*) ምልክት ያለባቸው ጥያቄዎች በግዴታ መሞላት አለባቸው፡፡',
+            style: context.sans(12, color: p.muted),
+          ),
+        ]),
+      ),
+      // ክፍል 1፡ የግል መረጃ
+      _section('', 'ክፍል 1፡ የግል መረጃ', [
+        TextFormField(
+          controller: d.name,
+          textCapitalization: TextCapitalization.words,
+          validator: (s) => v.text(s, min: 2, max: 150),
+          decoration: InputDecoration(labelText: 'ሙሉ ስም ከነአያት *', errorText: widget.serverError?.call('full_name')),
+        ),
+        _gfText('christian_name', 'ስመ ክርስትና', required: true),
+        _gfChoice('gender', 'ጾታ', const {'male': 'ወንድ', 'female': 'ሴት'}, required: true),
+        _gfText('mother_name', 'የእናት ስም', required: true),
+        FormField<DateTime>(
+          initialValue: d.birthDate,
+          validator: (_) => d.birthDate == null ? l.vRequired : null,
+          builder: (state) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DateTimeField(
+              pastOnly: true,
+              label: 'የትውልድ ቀን *',
+              value: d.birthDate,
+              withTime: false,
+              clearable: false,
+              onChanged: (x) {
+                setState(() => d.birthDate = x);
+                state.didChange(x);
+              },
+            ),
+            const SizedBox(height: 4),
+            Text('ቀን/ወር/ዓመተ ምሕረት ፤ በኢትዮጵያ አቆጣጠር ይጻፉ', style: context.sans(11, color: p.muted)),
+            if (state.hasError) Text(state.errorText!, style: context.sans(12, color: AppColors.danger)),
+          ]),
+        ),
+        _gfText('birth_place_name', 'የትውልድ ቦታ', required: true),
+        _row([
+          _gfText('birth_diocese', 'ሀገረ ስብከት', required: true),
+          _gfText('birth_city', 'ከተማ', required: true),
+        ]),
+        _row([
+          _gfText('sub_city', 'ክፍለ ከተማ', required: true),
+          _gfText('address_woreda', 'ወረዳ', required: true),
+        ]),
+        _row([
+          _gfText('house_number', 'የቤት ቁጥር', required: true),
+          _gfText('neighborhood', 'የሚኖሩበት አካባቢ ልዩ መጠሪያ (ሰፈር)', required: true),
+        ]),
+        _gfText('baptism_church', 'ክርስትና የተቀበሉበት ቤተ ክርስቲያን', required: true),
+        TextFormField(
+          controller: d.phone,
+          keyboardType: TextInputType.phone,
+          validator: v.phone,
+          decoration: InputDecoration(labelText: 'ተንቀሳቃሽ ስልክ ቁጥር *', hintText: '09XXXXXXXX', errorText: widget.serverError?.call('phone')),
+        ),
+        _row([
+          _gfText('confession_father_name', 'የንስሐ አባት ስም'),
+          _gfText('confession_father_phone', 'የንስሐ አባት ስልክ', keyboard: TextInputType.phone),
+        ]),
+        _gfText('emergency_name', 'የቅርብ ተጠሪ ሙሉ ስም', required: true),
+        _gfText(
+          'emergency_phone_mobile',
+          'የቅርብ ተጠሪ ስልክ',
+          required: true,
+          keyboard: TextInputType.phone,
+          validator: v.phone,
+        ),
+        _gfPhoto(context),
+      ]),
+      // ክፍል 2፡ መንፈሳዊ ትምህርትና አገልግሎት
+      _section('', 'ክፍል 2፡ መንፈሳዊ ትምህርትና አገልግሎት', [
+        _gfText(
+          'abinet_detail',
+          'የአብነት ትምህርት',
+          maxLines: 3,
+          hint: 'የተከታተሉትን የአብነት ትምህርት ዐይነት እና ያሉበትን ደረጃ በዝርዝር ያስቀምጡልን',
+        ),
+        _gfPriesthood(),
+        _gfChoice('theology_education', 'የመንፈሳዊ ትምህርት ደረጃ', theologyOpts, required: true),
+        _gfText('spiritual_institution', 'የተማሩበት መንፈሳዊ ትምህርት ተቋም'),
+        _gfChoice('secular_education', 'የዓለማዊ ትምህርት ደረጃ', secularOpts, required: true),
+        _gfText(
+          'institution_name',
+          'የተማሩበት የትምህርት ተቋም ስም',
+          hint: 'የተማሩባቸው የትምህርት ተቋማት ከአንድ በላይ ከሆኑ ሁሉንም በዝርዝር ያስቀምጡልን',
+        ),
+        _gfText(
+          'field_of_study',
+          'የተማሩት የትምህርት ዘርፍ',
+          maxLines: 3,
+          hint: 'የተማሯቸው የትምህርት ዘርፎች ከአንድ በላይ ከሆኑ ደረጃውን በመጥቀስ (ዲግሪ ፣ ዲፕሎማ ፣ ...) ሁሉንም በዝርዝር ያስቀምጡልን',
+        ),
+        _gfText(
+          'church_service',
+          'የቤተ ክርስቲያን አገልግሎት ካለ ይግለጹ',
+          maxLines: 3,
+          hint: 'በሰበካ ጉባኤ ፣ በስብከተ ወንጌል ፣ በግል ዘማሪነት ወይም ሌላ መሰል አገልግሎት ሊሆን ይችላል',
+        ),
+      ]),
+      // ክፍል 3፡ ሥራና ትምህርት ሁኔታ
+      _section('', 'ክፍል 3፡ ሥራና ትምህርት ሁኔታ', [
+        _gfChoice(
+          'employer_type',
+          'የመተዳደሪያ ዐይነት/የሥራ ሁኔታ',
+          employerOpts,
+          required: true,
+          onChanged: (val) => d.memberType = val == 'student' ? 'student' : (val == null ? null : 'worker'),
+        ),
+        _gfText('profession', 'አሁን እየሠሩበት ያለው ሙያ'),
+        _gfText('experience_profession', 'በትምህርት ወይም በልምድ የተገኙ ሌሎች ሙያዎች', maxLines: 3),
+        _gfText('school_name', 'ተማሪ ከሆኑ የሚማሩበት ተቋም ስም'),
+      ]),
+      // ክፍል 4፡ የትዳር ሁኔታ
+      _section('', 'ክፍል 4፡ የትዳር ሁኔታ', [
+        _gfChoice('marital_status', 'የትዳር ሕይወት', const {'married': 'ያገባ', 'single': 'ያላገባ'}, required: true),
+        _gfChoice('marriage_type', 'የጋብቻ ሁኔታ', const {'teklil': 'ተክሊል', 'kurban': 'ቁርባን', 'other': 'ሌላ'}),
+        if (d.choices['marriage_type'] == 'other') _gfText('marriage_other', 'ሌላ ከሆነ ይግለጹ'),
+      ]),
+      // ክፍል 5፡ ማረጋገጫ
+      _section('', 'ክፍል 5፡ ማረጋገጫ', [
+        FormField<bool>(
+          initialValue: d.pledgeConfirmed,
+          validator: (_) => d.pledgeConfirmed ? null : l.vRequired,
+          builder: (state) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('የአባልነት ቃል ኪዳን *', style: context.sans(13, weight: FontWeight.w600)),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text('በቅጹ የሰጠሁት መረጃ ትክክለኛ መሆኑን አረጋግጣለሁ'),
+              value: d.pledgeConfirmed,
+              onChanged: (val) {
+                final checked = val ?? false;
+                setState(() => d.pledgeConfirmed = checked);
+                state.didChange(checked);
+              },
+            ),
+            if (state.hasError) Text(state.errorText!, style: context.sans(12, color: AppColors.danger)),
+          ]),
+        ),
+      ]),
+      // መለያ እና ፒን (ለመተግበሪያው መግቢያ)
+      _section('', l.memberAccount, [
+        TextFormField(
+          controller: d.email,
+          keyboardType: TextInputType.emailAddress,
+          validator: (s) => v.email(s, optional: true),
+          decoration: InputDecoration(labelText: l.emailOptional),
+        ),
+        ?widget.passwordField,
+        Text(l.memberGroup, style: context.sans(13, weight: FontWeight.w600)),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final g in [for (final k in MemberGroups.keys()) if (k != 'children') k, if (!MemberGroups.keys().contains(d.group)) d.group])
+            ChoiceChip(
+              label: Text(memberGroupLabel(l, g)),
+              selected: d.group == g,
+              onSelected: (_) => setState(() => d.group = g),
+            ),
+        ]),
+      ]),
+    ]);
+  }
 }
 
 /// A member's details laid out as the membership form (read-only).
@@ -347,9 +741,17 @@ class MemberProfileView extends StatelessWidget {
     final choiceLabels = <String, String>{
       'male': l.male, 'female': l.female, 'qes': l.abinetQes, 'deacon': l.abinetDeacon, 'none': l.abinetNone, 'other': l.other,
       'masters': l.eduMasters, 'degree': l.eduDegree, 'diploma': l.eduDiploma, 'certificate': l.eduCertificate, 'doctorate': l.eduDoctorate,
-      'private': l.employerPrivate, 'government': l.employerGovernment, 'married': l.married, 'single': l.single, 'teklil': l.teklil, 'kurban': l.kurban,
+      'ss_7': 'የሰ/ት/ቤት 7ኛ ክፍል', 'ss_8': 'የሰ/ት/ቤት 8ኛ ክፍል', 'ss_9': 'የሰ/ት/ቤት 9ኛ ክፍል',
+      'ss_10': 'የሰ/ት/ቤት 10ኛ ክፍል', 'ss_11': 'የሰ/ት/ቤት 11ኛ ክፍል', 'ss_12': 'የሰ/ት/ቤት 12ኛ ክፍል',
+      'private': l.employerPrivate, 'government': l.employerGovernment, 'student': l.memberStudent,
+      'married': l.married, 'single': l.single, 'teklil': l.teklil, 'kurban': l.kurban,
     };
     String? choice(String k) => val(k) == null ? null : (choiceLabels[val(k)] ?? val(k));
+    String? priesthoodText() {
+      final raw = profile['priesthood_ranks'];
+      if (raw is! List || raw.isEmpty) return null;
+      return raw.map((e) => choiceLabels[e.toString()] ?? e.toString()).join('፣ ');
+    }
 
     Widget row(String label, String? value) => value == null
         ? const SizedBox.shrink()
@@ -432,10 +834,24 @@ class MemberProfileView extends StatelessWidget {
         row(l.birthPlaceName, val('birth_place_name')),
       ]),
       section('4', l.christianName, [row(l.christianName, val('christian_name')), row(l.baptismChurch, val('baptism_church')), row(l.baptismDate, date('baptism_date'))]),
-      section('5', l.addressSection, [row(l.woreda, val('address_woreda')), row(l.houseNumber, val('house_number')), row(l.phoneHome, val('phone_home'))]),
+      section('5', l.addressSection, [
+        row('ክፍለ ከተማ', val('sub_city')),
+        row(l.woreda, val('address_woreda')),
+        row(l.houseNumber, val('house_number')),
+        row('ሰፈር', val('neighborhood')),
+        row(l.phoneHome, val('phone_home')),
+      ]),
       section('6', l.emergencySection, [row(l.mfFullName, val('emergency_name')), row(l.phoneHome, val('emergency_phone_home')), row(l.phoneMobile, val('emergency_phone_mobile'))]),
-      section('7', l.abinetSection, [row(l.abinetSection, choice('abinet_education')), row(l.other, val('abinet_other'))]),
-      section('8', l.spiritualSection, [row(l.theology, choice('theology_education')), row(l.spiritualLevel, user.spiritualLevel == null ? null : l.levelN('${user.spiritualLevel}'))]),
+      section('7', l.abinetSection, [
+        row(l.abinetSection, priesthoodText() ?? choice('abinet_education')),
+        row('ዝርዝር', val('abinet_detail')),
+        row(l.other, val('abinet_other')),
+      ]),
+      section('8', l.spiritualSection, [
+        row(l.theology, choice('theology_education')),
+        row('መንፈሳዊ ተቋም', val('spiritual_institution')),
+        row(l.spiritualLevel, user.spiritualLevel == null ? null : l.levelN('${user.spiritualLevel}')),
+      ]),
       section('9', l.secularSection, [row(l.secularSection, choice('secular_education')), row(l.institutionName, val('institution_name')), row(l.fieldOfStudy, val('field_of_study'))]),
       section('10', l.livelihoodSection, [
         row(l.memberTypeLabel, user.memberType == null ? null : (user.memberType == 'worker' ? l.memberWorker : l.memberStudent)),
@@ -447,7 +863,11 @@ class MemberProfileView extends StatelessWidget {
       ]),
       section('11', l.confessionSection, [row(l.mfFullName, val('confession_father_name')), row(l.phone, val('confession_father_phone'))]),
       section('12', l.maritalSection, [row(l.maritalSection, choice('marital_status'))]),
-      section('13', l.marriageSection, [row(l.marriageSection, choice('marriage_type')), row(l.other, val('marriage_other'))]),
+      section('13', l.marriageSection, [
+        row(l.marriageSection, choice('marriage_type')),
+        row(l.other, val('marriage_other')),
+        row('የአባልነት ቃል ኪዳን', (profile['pledge_confirmed'] == true || profile['pledge_confirmed'] == 1) ? 'ተረጋግጧል' : null),
+      ]),
     ]);
   }
 }

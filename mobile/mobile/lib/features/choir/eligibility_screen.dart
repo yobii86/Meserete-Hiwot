@@ -181,9 +181,24 @@ class EligibilityView extends ConsumerWidget {
               ),
           ];
         case 'exam':
+          final source = asStr(d['source']) ?? 'official';
+          final manualReason = asStr(d['reason']) ?? '';
           return [
+            line(
+              'Source',
+              source == 'manual' ? 'Manual Entry' : 'Official Education Marks',
+            ),
+            if (source == 'manual' && manualReason.isNotEmpty)
+              line('Manual Reason', manualReason),
             for (final k in asJsonList(d['courses']))
               line('${k['course_name']}', '${_n(asDouble(k['obtained']))}/${_n(asDouble(k['max']))} · ${_n(k['percent'] as num?)}%'),
+          ];
+        case 'mezmur_attendance':
+          return [
+            line('Sessions', '${asIntOr(d['sessions_counted'])} / ${asIntOr(d['total_sessions'])}'),
+            line('Present / Late / Absent', '${asIntOr(d['present'])} / ${asIntOr(d['late'])} / ${asIntOr(d['absent'])}'),
+            if (d['bonus_points'] != null && asDouble(d['bonus_points']) > 0)
+              line('Service Bonus Applied', '+${_n(asDouble(d['bonus_points']))} pts (capped at 30 max)'),
           ];
         case 'mezmur_attendance':
           return [

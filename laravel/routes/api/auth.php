@@ -14,6 +14,14 @@ Route::prefix('auth')->group(function () {
     $identifier = fn () => Z::string(['required_error' => 'REQUIRED'])->trim()->min(3, 'REQUIRED')->max(190);
 
     Route::post('register', function () {
+        $raw = Ctx::input();
+        if (isset($raw['profile']) && is_string($raw['profile'])) {
+            $decoded = json_decode($raw['profile'], true);
+            if (is_array($decoded)) {
+                $raw['profile'] = $decoded;
+                request()->merge(['profile' => $decoded]);
+            }
+        }
         $body = Ctx::body(Z::object([
             'full_name' => V::text(2, 150),
             'phone' => V::phone(),
@@ -29,7 +37,8 @@ Route::prefix('auth')->group(function () {
         ]));
         $body['password'] = $body['pin'] ?? $body['password'] ?? null;
         if ($body['password'] === null) throw \App\Mz\Support\ApiError::field('pin', 'REQUIRED');
-        return Http::created(AuthService::register($body, Ctx::meta()), 'Registered');
+        $photo = \App\Mz\Http\Upload::optional('avatar', 'photo');
+        return Http::created(AuthService::register($body, Ctx::meta(), $photo), 'Registered');
     })->middleware('mz.throttle:auth');
 
     Route::post('login', function () use ($identifier) {

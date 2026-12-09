@@ -9,8 +9,9 @@ import '../../core/utils/image_compressor.dart';
 import '../../models/json.dart';
 import '../../repositories/providers.dart';
 import '../../widgets/dialogs.dart';
+import '../../widgets/ethiopian_date_picker.dart';
 import '../../widgets/typed_picker.dart';
-import '../members/department_participation.dart' show ethPeriod, periodLabel;
+import '../members/department_participation.dart' show periodLabel;
 
 /// Shows the interactive modal to submit a monthly contribution receipt.
 Future<bool?> showSubmitContributionReceiptDialog(BuildContext context, {String? defaultPeriod}) {
@@ -55,9 +56,7 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
   @override
   void initState() {
     super.initState();
-    var p = widget.defaultPeriod ?? ethPeriod(DateTime.now());
-    if (p == '2019-01') p = '2019-02';
-    _period = p;
+    _period = widget.defaultPeriod ?? '2019-01';
     _fetchCalculation();
   }
 
@@ -76,10 +75,14 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
 
     try {
       final repo = ref.read(orgRepositoryProvider);
-      final res = await repo.calculateContributionReceipt(period: _period, months: _months);
+      final res = await repo.calculateContributionReceipt(months: _months);
       if (mounted) {
         setState(() {
           _calcResult = res;
+          final nextP = asStr(res['period']);
+          if (nextP != null && nextP.isNotEmpty) {
+            _period = nextP;
+          }
         });
       }
     } catch (e) {
@@ -204,22 +207,6 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
     final currency = asStr(_calcResult?['currency']) ?? 'ETB';
     final coverageEnd = asStr(_calcResult?['coverage_end']) ?? _period;
 
-    // Generate recent and upcoming Ethiopian periods (excluding non-payable Meskerem 2019)
-    final currentEth = EthiopianDate.fromGregorian(DateTime.now());
-    final periods = <String>[];
-    for (var y = currentEth.year - 1; y <= currentEth.year + 1; y++) {
-      for (var m = 1; m <= 12; m++) {
-        final per = '$y-${m.toString().padLeft(2, '0')}';
-        if (per != '2019-01') {
-          periods.add(per);
-        }
-      }
-    }
-    if (_period == '2019-01') {
-      _period = periods.isNotEmpty ? periods.first : '2019-02';
-    }
-    if (!periods.contains(_period) && _period != '2019-01') periods.insert(0, _period);
-
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
@@ -242,56 +229,54 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
             ),
             const Divider(height: 16),
 
-            // Starting Month and Months Count
+            // Sequential Month Selector: "How many months do you want to pay?"
+            DropdownButtonFormField<int>(
+              initialValue: _months,
+              decoration: InputDecoration(
+                labelText: l.isEn ? 'How many months do you want to pay?' : 'ስንት ወር መክፈል ይፈልጋሉ?',
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+              items: [
+                for (var m = 1; m <= 12; m++)
+                  DropdownMenuItem(
+                    value: m,
+                    child: Text(l.monthsCount('$m')),
+                  ),
+              ],
+              onChanged: (v) {
+                if (v != null && v != _months) {
+                  setState(() => _months = v);
+                  _fetchCalculation();
+                }
+              },
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: p.fill,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_month_rounded, size: 18, color: AppColors.maroon),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _months == 1
+                          ? '${l.isEn ? "Covers:" : "የሚሸፍነው ወር:"} ${periodLabel(context, _period)}'
+                          : '${l.isEn ? "Covers:" : "የሚሸፍናቸው ወራት:"} ${periodLabel(context, _period)} – ${periodLabel(context, coverageEnd)}',
+                      style: context.sans(13, weight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Row(
               children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _period,
-                    decoration: InputDecoration(
-                      labelText: l.isEn ? 'Starting Month' : 'መነሻ ወር',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
-                    items: [
-                      for (final per in periods)
-                        DropdownMenuItem(
-                          value: per,
-                          child: Text(periodLabel(context, per)),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null && v != _period) {
-                        setState(() => _period = v);
-                        _fetchCalculation();
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<int>(
-                    initialValue: _months,
-                    decoration: InputDecoration(
-                      labelText: l.isEn ? 'Number of Months' : 'የወራት ብዛት',
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
-                    items: [
-                      for (var m = 1; m <= 12; m++)
-                        DropdownMenuItem(
-                          value: m,
-                          child: Text(l.monthsCount('$m')),
-                        ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null && v != _months) {
-                        setState(() => _months = v);
-                        _fetchCalculation();
-                      }
-                    },
-                  ),
-                ),
+                const SizedBox.shrink(),
               ],
             ),
             const SizedBox(height: 12),
@@ -388,7 +373,7 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
                   flex: 2,
                   child: InkWell(
                     onTap: () async {
-                      final picked = await showDatePicker(
+                      final picked = await showEthiopianDatePicker(
                         context: context,
                         initialDate: _paidOn,
                         firstDate: DateTime(2020),
@@ -402,7 +387,7 @@ class _SubmitContributionReceiptSheetState extends ConsumerState<SubmitContribut
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       ),
                       child: Text(
-                        Formatters.isoDate(_paidOn),
+                        Formatters(l, Localizations.localeOf(context).languageCode).ddmmyyyy(_paidOn),
                         style: context.sans(13),
                       ),
                     ),

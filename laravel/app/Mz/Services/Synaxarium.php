@@ -14,6 +14,146 @@ use Illuminate\Support\Facades\DB;
 final class Synaxarium
 {
     /**
+     * Remove USFM / rubrication artifacts (dit*, d*, n***, n*, \dit, \d) and
+     * standalone stray English 'd' tokens while preserving legitimate English words,
+     * uppercase acronyms (e.g. A.D.), Amharic text, punctuation, and dates.
+     */
+    public static function cleanText(?string $text): string
+    {
+        if ($text === null || $text === '') {
+            return '';
+        }
+
+        $t = preg_replace('/\\\\[a-z*]+/i', '', $text) ?? $text;
+        $t = str_replace(['dit*', 'd*', 'n***', 'n*'], '', $t);
+        // Strip standalone stray lowercase 'd' or 'dit' not adjacent to ASCII letters/digits
+        $t = preg_replace('/(?<![A-Za-z0-9])(?:dit|d)(?![A-Za-z0-9])/u', '', $t) ?? $t;
+
+        $lines = preg_split('/\r\n|\r|\n/u', $t) ?: [$t];
+        $cleanLines = [];
+        $blankCount = 0;
+        foreach ($lines as $line) {
+            $line = trim(preg_replace('/[ \t]{2,}/u', ' ', $line) ?? $line);
+            if ($line === '') {
+                $blankCount++;
+                if ($blankCount <= 2) {
+                    $cleanLines[] = '';
+                }
+            } else {
+                $blankCount = 0;
+                $cleanLines[] = $line;
+            }
+        }
+
+        return trim(implode("\n", $cleanLines));
+    }
+
+    /**
+     * Auditable, non-destructive cleanup of stray 'd' / rubrication artifacts in Synaxarium DB tables.
+     */
+    public static function cleanDatabaseStrayD(bool $dryRun = false): array
+    {
+        $stats = [
+            'synaxarium_entries' => 0,
+            'synaxarium_daily_saints' => 0,
+            'synaxarium_saints' => 0,
+            'sinksar_daily' => 0,
+            'sinksar_narratives' => 0,
+        ];
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('synaxarium_entries')) {
+            foreach (DB::table('synaxarium_entries')->get(['id', 'title', 'summary', 'body_am']) as $row) {
+                $title = self::cleanText($row->title);
+                $summary = self::cleanText($row->summary);
+                $body = self::cleanText($row->body_am);
+                if ($title !== ($row->title ?? '') || $summary !== ($row->summary ?? '') || $body !== ($row->body_am ?? '')) {
+                    $stats['synaxarium_entries']++;
+                    if (! $dryRun) {
+                        DB::table('synaxarium_entries')->where('id', $row->id)->update([
+                            'title' => $title,
+                            'summary' => $summary,
+                            'body_am' => $body,
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('synaxarium_daily_saints')) {
+            foreach (DB::table('synaxarium_daily_saints')->get(['id', 'title', 'section_text_clean']) as $row) {
+                $title = self::cleanText($row->title);
+                $text = self::cleanText($row->section_text_clean);
+                if ($title !== ($row->title ?? '') || $text !== ($row->section_text_clean ?? '')) {
+                    $stats['synaxarium_daily_saints']++;
+                    if (! $dryRun) {
+                        DB::table('synaxarium_daily_saints')->where('id', $row->id)->update([
+                            'title' => $title,
+                            'section_text_clean' => $text,
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('synaxarium_saints')) {
+            foreach (DB::table('synaxarium_saints')->get(['id', 'name', 'biography']) as $row) {
+                $name = self::cleanText($row->name);
+                $bio = $row->biography !== null ? self::cleanText($row->biography) : null;
+                if ($name !== ($row->name ?? '') || $bio !== $row->biography) {
+                    $stats['synaxarium_saints']++;
+                    if (! $dryRun) {
+                        DB::table('synaxarium_saints')->where('id', $row->id)->update([
+                            'name' => $name,
+                            'biography' => $bio,
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('sinksar_daily')) {
+            foreach (DB::table('sinksar_daily')->get(['id', 'summary', 'fasting_reason']) as $row) {
+                $summary = $row->summary !== null ? self::cleanText($row->summary) : null;
+                $fasting = $row->fasting_reason !== null ? self::cleanText($row->fasting_reason) : null;
+                if ($summary !== $row->summary || $fasting !== $row->fasting_reason) {
+                    $stats['sinksar_daily']++;
+                    if (! $dryRun) {
+                        DB::table('sinksar_daily')->where('id', $row->id)->update([
+                            'summary' => $summary,
+                            'fasting_reason' => $fasting,
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('sinksar_narratives')) {
+            foreach (DB::table('sinksar_narratives')->get(['id', 'title', 'summary', 'body']) as $row) {
+                $title = self::cleanText($row->title);
+                $summary = $row->summary !== null ? self::cleanText($row->summary) : null;
+                $body = self::cleanText($row->body);
+                if ($title !== ($row->title ?? '') || $summary !== $row->summary || $body !== ($row->body ?? '')) {
+                    $stats['sinksar_narratives']++;
+                    if (! $dryRun) {
+                        DB::table('sinksar_narratives')->where('id', $row->id)->update([
+                            'title' => $title,
+                            'summary' => $summary,
+                            'body' => $body,
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+        }
+
+        return $stats;
+    }
+
+    /**
      * List all 13 Ethiopian months.
      */
     public static function listMonths(): array
@@ -109,10 +249,10 @@ final class Synaxarium
             'day' => (int) $entry->day,
             'month_name_am' => $monthNameAm,
             'unique_code' => $entry->unique_code,
-            'title' => $entry->title,
-            'date_heading' => $entry->date_heading,
-            'summary' => $entry->summary,
-            'body_am' => $entry->body_am,
+            'title' => self::cleanText($entry->title),
+            'date_heading' => self::cleanText($entry->date_heading),
+            'summary' => self::cleanText($entry->summary),
+            'body_am' => self::cleanText($entry->body_am),
             'annual_feasts' => $entry->annual_feasts ? json_decode($entry->annual_feasts, true) : [],
             'monthly_feasts' => $entry->monthly_feasts ? json_decode($entry->monthly_feasts, true) : [],
             'verses' => $entry->verses,
@@ -128,17 +268,17 @@ final class Synaxarium
             ] : null,
             'daily_saints' => $dailySaint ? [
                 'id' => (int) $dailySaint->id,
-                'title' => $dailySaint->title,
-                'section_text_clean' => $dailySaint->section_text_clean,
+                'title' => self::cleanText($dailySaint->title),
+                'section_text_clean' => self::cleanText($dailySaint->section_text_clean),
                 'commemoration_lines_count' => (int) $dailySaint->commemoration_lines_count,
                 'is_editorially_verified' => (bool) $dailySaint->is_editorially_verified,
             ] : null,
             'saints' => $saints->map(fn ($s) => [
                 'id' => (int) $s->id,
-                'name' => $s->name,
+                'name' => self::cleanText($s->name),
                 'type' => $s->type,
                 'feast_type' => $s->feast_type,
-                'biography' => $s->biography,
+                'biography' => $s->biography !== null ? self::cleanText($s->biography) : null,
                 'source_reference' => $s->source_reference,
                 'is_editorially_verified' => (bool) ($s->is_editorially_verified ?? false),
             ])->all(),
@@ -170,9 +310,9 @@ final class Synaxarium
                 'month' => (int) $e->month,
                 'day' => (int) $e->day,
                 'unique_code' => $e->unique_code,
-                'title' => $e->title,
-                'date_heading' => $e->date_heading,
-                'summary' => $e->summary,
+                'title' => self::cleanText($e->title),
+                'date_heading' => self::cleanText($e->date_heading),
+                'summary' => self::cleanText($e->summary),
                 'annual_feasts' => $e->annual_feasts ? json_decode($e->annual_feasts, true) : [],
                 'monthly_feasts' => $e->monthly_feasts ? json_decode($e->monthly_feasts, true) : [],
                 'source_book_id' => $e->source_book_id,
@@ -205,15 +345,15 @@ final class Synaxarium
             'month' => $month,
             'day' => $day,
             'month_name_am' => $monthNameAm,
-            'daily_saints_text' => $dailySaint?->section_text_clean,
+            'daily_saints_text' => $dailySaint ? self::cleanText($dailySaint->section_text_clean) : null,
             'commemoration_lines_count' => (int) ($dailySaint?->commemoration_lines_count ?? 0),
             'total_saints' => $saints->count(),
             'saints' => $saints->map(fn ($s) => [
                 'id' => (int) $s->id,
-                'name' => $s->name,
+                'name' => self::cleanText($s->name),
                 'type' => $s->type,
                 'feast_type' => $s->feast_type,
-                'biography' => $s->biography,
+                'biography' => $s->biography !== null ? self::cleanText($s->biography) : null,
                 'source_reference' => $s->source_reference,
                 'is_editorially_verified' => (bool) ($s->is_editorially_verified ?? false),
             ])->all(),
@@ -265,9 +405,9 @@ final class Synaxarium
                 'day' => (int) $e->day,
                 'month_name_am' => EthiopianCalendar::MONTHS_AM[$e->month] ?? '',
                 'unique_code' => $e->unique_code,
-                'title' => $e->title,
-                'date_heading' => $e->date_heading,
-                'summary' => $e->summary,
+                'title' => self::cleanText($e->title),
+                'date_heading' => self::cleanText($e->date_heading),
+                'summary' => self::cleanText($e->summary),
                 'is_editorially_verified' => (bool) ($e->is_editorially_verified ?? false),
             ])->all(),
             'saints' => $saints->map(fn ($s) => [
@@ -275,7 +415,7 @@ final class Synaxarium
                 'month' => (int) $s->month,
                 'day' => (int) $s->day,
                 'month_name_am' => EthiopianCalendar::MONTHS_AM[$s->month] ?? '',
-                'name' => $s->name,
+                'name' => self::cleanText($s->name),
                 'type' => $s->type,
                 'feast_type' => $s->feast_type,
                 'is_editorially_verified' => (bool) ($s->is_editorially_verified ?? false),

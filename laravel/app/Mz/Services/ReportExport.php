@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReportExport
 {
-    public const KINDS = ['users', 'mezmurs', 'attendance', 'borrowings', 'notifications', 'admin-activity', 'audit-logs', 'activity-logs', 'contributions', 'selection', 'projects', 'education', 'programs', 'education-marks', 'mezmur-selection', 'education-exam'];
+    public const KINDS = ['users', 'mezmurs', 'attendance', 'borrowings', 'inventory', 'inventory-transactions', 'inventory-fines', 'notifications', 'admin-activity', 'audit-logs', 'activity-logs', 'contributions', 'selection', 'projects', 'education', 'programs', 'education-marks', 'mezmur-selection', 'education-exam', 'education-scores', 'education-activity', 'library-inventory', 'library-loans', 'library-overdue'];
     public const FORMATS = ['pdf', 'xlsx', 'csv'];
     private const MAX_ROWS = 5000;
     private const ET_MONTHS = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜ'];
@@ -52,6 +52,8 @@ final class ReportExport
             'attendance' => ['reports.view', 'attendance.reports'],
             'mezmurs' => ['reports.view', 'mezmurs.update'],
             'borrowings' => ['reports.view', 'borrowing.manage'],
+            'inventory', 'inventory-transactions' => ['reports.view', 'items.manage', 'stock.view', 'borrowing.manage'],
+            'inventory-fines' => ['reports.view', 'fines.manage', 'fines.view'],
             default => ['reports.view'],
         };
     }
@@ -105,10 +107,24 @@ final class ReportExport
         switch ($kind) {
             case 'users':
                 $d = Reports::users($f);
-                $summary = [['Distinct sign-ins', $d['distinct_logins']]];
+                $summary = [['Distinct sign-ins', $d['distinct_logins']], ['Matching members', count($d['members'] ?? [])]];
                 foreach ((array) $d['by_status'] as $k => $v) $summary[] = ["Accounts: $k", $v];
-                return ['title' => 'Users report', 'range' => $d['range'], 'summary' => $summary,
-                    'tables' => [self::table('Registrations per day', [['Day', 'day'], ['Registrations', 'count']], $d['registrations_per_day'])]];
+                return ['title' => 'Users & Members Report', 'range' => $d['range'], 'summary' => $summary,
+                    'tables' => [
+                        self::table('Members', [
+                            ['Member', 'full_name'],
+                            ['Member ID', fn ($r) => $member($r)],
+                            ['Phone', 'phone'],
+                            ['Role', fn ($r) => $r['role_name'] ?? '—'],
+                            ['Group', 'member_group'],
+                            ['Type', 'member_type'],
+                            ['Gender', fn ($r) => $r['gender'] ?? '—'],
+                            ['Account Status', 'status'],
+                            ['Membership Status', 'membership_status'],
+                            ['Registered', fn ($r) => Dates::toDateOnly($r['created_at'] ?? null)],
+                        ], $d['members'] ?? []),
+                        self::table('Registrations per day', [['Day', 'day'], ['Registrations', 'count']], $d['registrations_per_day']),
+                    ]];
             case 'mezmurs':
                 $d = Reports::mezmurs($f);
                 $t = fn ($title, $rows) => self::table($title, [['Mezmur', 'title'], ['Count', 'count']], $rows);
@@ -126,6 +142,25 @@ final class ReportExport
                     $o = Attendance::resolveOccurrence($pRow, $f['date']);
                     $sess = AttendanceSessions::serialize(AttendanceSessions::of($pRow, $o), $pRow, $o, $auth);
                     $roster = array_map(fn ($r) => (array) $r, self::allPages(fn ($p) => Attendance::roster($pid, ['date' => $f['date']], $p)));
+                    if (! empty($f['status']) && $f['status'] !== 'all') {
+                        $roster = array_values(array_filter($roster, fn ($r) => ($r['status'] ?? '') === $f['status']));
+                    }
+                    if (! empty($f['user_id'])) {
+                        $uid = (int) $f['user_id'];
+                        $roster = array_values(array_filter($roster, fn ($r) => (int) ($r['user_id'] ?? $r['id'] ?? 0) === $uid));
+                    }
+                    if (! empty($f['department_id'])) {
+                        $depUids = DB::table('user_departments')->where('department_id', (int) $f['department_id'])->pluck('user_id')->all();
+                        $depSet = array_flip(array_map('intval', $depUids));
+                        $roster = array_values(array_filter($roster, fn ($r) => isset($depSet[(int) ($r['user_id'] ?? $r['id'] ?? 0)])));
+                    }
+                    if (! empty($f['member_group'])) {
+                        $roster = array_values(array_filter($roster, fn ($r) => ($r['member_group'] ?? '') === $f['member_group']));
+                    }
+                    if (! empty($f['q'])) {
+                        $term = mb_strtolower(trim((string) $f['q']));
+                        $roster = array_values(array_filter($roster, fn ($r) => str_contains(mb_strtolower((string) ($r['full_name'] ?? '')), $term) || str_contains(mb_strtolower((string) ($r['member_id'] ?? '')), $term)));
+                    }
                     $present = count(array_filter($roster, fn ($r) => in_array($r['status'] ?? '', ['present', 'late'], true)));
                     $hm = fn ($d) => $d ? Dates::of($d)?->setTimezone(Dates::tz())->format('H:i') : '—';
                     $taker = $sess['taker']['full_name'] ?? '—';
@@ -162,6 +197,39 @@ final class ReportExport
                         'tables' => [self::table('Members', $columns, $roster)],
                     ];
                 }
+                if (! empty($f['month'])) {
+                    $matrix = Attendance::monthlyMatrix($f);
+                    $ov = Attendance::monthlySummary($f);
+                    $columns = [
+                        ['Name', 'full_name'],
+                        ['Member ID', fn ($r) => $r['member_id'] ?? '—'],
+                    ];
+                    foreach ($matrix['dates'] as $d) {
+                        $dateKey = $d['date'];
+                        $header = ($d['eth_date_dmy'] ?? $d['label_am']) . ' (' . $d['label_am'] . ')';
+                        $columns[] = [$header, fn ($r) => $r['cells'][$dateKey] ?? ''];
+                    }
+                    $monthLabel = $matrix['month_name_am'] . ' ' . $matrix['year'];
+                    $ethRange = ($matrix['from_date_dmy'] ?? '') . ' – ' . ($matrix['to_date_dmy'] ?? '');
+                    return [
+                        'title' => 'Monthly Attendance — ' . $monthLabel,
+                        'filename' => 'attendance-' . $matrix['year'] . '-' . str_pad((string) $matrix['month'], 2, '0', STR_PAD_LEFT),
+                        'range' => $ethRange,
+                        'period_label' => $monthLabel,
+                        'summary' => [
+                            ['Month', $monthLabel],
+                            ['Ethiopian Range (DD/MM/YYYY)', $ethRange],
+                            ['Gregorian Range', $matrix['from_date'] . ' to ' . $matrix['to_date']],
+                            ['Present / Absent / Excused', $ov['present'] . ' / ' . $ov['absent'] . ' / ' . $ov['excused']],
+                            ['Attendance Rate', $ov['attendance_rate'] . '%'],
+                            ['Members', count($matrix['rows'])],
+                            ['Dates', count($matrix['dates'])],
+                            ['Generated (Ethiopian Clock)', \App\Mz\Support\EthiopianCalendar::formatTime(\App\Mz\Support\Dates::now(), 'en')],
+                            ['Legend', 'HH:MM = Attended (Ethiopian Clock), ፈ = Excused, x = Missing'],
+                        ],
+                        'tables' => [self::table('Monthly Attendance', $columns, $matrix['rows'])],
+                    ];
+                }
                 $qb = DB::table('attendance as a')
                     ->join('programs as p', 'p.id', '=', 'a.program_id')
                     ->join('users as u', 'u.id', '=', 'a.user_id')
@@ -179,6 +247,27 @@ final class ReportExport
                 } else {
                     if (! empty($f['from'])) $qb->where('a.occurrence_date', '>=', Dates::toDateOnly($f['from']));
                     if (! empty($f['to'])) $qb->where('a.occurrence_date', '<=', Dates::toDateOnly($f['to']));
+                }
+                if (! empty($f['department_id'])) {
+                    $depId = (int) $f['department_id'];
+                    $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+                }
+                if (! empty($f['member_group'])) {
+                    $qb->where('u.member_group', $f['member_group']);
+                }
+                if (! empty($f['class_id'])) {
+                    $cid = (int) $f['class_id'];
+                    $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_enrollments as ee')->whereColumn('ee.user_id', 'u.id')->where('ee.class_id', $cid)->where('ee.status', 'active'));
+                }
+                if (! empty($f['course_id'])) {
+                    $courseId = (int) $f['course_id'];
+                    $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_enrollments as ee')->join('edu_courses as ec', 'ec.class_id', '=', 'ee.class_id')->whereColumn('ee.user_id', 'u.id')->where('ec.id', $courseId)->where('ee.status', 'active'));
+                }
+                if (! empty($f['program_category_id'])) {
+                    $qb->where('p.category_id', (int) $f['program_category_id']);
+                }
+                if (! empty($f['via'])) {
+                    $qb->where('a.via', $f['via']);
                 }
                 if (! empty($f['status']) && $f['status'] !== 'all') {
                     $qb->where('a.status', $f['status']);
@@ -240,6 +329,28 @@ final class ReportExport
                     self::table('By item', [['Item', 'name'], ['Code', 'code'], ['Borrowings', 'borrowings'], ['Quantity', 'quantity']], $d['by_item']),
                     self::table('Overdue', [['Member', 'full_name'], ['Item', 'item_name'], ['Quantity', 'quantity'], ['Due', fn ($r) => Dates::toDateOnly($r['due_on'] ?? null)], ['Fine', 'fine_amount']], $d['overdue']),
                 ]];
+            case 'inventory':
+                $d = Reports::inventory($f);
+                return ['title' => 'General Items & Inventory Report', 'range' => null,
+                    'summary' => [['Total Items', count($d['items'])], ['Tracked Assets', count($d['assets'])], ['Low Stock Items', count($d['low_stock'])], ['Estimated Valuation (ETB)', $d['valuation_total']]],
+                    'tables' => [
+                        self::table('Inventory', [['Code', 'code'], ['Name', 'name'], ['Mode', 'tracking_mode'], ['Category', 'category_name'], ['Total', 'quantity'], ['Available', 'available_quantity'], ['Issued', 'issued_quantity'], ['Damaged', 'damaged_quantity'], ['Lost', 'lost_quantity'], ['Unit', 'unit_abbr']], $d['items']),
+                        self::table('Individual Assets', [['Asset Code', 'asset_code'], ['Item', 'item_name'], ['Serial', 'serial_number'], ['Status', 'status'], ['Condition', 'condition'], ['Location', 'location_name'], ['Department', 'department_name'], ['Custodian', 'custodian_name']], $d['assets']),
+                    ]];
+            case 'inventory-transactions':
+                $d = Reports::inventoryTransactions($f);
+                return ['title' => 'Inventory Movements & Transactions', 'range' => $d['range'], 'summary' => [['Movements', count($d['movements'])]],
+                    'tables' => [
+                        self::table('Stock Movements', [['Ref', 'reference'], ['When', 'created_at'], ['Item', 'item_name'], ['Code', 'item_code'], ['Type', 'movement_type'], ['Delta', 'quantity_delta'], ['Balance', 'balance_after'], ['Reason', 'reason'], ['By', 'actor_name']], $d['movements']),
+                    ]];
+            case 'inventory-fines':
+                $d = Reports::inventoryFines($f);
+                $s = $d['summary'];
+                return ['title' => 'General Items Fines & Payments Report', 'range' => $d['range'],
+                    'summary' => [['Outstanding (ETB)', $s['outstanding_total']], ['Paid (ETB)', $s['paid_total']], ['Waived (ETB)', $s['waived_total']]],
+                    'tables' => [
+                        self::table('Fine Assessments', [['Ref', 'reference'], ['Member', 'user_name'], ['Item', 'item_name'], ['Type', 'fine_type'], ['Original', 'original_amount'], ['Adjusted', 'adjusted_amount'], ['Paid', 'paid_amount'], ['Waived', 'waived_amount'], ['Balance', 'remaining_balance'], ['Status', 'status']], $d['assessments']),
+                    ]];
             case 'notifications':
                 $d = Reports::notifications($auth, $f);
                 return ['title' => 'Notifications report', 'range' => $d['range'], 'summary' => [], 'tables' => [
@@ -262,18 +373,56 @@ final class ReportExport
                 $period = $f['period'] ?? Ethiopian::currentPeriod();
                 $rows = self::allPages(fn ($p) => Payments::adminList(['period' => $period] + $f, $p));
                 $paid = count(array_filter($rows, fn ($r) => ! empty($r['payment'])));
+                $collected = Num::round2(array_sum(array_map(fn ($r) => (float) ($r['payment']['amount'] ?? 0), $rows)));
                 return ['title' => 'Monthly contributions', 'range' => null, 'period_label' => $period,
-                    'summary' => [['Period (Ethiopian)', $period], ['Members', count($rows)], ['Paid', $paid], ['Unpaid', count($rows) - $paid]],
+                    'summary' => [['Period (Ethiopian)', $period], ['Members', count($rows)], ['Paid', $paid], ['Unpaid', count($rows) - $paid], ['Total collected (ETB)', $collected]],
                     'tables' => [self::table('Members', [['Member', 'full_name'], ['Member ID', fn ($r) => $r['member_id'] ?? $member($r)], ['Type', 'member_type'], ['Status', fn ($r) => empty($r['payment']) ? 'unpaid' : 'paid'], ['Amount', fn ($r) => $r['payment']['amount'] ?? null], ['Paid on', fn ($r) => $r['payment']['paid_on'] ?? null]], $rows)]];
             case 'selection':
                 if (empty($f['selection_id'])) throw ApiError::field('selection_id', 'REQUIRED');
                 $sel = Selections::get((int) $f['selection_id']);
-                $rows = self::allPages(fn ($p) => Selections::results((int) $f['selection_id'], [], $p));
+                $rows = self::allPages(fn ($p) => Selections::results((int) $f['selection_id'], array_filter([
+                    'q' => $f['q'] ?? null,
+                    'department_id' => $f['department_id'] ?? null,
+                    'user_id' => $f['user_id'] ?? null,
+                ], fn ($v) => $v !== null && $v !== ''), $p));
+                if (! empty($f['department_id'])) {
+                    $depUids = array_flip(array_map('intval', DB::table('user_departments')->where('department_id', (int) $f['department_id'])->pluck('user_id')->all()));
+                    $rows = array_values(array_filter($rows, fn ($r) => isset($depUids[(int) ($r['user_id'] ?? 0)])));
+                }
+                if (! empty($f['user_id'])) {
+                    $uid = (int) $f['user_id'];
+                    $rows = array_values(array_filter($rows, fn ($r) => (int) ($r['user_id'] ?? 0) === $uid));
+                }
+                if (! empty($f['q'])) {
+                    $term = mb_strtolower(trim((string) $f['q']));
+                    $rows = array_values(array_filter($rows, fn ($r) => str_contains(mb_strtolower((string) ($r['full_name'] ?? '')), $term) || str_contains(mb_strtolower((string) ($r['member_id'] ?? $member($r) ?? '')), $term)));
+                }
+                if (! empty($f['result'])) {
+                    $want = strtolower((string) $f['result']);
+                    $norm = in_array($want, ['pass', 'qualified'], true) ? 'qualified' : 'not_qualified';
+                    $rows = array_values(array_filter($rows, fn ($r) => ($r['result'] ?? '') === $norm));
+                }
                 $q = count(array_filter($rows, fn ($r) => ($r['result'] ?? null) === 'qualified'));
                 return ['title' => 'Holiday Mezmur selection: ' . $sel['name'], 'range' => ['from' => $sel['from'], 'to' => $sel['to']], 'summary' => [['Status', $sel['status']], ['Members', count($rows)], ['Qualified', $q]],
                     'tables' => [self::table('Results (alphabetical — not a ranking)', [['Member', 'full_name'], ['Member ID', fn ($r) => $r['member_id'] ?? $member($r)], ['Total', 'total'], ['Result', 'result'], ['Note', fn ($r) => $r['override_reason'] ?? null]], $rows)]];
             case 'projects':
-                $d = ProjectReports::summary($auth, $f);
+                $pf = $f;
+                foreach (['project_status', 'project_priority', 'task_status', 'task_priority'] as $k) {
+                    if (isset($pf[$k]) && is_string($pf[$k])) {
+                        $pf[$k] = array_values(array_filter(array_map('trim', explode(',', $pf[$k]))));
+                    }
+                }
+                foreach (['project_ids', 'user_ids', 'created_by'] as $k) {
+                    if (isset($pf[$k]) && is_string($pf[$k])) {
+                        $pf[$k] = array_values(array_filter(array_map('intval', explode(',', $pf[$k]))));
+                    }
+                }
+                foreach (['overdue', 'project_overdue'] as $k) {
+                    if (isset($pf[$k])) {
+                        $pf[$k] = filter_var($pf[$k], FILTER_VALIDATE_BOOLEAN);
+                    }
+                }
+                $d = ProjectReports::summary($auth, $pf);
                 return ['title' => 'Projects & tasks report', 'range' => null,
                     'summary' => [['Projects', $d['projects']['total']], ['Active projects', $d['projects']['active']], ['Overdue projects', $d['projects']['overdue']], ['Tasks', $d['tasks']['total']], ['Overdue tasks', $d['tasks']['overdue']], ['Budget approved', $d['budget']['approved']], ['Spent', $d['budget']['spent']]],
                     'tables' => [
@@ -285,6 +434,8 @@ final class ReportExport
                 $courseId = ! empty($f['course_id']) ? (int) $f['course_id'] : null;
                 $classesQ = DB::table('edu_classes');
                 if ($classId) $classesQ->where('id', $classId);
+                if (! empty($f['academic_year_id'])) $classesQ->where('academic_year_id', (int) $f['academic_year_id']);
+                if (! empty($f['term_id'])) $classesQ->where('term_id', (int) $f['term_id']);
                 $classes = $classesQ->get();
                 $classIds = $classes->pluck('id')->all();
 
@@ -293,6 +444,7 @@ final class ReportExport
                     ->leftJoin('users as t', 't.id', '=', 'c.teacher_user_id')
                     ->whereIn('c.class_id', $classIds ?: [0]);
                 if ($courseId) $coursesQ->where('c.id', $courseId);
+                if (! empty($f['teacher_id'])) $coursesQ->where('c.teacher_user_id', (int) $f['teacher_id']);
                 $courses = $coursesQ->select('c.*', 'cl.name as class_name', 'cl.term', 't.full_name as teacher_name')->get();
                 $courseIds = $courses->pluck('id')->all();
 
@@ -305,6 +457,10 @@ final class ReportExport
                     ->whereIn('a.course_id', $courseIds ?: [0])
                     ->select('s.*', 'a.title as assessment_title', 'a.max_score', 'a.held_on', 'c.name as course_name', 'cl.name as class_name', 'u.full_name', 'u.member_no', 'u.member_group', 'rec.full_name as recorded_by_name')
                     ->orderBy('cl.name')->orderBy('c.name')->orderBy('u.full_name');
+                if (! empty($f['user_id'])) $scoresQ->where('s.user_id', (int) $f['user_id']);
+                if (! empty($f['mark_status'])) $scoresQ->where('s.status', $f['mark_status']);
+                $studentSearch = $f['student'] ?? $f['q'] ?? null;
+                if (! empty($studentSearch)) MemberIds::search($scoresQ, (string) $studentSearch, 'u');
                 if (! empty($f['from'])) $scoresQ->where('a.held_on', '>=', Dates::sql($f['from']));
                 if (! empty($f['to'])) $scoresQ->where('a.held_on', '<=', Dates::sql($f['to']));
                 $scores = $scoresQ->get()->all();
@@ -351,6 +507,15 @@ final class ReportExport
                     ->orderBy('p.starts_at');
                 if (! empty($f['category_id'])) $pq->where('p.category_id', $f['category_id']);
                 if (! empty($f['status'])) $pq->where('p.status', $f['status']);
+                if (isset($f['requires_attendance'])) $pq->where('p.requires_attendance', (bool) $f['requires_attendance']);
+                if (! empty($f['department_id'])) {
+                    $depId = (int) $f['department_id'];
+                    $pq->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'p.created_by')->where('ud.department_id', $depId));
+                }
+                if (! empty($f['q'])) {
+                    $term = '%' . trim((string) $f['q']) . '%';
+                    $pq->where(fn ($w) => $w->where('p.title', 'like', $term)->orWhere('p.location', 'like', $term));
+                }
                 $programs = $pq->get()->all();
 
                 $byStatus = [];
@@ -464,7 +629,7 @@ final class ReportExport
 
     private static function libraryOverdue(array $f): array
     {
-        $loans = LibraryCirculation::overdue(['limit' => self::MAX_ROWS, 'offset' => 0])['items'];
+        $loans = LibraryCirculation::overdue(['limit' => self::MAX_ROWS, 'offset' => 0], $f)['items'];
 
         $summary = [
             ['Total overdue books', count($loans)],
@@ -495,6 +660,15 @@ final class ReportExport
         $group = ! empty($f['group']) ? (string) $f['group'] : null;
 
         $scores = EduScores::forPeriod($auth, $yearId, $termId, $classId, $courseId, $group);
+        if (! empty($f['user_id'])) {
+            $uid = (int) $f['user_id'];
+            $scores = array_values(array_filter($scores, fn ($s) => (int) ($s['user_id'] ?? 0) === $uid));
+        }
+        $studentSearch = $f['student'] ?? $f['q'] ?? null;
+        if (! empty($studentSearch)) {
+            $term = mb_strtolower(trim((string) $studentSearch));
+            $scores = array_values(array_filter($scores, fn ($s) => str_contains(mb_strtolower((string) ($s['full_name'] ?? '')), $term) || str_contains(mb_strtolower((string) ($s['member_id'] ?? '')), $term)));
+        }
 
         $academicScores = array_filter(array_column($scores, 'academic_score'), fn ($v) => $v !== null);
         $avgAcademic = ! empty($academicScores) ? Num::round1(array_sum($academicScores) / count($academicScores)) . '%' : '—';
@@ -529,15 +703,16 @@ final class ReportExport
         $classId = ! empty($f['class_id']) ? (int) $f['class_id'] : null;
 
         $act = EduScores::activityReport($auth, $yearId, $classId);
+        $s = $act['summary'] ?? [];
 
         $summary = [
-            ['Classes evaluated', $act['classes_count']],
-            ['Courses evaluated', $act['courses_count']],
-            ['Lesson opens', $act['lesson_opens']],
-            ['Lesson completions', $act['lesson_completions']],
-            ['Assignment submissions', $act['assignment_submissions']],
-            ['Quiz & exam attempts', $act['quiz_attempts']],
-            ['Certificates issued', $act['certificates_issued']],
+            ['Classes evaluated', (int) ($s['classes_count'] ?? 0)],
+            ['Courses evaluated', (int) ($s['courses_count'] ?? 0)],
+            ['Lesson opens', (int) ($s['lesson_opens'] ?? 0)],
+            ['Lesson completions', (int) ($s['lesson_completions'] ?? 0)],
+            ['Assignment submissions', (int) ($s['assignment_submissions'] ?? 0)],
+            ['Quiz & exam attempts', (int) ($s['quiz_attempts'] ?? 0)],
+            ['Certificates issued', (int) ($s['certificates_issued'] ?? 0)],
         ];
 
         $tables = [
@@ -545,11 +720,11 @@ final class ReportExport
                 ['Activity Metric', 'metric'],
                 ['Count', 'count'],
             ], [
-                ['metric' => 'Lesson Opens', 'count' => $act['lesson_opens']],
-                ['metric' => 'Lesson Completions', 'count' => $act['lesson_completions']],
-                ['metric' => 'Assignment Submissions', 'count' => $act['assignment_submissions']],
-                ['metric' => 'Quiz & Exam Attempts', 'count' => $act['quiz_attempts']],
-                ['metric' => 'Certificates Issued', 'count' => $act['certificates_issued']],
+                ['metric' => 'Lesson Opens', 'count' => (int) ($s['lesson_opens'] ?? 0)],
+                ['metric' => 'Lesson Completions', 'count' => (int) ($s['lesson_completions'] ?? 0)],
+                ['metric' => 'Assignment Submissions', 'count' => (int) ($s['assignment_submissions'] ?? 0)],
+                ['metric' => 'Quiz & Exam Attempts', 'count' => (int) ($s['quiz_attempts'] ?? 0)],
+                ['metric' => 'Certificates Issued', 'count' => (int) ($s['certificates_issued'] ?? 0)],
             ]),
         ];
 
@@ -567,6 +742,8 @@ final class ReportExport
         $classes = DB::table('edu_classes as c');
         if (! empty($f['class_id'])) $classes->where('c.id', $f['class_id']);
         if (! empty($f['department_id'])) $classes->where('c.department_id', $f['department_id']);
+        if (! empty($f['academic_year_id'])) $classes->where('c.academic_year_id', (int) $f['academic_year_id']);
+        if (! empty($f['term_id'])) $classes->where('c.term_id', (int) $f['term_id']);
         if (! empty($f['academic_year'])) $classes->where('c.academic_year', $f['academic_year']);
         if (! empty($f['semester'])) $classes->where('c.semester', $f['semester']);
         $classes = $classes->get(['c.id', 'c.name', 'c.academic_year', 'c.semester'])->keyBy('id');
@@ -627,6 +804,8 @@ final class ReportExport
                     if ((int) $p['subject']->class_id !== (int) $st->class_id && ! isset($p['roster'][(int) $st->user_id])) continue;
                     [$shown, $sum, $missing, $status] = $cell($p, $st);
                     if ($shown === 'n/a') continue;
+                    if (isset($f['min_score']) && ($sum === null || $sum < (float) $f['min_score'])) continue;
+                    if (isset($f['max_score']) && ($sum === null || $sum > (float) $f['max_score'])) continue;
                     $rows[] = ['student_id' => $member($st), 'full_name' => $st->full_name, 'class_name' => $c->name, 'academic_year' => $c->academic_year, 'semester' => $c->semester,
                         'program' => $st->program, 'stream' => $st->stream, 'enrollment_status' => $st->enrollment_status,
                         'subject' => $p['subject']->name, 'code' => $p['subject']->code, 'obtained' => $sum ?? '—', 'max' => Num::round1($p['max']),
@@ -650,12 +829,17 @@ final class ReportExport
             ->where('q.id', $quizId)->select('q.*', 'c.name as course_name')->first();
         if (! $quiz) throw ApiError::notFound('QUIZ_NOT_FOUND', 'Quiz or exam not found');
 
-        $attempts = DB::table('edu_quiz_attempts as a')
+        $attemptsQ = DB::table('edu_quiz_attempts as a')
             ->join('users as u', 'u.id', '=', 'a.user_id')
             ->where('a.quiz_id', $quizId)
             ->select('a.*', 'u.full_name', 'u.member_no')
-            ->orderBy('u.full_name')->orderBy('a.attempt_no')
-            ->get();
+            ->orderBy('u.full_name')->orderBy('a.attempt_no');
+        if (! empty($f['status'])) $attemptsQ->where('a.status', $f['status']);
+        if (isset($f['needs_grading'])) $attemptsQ->where('a.needs_grading', (bool) $f['needs_grading']);
+        if (! empty($f['user_id'])) $attemptsQ->where('a.user_id', (int) $f['user_id']);
+        $studentSearch = $f['student'] ?? $f['q'] ?? null;
+        if (! empty($studentSearch)) MemberIds::search($attemptsQ, (string) $studentSearch, 'u');
+        $attempts = $attemptsQ->get();
 
         $graded = $attempts->where('status', '<>', 'in_progress')->count();
         $totalScores = $attempts->where('status', '<>', 'in_progress')->map(fn ($a) => (float) Num::n($a->auto_score ?? 0) + (float) Num::n($a->manual_score ?? 0));
@@ -690,6 +874,26 @@ final class ReportExport
             'range' => null,
             'summary' => $summary,
             'tables' => $tables,
+        ];
+    }
+
+    /** Lightweight preview of a report before exporting: matching record count, summary, and active filters. */
+    public static function preview(AuthContext $auth, string $kind, array $f): array
+    {
+        $spec = self::build($auth, $kind, $f);
+        $tables = array_map(fn ($t) => ['title' => $t['title'], 'rows' => count($t['rows'])], $spec['tables'] ?? []);
+        $primaryRows = $tables[0]['rows'] ?? 0;
+        $totalRows = array_sum(array_column($tables, 'rows'));
+        return [
+            'kind' => $kind,
+            'title' => $spec['title'],
+            'range' => $spec['range'] ?? null,
+            'period_label' => self::periodText($spec),
+            'matching_records' => $primaryRows,
+            'total_rows' => $totalRows,
+            'tables' => $tables,
+            'summary' => $spec['summary'] ?? [],
+            'filters' => array_filter($f, fn ($v) => $v !== null && $v !== '' && $v !== []),
         ];
     }
 

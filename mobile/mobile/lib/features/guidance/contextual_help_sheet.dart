@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/guidance.dart';
 import '../../repositories/guidance_repository.dart';
+import '../auth/session.dart';
 import 'guidance_navigator.dart';
 import 'tour_engine.dart';
 
@@ -86,7 +87,7 @@ class ContextualHelpSheet extends ConsumerWidget {
       case 'programs':
         return isEn ? 'Programs' : 'መርሐ ግብሮች';
       case 'attendance':
-        return isEn ? 'Attendance' : 'አቴንዳንስ';
+        return isEn ? 'Attendance' : 'ክትትል';
       case 'education':
         return isEn ? 'Education' : 'ትምህርት';
       case 'projects':
@@ -97,6 +98,14 @@ class ContextualHelpSheet extends ConsumerWidget {
         return isEn ? 'Choir' : 'መረጣ';
       case 'admin':
         return isEn ? 'Admin' : 'አስተዳዳሪ';
+      case 'accounts':
+        return isEn ? 'Accounts' : 'መለያዎች';
+      case 'settings':
+        return isEn ? 'Settings' : 'ቅንብሮች';
+      case 'notifications':
+        return isEn ? 'Notifications' : 'ማሳወቂያ';
+      case 'other':
+        return isEn ? 'Sinksar & More' : 'ስንክሳር እና ሌሎች';
       case 'troubleshooting':
         return isEn ? 'Troubleshooting' : 'መፍትሔዎች';
       default:
@@ -136,7 +145,12 @@ class ContextualHelpSheet extends ConsumerWidget {
   ) {
     final lang = Localizations.localeOf(context).languageCode;
     final isEn = lang == 'en';
-    final tourId = explicitTourId ?? article.tourId;
+    final user = ref.watch(currentUserProvider);
+    final rawTourId = explicitTourId ?? article.tourId;
+    final tourAvailable = rawTourId != null &&
+        TourCatalog.tours.containsKey(rawTourId) &&
+        TourCatalog.availableFor(user).any((m) => m.id == rawTourId);
+    final tourId = tourAvailable ? rawTourId : null;
 
     return ListView(
       controller: scrollController,
@@ -253,7 +267,7 @@ class ContextualHelpSheet extends ConsumerWidget {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       final navContext = rootNavigatorKey.currentContext;
                       if (navContext != null) {
-                        TourController.instance.startTour(navContext, tourId, ref: ref, force: true);
+                        TourController.instance.startTour(navContext, tourId, ref: ref, force: true, article: article);
                       }
                     });
                   },

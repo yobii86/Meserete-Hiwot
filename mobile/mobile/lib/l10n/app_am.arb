@@ -10,7 +10,7 @@
   "navNotifications": "ማሳወቂያ",
   "navSettings": "ማስተካከያ",
   "ok": "እሺ",
-  "cancel": "ይቅር",
+  "cancel": "ተወው",
   "save": "አስቀምጥ",
   "delete": "ሰርዝ",
   "edit": "አስተካክል",
@@ -40,7 +40,7 @@
   "optional": "አማራጭ",
   "saved": "ተቀምጧል",
   "deleted": "ተሰርዟል",
-  "done": "ተጠናቋል",
+  "done": "ጨርስ",
   "deleteConfirm": "ይህን መሰረዝ ይፈልጋሉ? ይህ ተግባር ሊቀለበስ አይችልም።",
   "continueAction": "ቀጥል",
   "details": "ዝርዝር",
@@ -62,7 +62,7 @@
   "errorValidation": "እባክዎ ያስገቡትን መረጃ ያረጋግጡ።",
   "errorServer": "ችግር ተፈጥሯል። ትንሽ ቆይተው እንደገና ይሞክሩ።",
   "errorSessionExpired": "ክፍለ ጊዜዎ አብቅቷል። እባክዎ እንደገና ይግቡ።",
-  "errorOffline": "ከመስመር ውጭ ነዎት",
+  "errorOffline": "ያለ ኢንተርኔት ነዎት",
   "errorTooMany": "በጣም ብዙ ሙከራዎች ተደርገዋል። ትንሽ ቆይተው ይሞክሩ።",
   "errorGeneric": "ያልተጠበቀ ስህተት ተፈጥሯል።",
   "errorFileTooLarge": "ፋይሉ በጣም ትልቅ ነው።",
@@ -158,7 +158,7 @@
       }
     }
   },
-  "syncPendingLogoutBody": "ከመስመር ውጭ የተመዘገቡ {count} መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።",
+  "syncPendingLogoutBody": "ያለ ኢንተርኔት የተመዘገቡ {count} መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።",
   "@syncPendingLogoutBody": {
     "placeholders": {
       "count": {
@@ -168,7 +168,7 @@
   },
   "syncStaySignedIn": "ሳልወጣ ልቆይ",
   "syncDiscardAndLogout": "መረጃዎችን አጥፍተህ ውጣ",
-  "syncDiscardConfirmBody": "በእርግጥ {count} ያልተመሳሰሉ ከመስመር ውጭ የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።",
+  "syncDiscardConfirmBody": "በእርግጥ {count} ያልተመሳሰሉ ያለ ኢንተርኔት የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።",
   "@syncDiscardConfirmBody": {
     "placeholders": {
       "count": {
@@ -245,8 +245,8 @@
       }
     }
   },
-  "offlineBanner": "ከመስመር ውጭ ነዎት — የወረዱ መዝሙሮች ይገኛሉ",
-  "offlineBannerWithSync": "ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው {time} · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}",
+  "offlineBanner": "ያለ ኢንተርኔት ነዎት — የወረዱ መዝሙሮች ይገኛሉ",
+  "offlineBannerWithSync": "ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው {time} · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}",
   "@offlineBannerWithSync": {
     "placeholders": {
       "time": {
@@ -257,7 +257,7 @@
       }
     }
   },
-  "offlineBannerNoPending": "ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው {time}",
+  "offlineBannerNoPending": "ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው {time}",
   "@offlineBannerNoPending": {
     "placeholders": {
       "time": {
@@ -265,7 +265,7 @@
       }
     }
   },
-  "offlineBannerNoSync": "ከመስመር ውጭ · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}",
+  "offlineBannerNoSync": "ያለ ኢንተርኔት · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}",
   "@offlineBannerNoSync": {
     "placeholders": {
       "count": {
@@ -295,7 +295,7 @@
   "syncNow": "አሁን አመሳስል",
   "syncStatusLastError": "የመጨረሻው የማመሳሰል ስህተት",
   "needsConnection": "ኢንተርኔት ያስፈልጋል",
-  "offlineNotCached": "ወደፊት ከመስመር ውጭ ለመጠቀም አልተቀመጠም",
+  "offlineNotCached": "ወደፊት ያለ ኢንተርኔት ለመጠቀም አልተቀመጠም",
   "notAvailableForAccount": "ለመለያዎ አይፈቀድም",
   "syncWhatLesson": "የትምህርት ማጠናቀቅ",
   "syncWhatLibrary": "የቤተ-መጻሕፍት ውሰት/መመለስ",
@@ -321,7 +321,7 @@
   "openPlayer": "ማጫወቻ ክፈት",
   "downloadWithAudio": "ከድምጽ ጋር አውርድ",
   "downloadLyricsOnly": "ግጥሙን ብቻ አውርድ",
-  "offlineCopy": "ከመስመር ውጭ ቅጂ",
+  "offlineCopy": "ያለ ኢንተርኔት ቅጂ",
   "nowPlaying": "በመጫወት ላይ",
   "play": "አጫውት",
   "pause": "አቁም",
@@ -351,7 +351,7 @@
     }
   },
   "clearRecent": "አጽዳ",
-  "searchOfflineNote": "ከመስመር ውጭ — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል",
+  "searchOfflineNote": "ያለ ኢንተርኔት — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል",
   "searchPrompt": "የመዝሙር ርዕስ ወይም የግጥም ቃል ይጻፉ",
   "favorites": "ተወዳጆች",
   "downloads": "የወረዱ",
@@ -370,8 +370,8 @@
   "downloadFailed": "ማውረድ አልተሳካም",
   "downloadQueued": "በመጠባበቅ ላይ",
   "removeAllDownloads": "ሁሉንም ውርዶች አስወግድ",
-  "confirmRemoveDownload": "ይህን ውርድ ማስወገድ ይፈልጋሉ?",
-  "confirmRemoveAllDownloads": "ሁሉንም ውርዶች ማስወገድ ይፈልጋሉ?",
+  "confirmRemoveDownload": "ይህን የወረደ ፋይል ማጥፋት ይፈልጋሉ?",
+  "confirmRemoveAllDownloads": "የወረዱትን ሁሉ ማጥፋት ይፈልጋሉ?",
   "staleDownload": "አዲስ ስሪት አለ — እንደገና ያውርዱ",
   "wifiOnlyBlocked": "በWi-Fi ብቻ ለማውረድ ተመርጧል። ከWi-Fi ጋር ይገናኙ።",
   "unavailableDownload": "ይህ መዝሙር ከአሁን በኋላ አይገኝም",
@@ -480,13 +480,13 @@
   "manageDownloads": "ውርዶችን አስተዳድር",
   "about": "ስለ",
   "aboutApp": "ስለ መተግበሪያው",
-  "aboutBody": "መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ከመስመር ውጭ ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።",
+  "aboutBody": "መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ያለ ኢንተርኔት ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።",
   "version": "እትም",
   "profile": "መገለጫ",
-  "editProfile": "መገለጫ አስተካክል",
+  "editProfile": "የግል መረጃ አስተካክል",
   "myAttendance": "የተገኘሁባቸው ፕሮግራሞች",
   "myBorrowings": "የተዋስኳቸው እቃዎች",
-  "adminPanel": "የአስተዳዳሪ ፓነል",
+  "adminPanel": "የአስተዳዳሪ ማዕከል",
   "profileSaved": "መገለጫ ተቀምጧል",
   "changePhoto": "ፎቶ ቀይር",
   "removePhoto": "ፎቶ አስወግድ",
@@ -567,7 +567,7 @@
   "timeMorning": "ጠዋት",
   "timeAfternoon": "ከሰዓት",
   "admin": "አስተዳደር",
-  "dashboard": "ዳሽቦርድ",
+  "dashboard": "ዋና መቆጣጠሪያ",
   "users": "ተጠቃሚዎች",
   "mezmurs": "መዝሙሮች",
   "advertisements": "ማስታወቂያዎች",
@@ -583,7 +583,7 @@
   "admins": "አስተዳዳሪዎች",
   "roles": "ሚናዎች",
   "permissions": "ፈቃዶች",
-  "systemSettings": "የሲስተም ማስተካከያ",
+  "systemSettings": "የሥርዓት ቅንብሮች",
   "totalUsers": "ጠቅላላ ተጠቃሚዎች",
   "activeUsers": "ንቁ ተጠቃሚዎች (30 ቀን)",
   "newUsers": "አዲስ ተጠቃሚዎች (30 ቀን)",
@@ -655,7 +655,7 @@
   "devBound": "ተመዝግቧል",
   "devLogin": "ገብቷል",
   "devLoginRejected": "ውድቅ ተደርጓል",
-  "devReset": "ዳግም ተጀምሯል",
+  "devReset": "ዳግም አስጀምር",
   "devForceLogout": "እንዲወጣ ተደርጓል",
   "hasActiveBorrowing": "ያልመለሰ እቃ ያለው",
   "stats": "አኃዞች",
@@ -937,16 +937,16 @@
   "perm_activity_logs_view": "የተጠቃሚ እንቅስቃሴ ማየት",
   "perm_admins_view": "አስተዳዳሪዎችን ማየት",
   "perm_admins_manage": "አስተዳዳሪዎችን ማስተዳደር",
-  "perm_settings_manage": "የሲስተም ማስተካከያ",
+  "perm_settings_manage": "የሥርዓት ቅንብሮች",
   "reminderSettings": "የማስታወሻ ማስተካከያ",
   "borrowingDaysBefore": "ከመመለሻ ቀን ስንት ቀን በፊት ማሳወቅ",
   "overdueRepeatDays": "የዘገየ ማሳወቂያ በየስንት ቀኑ",
   "defaultLoanDays": "መደበኛ የውሰት ቀናት",
   "programReminderDefault": "የፕሮግራም ማስታወሻ (መደበኛ)",
   "notificationRetention": "የተነበቡ ማሳወቂያዎች የሚቆዩበት (ቀን)",
-  "systemLogin": "የሲስተም መግቢያ",
+  "systemLogin": "የሥርዓት መግቢያ",
   "totpCode": "የማረጋገጫ ኮድ (6 አሃዝ)",
-  "systemConsole": "የሲስተም ቁጥጥር",
+  "systemConsole": "የሥርዓት መቆጣጠሪያ",
   "hiddenEntries": "የተደበቁ መዝገቦች",
   "visibleEntries": "የሚታዩ መዝገቦች",
   "deniedAttempts": "ውድቅ የተደረጉ ሙከራዎች (7 ቀን)",
@@ -955,10 +955,10 @@
   "act_register": "ተመዘገበ",
   "act_login": "ገባ",
   "act_login_failed": "መግባት አልተሳካም",
-  "act_logout": "ወጣ",
+  "act_logout": "ከመተግበሪያው ወጣ",
   "act_password_change": "ፒን ቀየረ",
   "act_password_reset": "ፒን መለሰ",
-  "act_profile_update": "መገለጫ አስተካከለ",
+  "act_profile_update": "የግል መረጃውን አስተካከለ",
   "act_device_change": "መሣሪያ ተቀየረ",
   "act_mezmur_view": "መዝሙር አየ",
   "act_mezmur_search": "ፈለገ",
@@ -967,8 +967,8 @@
   "act_favorite_add": "ተወዳጅ አደረገ",
   "act_favorite_remove": "ከተወዳጅ አስወገደ",
   "act_download": "አወረደ",
-  "act_download_remove": "ውርድ አስወገደ",
-  "act_offline_access": "ከመስመር ውጭ ተጠቀመ",
+  "act_download_remove": "የወረደውን አጠፋ",
+  "act_offline_access": "ያለ ኢንተርኔት ተጠቀመ",
   "act_program_view": "ፕሮግራም አየ",
   "act_program_register": "ለፕሮግራም ተመዘገበ",
   "act_program_unregister": "ምዝገባ ሰረዘ",
@@ -1505,7 +1505,7 @@
     }
   },
   "eduStudents": "ተማሪዎች",
-  "eduAssessments": "የውጤት መግቢያ",
+  "eduAssessments": "ውጤት ማስገቢያ",
   "eduGroupMembers": "የቡድኑ አባላት",
   "eduGroups": "ቡድኖች",
   "eduNewGroup": "አዲስ ቡድን",
@@ -1539,7 +1539,7 @@
   "eduTeacher": "መምህር",
   "eduAddSession": "ክፍለ ጊዜ ጨምር",
   "eduWeekday": "ቀን",
-  "eduTerm": "ዓመት / ወቅት",
+  "eduTerm": "ክፍለ ጊዜ",
   "eduRegOpens": "ምዝገባ የሚከፈትበት",
   "eduRegCloses": "ምዝገባ የሚዘጋበት",
   "eduSaveFirst": "ኮርሶችን፣ የጊዜ ሰሌዳንና መገኘት መዝጋቢዎችን ለመጨመር ክፍሉን መጀመሪያ ያስቀምጡ",
@@ -1695,7 +1695,7 @@
   "choirEducationCats": "ለትምህርት የሚቆጠሩ ምድቦች",
   "choirMezmurCats": "ለመዝሙር የሚቆጠሩ ምድቦች",
   "choirNoData": "በዚህ ጊዜ የሚለካ ነገር የለም",
-  "choirSelectAs": "እንደ «{type}» ምረጥ",
+  "choirSelectAs": "ለ«{type}» ምረጥ",
   "@choirSelectAs": {
     "placeholders": {
       "type": {
@@ -1773,10 +1773,10 @@
       }
     }
   },
-  "savedOffline": "ከመስመር ውጭ ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል",
-  "attendanceOfflineNote": "ከመስመር ውጭ ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።",
+  "savedOffline": "ያለ ኢንተርኔት ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል",
+  "attendanceOfflineNote": "ያለ ኢንተርኔት ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።",
   "pendingSync": "ለመላክ በመጠባበቅ ላይ",
-  "borrowingSavedOffline": "ውሰቱ ከመስመር ውጭ ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል",
+  "borrowingSavedOffline": "ውሰቱ ያለ ኢንተርኔት ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል",
   "offlineChangeRejected": "{what} አልተቀመጠም፦ {error}",
   "@offlineChangeRejected": {
     "placeholders": {
@@ -1788,10 +1788,10 @@
       }
     }
   },
-  "syncWhatAttendance": "ከመስመር ውጭ የተመዘገበው መገኘት",
-  "syncWhatClassAttendance": "ከመስመር ውጭ የተመዘገበው የክፍል መገኘት",
-  "syncWhatBorrowing": "ከመስመር ውጭ የተመዘገበው ውሰት",
-  "syncWhatReturn": "ከመስመር ውጭ የተመዘገበው መመለስ",
+  "syncWhatAttendance": "ያለ ኢንተርኔት የተመዘገበው መገኘት",
+  "syncWhatClassAttendance": "ያለ ኢንተርኔት የተመዘገበው የክፍል መገኘት",
+  "syncWhatBorrowing": "ያለ ኢንተርኔት የተመዘገበው ውሰት",
+  "syncWhatReturn": "ያለ ኢንተርኔት የተመዘገበው መመለስ",
   "syncWhatReminder": "የማስታወሻ ለውጥ",
   "deptParticipation": "ተሳትፎ (የክፍሉ ኃላፊ የመዘምራን ተሳትፎ ነጥብ ይመዘግባል)",
   "formTitle": "የአባልነት ቅጽ",
@@ -2602,9 +2602,9 @@
   "pmRoleMember": "አባል",
   "pmDeleteProjectConfirm": "ይህን ፕሮጀክት መሰረዝ ይፈልጋሉ?",
   "pmDeleteTaskConfirm": "ይህን ተግባር መሰረዝ ይፈልጋሉ?",
-  "pmOfflineQueued": "ከመስመር ውጭ ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል",
+  "pmOfflineQueued": "ያለ ኢንተርኔት ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል",
   "pmWaitingSync": "ለመላክ በመጠባበቅ ላይ",
-  "pmSyncConflict": "ተግባሩ በሌላ ሰው ተቀይሯል፤ ከመስመር ውጭ ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።",
+  "pmSyncConflict": "ተግባሩ በሌላ ሰው ተቀይሯል፤ ያለ ኢንተርኔት ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።",
   "syncWhatTask": "የተግባር ለውጥ",
   "pmFilters": "ማጣሪያዎች",
   "pmFilterUser": "ሰው",
@@ -2613,7 +2613,7 @@
   "pmFilterDate": "ቀን",
   "pmFilterBudget": "በጀት",
   "pmFilterCompletion": "የማጠናቀቂያ መጠን",
-  "pmApply": "ተግብር",
+  "pmApply": "አሳይ",
   "pmClearFilters": "ማጣሪያዎችን አጽዳ",
   "pmAll": "ሁሉም",
   "pmActive": "ንቁ",
@@ -2894,7 +2894,7 @@
   "adminGroupEducationMgmt": "የትምህርት አስተዳደር",
   "adminGroupMezmurMgmt": "የመዝሙር አስተዳደር",
   "adminGroupPromotion": "የማስተዋወቅ አስተዳደር",
-  "adminGroupAdministration": "የአስተዳደር አስተዳደር",
+  "adminGroupAdministration": "አጠቃላይ አስተዳደር",
   "eduManageCourses": "ኮርሶች",
   "eduManageClasses": "ክፍሎች (ክላሶች)",
   "eduManageLibrary": "ቤተ መጻሕፍት",
@@ -2946,7 +2946,7 @@
     }
   },
   "fShowAll": "ሁሉንም አሳይ",
-  "fApply": "ተግብር ({count})",
+  "fApply": "አሳይ ({count})",
   "@fApply": {
     "placeholders": {
       "count": {
@@ -3041,8 +3041,8 @@
   "adminPickMember": "አባል ይምረጡ",
   "errAdminFromMemberOnly": "አስተዳዳሪ ለማድረግ ከአባላት ውስጥ አንዱን ይምረጡ።",
   "errUserNotActive": "ንቁ አባል ብቻ አስተዳዳሪ ሊሆን ይችላል።",
-  "errMemberNotFound": "አባሉ አልተገኘም። ከመስመር ውጭ ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።",
-  "attOfflineChecked": "ከመስመር ውጭ ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።",
+  "errMemberNotFound": "አባሉ አልተገኘም። ያለ ኢንተርኔት ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።",
+  "attOfflineChecked": "ያለ ኢንተርኔት ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።",
   "attNoMembersFound": "ምንም አባል አልተገኘም",
   "alarmSnooze": "በ10 ደቂቃ ድገም",
   "alarmDismiss": "ዝጋ",
@@ -3080,7 +3080,7 @@
   "errMezmurTitleTaken": "በዚህ ርዕስ ሌላ መዝሙር አለ፤ የተለየ ርዕስ ይስጡ።",
   "errSessionNotFound": "ክፍለ ጊዜው አልተገኘም።",
   "adminGroupProjects": "የፕሮጀክትና ተግባር አስተዳደር",
-  "adminGroupReports": "ሪፖርትና ኦዲት",
+  "adminGroupReports": "ሪፖርትና ምርመራ",
   "eduCourseProgress": "የኮርስ ሂደት፦ {p} %",
   "@eduCourseProgress": {
     "placeholders": {
@@ -3205,7 +3205,7 @@
   "pickAnyFile": "ሌላ ፋይል",
   "itemCodeAuto": "ባዶ ከተተወ ከክፍሉና ከምድቡ በራስ-ሰር ይሰጣል",
   "permissionCancelExcuse": "ፈቃዱን ሰርዝ",
-  "permissionCancelExcuseHint": "በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» አቴንዳንስ ይወገዳል፣ አባሉም ይነገራቸዋል።",
+  "permissionCancelExcuseHint": "በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» ክትትል ይወገዳል፣ አባሉም ይነገራቸዋል።",
   "permissionCancelled": "ተሰርዟል",
   "permissionCancelledBy": "በ{name} ተሰርዟል፦ {reason}",
   "@permissionCancelledBy": {
@@ -3218,7 +3218,7 @@
       }
     }
   },
-  "wedManualSelectionHint": "ተሳታፊዎች በእጅ ይመረጣሉ፤ የአቴንዳንስ ወይም የፈተና መስፈርት የለም።",
+  "wedManualSelectionHint": "ተሳታፊዎች በእጅ ይመረጣሉ፤ የክትትል ወይም የፈተና መስፈርት የለም።",
   "wedReviewTitle": "{n} አባላትን ለመምረጥ ያረጋግጡ",
   "wedHideChosen": "ያልተመረጡ ብቻ",
   "@wedReviewTitle": {
@@ -3234,7 +3234,7 @@
   "programTypeReminders": "የዚህ ዓይነት መርሐ ግብሮች ነባሪ ማስታወሻዎች",
   "itemCategoriesConfig": "የእቃዎች ምድብ ቅንብር",
   "itemCategoryNew": "አዲስ ምድብ",
-  "itemCategoryEdit": "ምድብ አርትዕ",
+  "itemCategoryEdit": "ምድብ አስተካክል",
   "itemCategoryNameAm": "የምድብ ስም (አማርኛ)",
   "itemCategoryNameEn": "የምድብ ስም (እንግሊዝኛ)",
   "itemCategoryCode": "የኮድ ቅድመ-ቅጥያ (ለምሳሌ EQ)",
@@ -3247,7 +3247,7 @@
   "eaAdminComment": "የአስተዳዳሪ አስተያየት",
   "eaAmend": "ውጤት ማስተካከያ",
   "eaAmendReason": "የማስተካከያው ምክንያት (ግዴታ)",
-  "eaApproveAndPublish": "አጽድቅ እና አትም",
+  "eaApproveAndPublish": "አጽድቅና ይፋ አድርግ",
   "eaApproveConfirm": "የቀረቡት ውጤቶች ይጽደቁ?",
   "eaApprovePublishConfirm": "የቀረቡት ውጤቶች ጸድቀው ለተማሪዎች ይታተሙ?",
   "eaApproveRequestHint": "ሲፈቀድ ለውጡ በምዝገባው ላይ ወዲያውኑ ይተገበራል።",
@@ -3289,7 +3289,7 @@
   "eaJEnrolled": "ተመዝግቧል",
   "eaJMarkAmended": "ውጤት ተስተካክሏል",
   "eaJMarkApproved": "ውጤት ጸድቋል",
-  "eaJMarkPublished": "ውጤት ታትሟል",
+  "eaJMarkPublished": "ውጤት ይፋ ሆኗል",
   "eaJMarkRejected": "ውጤት ለማስተካከያ ተመልሷል",
   "eaJMarkSubmitted": "ውጤት ለማጽደቅ ቀርቧል",
   "eaJourney": "የትምህርት ጉዞ",
@@ -3356,7 +3356,7 @@
   "eaSubject": "ትምህርት",
   "eaSubjectCode": "የትምህርቱ ኮድ",
   "eaSubjects": "ትምህርቶች",
-  "eaSubmitMarks": "ለማጽደቅ አቅርብ",
+  "eaSubmitMarks": "ለማጽደቅ ላክ",
   "eaSubmitMarksConfirm": "የገቡት ውጤቶች ለትምህርት ክፍሉ ለማጽደቅ ይቅረቡ? ከቀረቡ በኋላ መቀየር አይቻልም።",
   "eaSuspend": "አግድ",
   "eaTargetClass": "ወደ የሚፈልጉት ክፍል",
@@ -3390,7 +3390,7 @@
       }
     }
   },
-  "eaPublishApproved": "የጸደቁትን አትም ({n})",
+  "eaPublishApproved": "የጸደቁትን ይፋ አድርግ ({n})",
   "@eaPublishApproved": {
     "placeholders": {
       "n": {
@@ -3510,7 +3510,7 @@
       }
     }
   },
-  "elOverdue": "ጊዜው አልፏል",
+  "elOverdue": "የዘገየ",
   "elMyStudies": "የእኔ ትምህርት",
   "elNotEnrolledOpen": "እስካሁን በክፍል አልተመዘገቡም። {n} ክፍል(ሎች) ለምዝገባ ክፍት ናቸው።",
   "@elNotEnrolledOpen": {
@@ -3598,7 +3598,7 @@
   "elPrevious": "ቀዳሚ",
   "elNext": "ቀጣይ",
   "elListen": "ያዳምጡ",
-  "elMarkDone": "እንዳጠናቀቅሁ ምልክት አድርግ",
+  "elMarkDone": "አጠናቅቄያለሁ",
   "elMarkNotDone": "እንዳላጠናቀቅሁ መልስ",
   "elImages": "ምስሎች",
   "elMaterials": "አጋዥ መረጃዎች",
@@ -3607,7 +3607,7 @@
   "elWebLink": "የድረ-ገጽ ሊንክ",
   "elBadLink": "ሊንኩ ትክክል አይደለም (https:// ያስፈልጋል)።",
   "elLessonProgress": "የትምህርት እድገት",
-  "elPublishedResults": "የታተሙ ውጤቶች",
+  "elPublishedResults": "ይፋ የሆኑ ውጤቶች",
   "elPending": "በመጠባበቅ ላይ",
   "elNoProgressYet": "እስካሁን የተመዘገበ እድገት የለም። ትምህርት ሲጀምሩ እዚህ ይታያል።",
   "elAttendanceSummary": "{rate} · ተገኝቷል {present} · ቀርቷል {absent} · በፈቃድ {excused}",
@@ -3737,7 +3737,7 @@
   },
   "elResults": "ውጤቶች",
   "elQuizLockedNote": "ተማሪዎች ፈተናውን ስለጀመሩ ጥያቄዎችና የውጤት ደንቦች መቀየር አይችሉም። የመዝጊያ ቀን፣ መመሪያና ሁኔታ ግን ይቀየራሉ።",
-  "elPublish": "አትም",
+  "elPublish": "ይፋ አድርግ",
   "elCloseQuiz": "ዝጋ",
   "elReopenQuiz": "እንደገና ክፈት",
   "elQuizSettings": "የፈተናው ቅንብር",
@@ -3882,7 +3882,7 @@
   "elFormattingHelp": "«# » ርዕስ፣ «## » ንዑስ ርዕስ፣ «> » ጥቅስ፣ «- » ዝርዝር፤ ባዶ መስመር አዲስ አንቀጽ ይጀምራል።",
   "elTeacherNotesHint": "ለመምህራንና አዘጋጆች ብቻ ይታያል።",
   "elMaterialsHint": "PDF፣ ምስል፣ የድምጽ ፋይል ወይም ሰነድ ይጫኑ፤ ቪዲዮ በሊንክ ይጨመራል። ፋይሎቹ ለትምህርቱ ተማሪዎች ብቻ ይወርዳሉ።",
-  "elMaterialTitle": "የአጋዥ መረጃው ርዕስ",
+  "elMaterialTitle": "የርዕስ ስም",
   "elUploadFile": "ፋይል ጫን",
   "elAddLink": "ሊንክ ጨምር",
   "elDeleteMaterialConfirm": "ይህን አጋዥ መረጃ ይሰርዙ?",
@@ -3924,11 +3924,11 @@
   "errSignatureRequired": "መገኘት ከመመዝገቡ በፊት አባሉ መፈረም አለበት።",
   "errLateRemoved": "\"ዘግይቷል\" የሚባል ሁኔታ የለም፤ ተገኝቷል ወይም በፈቃድ ይመዝግቡ።",
   "errOneTakerOnly": "አንድ ፕሮግራም አንድ የመገኘት መዝጋቢ ብቻ አለው።",
-  "errCaptureTooOld": "ይህ ከመስመር ውጭ የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።",
+  "errCaptureTooOld": "ይህ ያለ ኢንተርኔት የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።",
   "errOutsideOccurrence": "የደረሱበት ሰዓት በፕሮግራሙ ሰዓት ውስጥ መሆን አለበት።",
   "errConflictResolved": "ይህ ጉዳይ ቀድሞ ውሳኔ አግኝቷል።",
   "errSelfApproval": "ያቀረቡትን ራስዎ መወሰን አይችሉም።",
-  "errLocalDataUnreadable": "በዚህ ስልክ ከመስመር ውጭ የተቀመጠው መረጃ ሊነበብ አልቻለም።",
+  "errLocalDataUnreadable": "በዚህ ስልክ ያለ ኢንተርኔት የተቀመጠው መረጃ ሊነበብ አልቻለም።",
   "attSentToHr": "እንደተያዘ ሊመዘገብ ስላልቻለ ለሰው ሀብት ክፍል ግምገማ ተቀምጧል።",
   "attSessionStartedSnack": "የመገኘት መዝገቡ ተጀመረ",
   "attSessionEndedSnack": "የመገኘት መዝገቡ ተጠናቀቀ",
@@ -4004,7 +4004,7 @@
       }
     }
   },
-  "attStartedOffline": "በዚህ ስልክ ከመስመር ውጭ ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል",
+  "attStartedOffline": "በዚህ ስልክ ያለ ኢንተርኔት ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል",
   "attOnlyTakerRecords": "ይህን መዝገብ የሚመዘግበው የተመደበው መዝጋቢ ብቻ ነው።",
   "attStart": "ጀምር",
   "attEnd": "ጨርስ",
@@ -4015,8 +4015,8 @@
   "attSignaturePolicyHint": "አባላት ተገኝተዋል ተብለው ከመመዝገባቸው በፊት በመዝጋቢው ስልክ ላይ ይፈርማሉ። የማይፈርሙትን የአባል ዓይነቶች ይምረጡ።",
   "attSignatureExempt": "አይፈርምም",
   "attSignatureRequiredShort": "ሲመዘገብ ይፈርማል",
-  "attConflicts": "የሚገመገሙ ከመስመር ውጭ መዝገቦች",
-  "attConflictsHint": "አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ከመስመር ውጭ ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።",
+  "attConflicts": "የሚገመገሙ ያለ ኢንተርኔት መዝገቦች",
+  "attConflictsHint": "አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ያለ ኢንተርኔት ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።",
   "attConflictsEmpty": "የሚገመገም የለም",
   "attConflictAccept": "ተቀበል",
   "attConflictReject": "አትቀበል",
@@ -4053,7 +4053,6 @@
   "eduCloseYear": "ዘመኑን ዝጋ",
   "eduCloseYearConfirm": "ይህን የትምህርት ዘመን መዝጋት ይፈልጋሉ? ሁሉም የምዘና ውጤቶች የታተሙ መሆን አለባቸው።",
   "eduTerms": "የክፍለ ጊዜያት",
-  "eduTerm": "ክፍለ ጊዜ",
   "eduNewTerm": "አዲስ ክፍለ ጊዜ",
   "eduLevels": "የትምህርት ደረጃዎች",
   "eduLevel": "ደረጃ",
@@ -4082,7 +4081,7 @@
   "eduLate": "ዘግይቷል",
   "eduVersions": "የማስረከቢያ ታሪክ",
   "eduVersion": "ስሪት",
-  "eduPublishAt": "የሚታተምበት ቀን/ሰዓት",
+  "eduPublishAt": "ይፋ የሚሆንበት ቀን/ሰዓት",
   "eduLatePolicy": "ዘግይተው የሚቀርቡ",
   "eduLatePolicyRefuse": "ዘግይቶ ማስረከብን አትቀበል",
   "eduLatePolicyAccept": "እንደ ዘገየ ተመዝግቦ ተቀበል",
@@ -4137,7 +4136,7 @@
   "eduScoresAndActivity": "ውጤቶች እና ተሳትፎ",
   "libFavorites": "ተወዳጆች",
   "libFavorite": "ተወዳጅ",
-  "libAddToFavorites": "ወደ ተወዳጆች አክል",
+  "libAddToFavorites": "ወደ ተወዳጆች ጨምር",
   "libRemoveFromFavorites": "ከተወዳጆች አስወጣ",
   "libProgress": "ገጽ {page} ከ {total}",
   "@libProgress": {
@@ -4187,7 +4186,7 @@
   "libCheckout": "መጽሐፍ አበድር",
   "libReturn": "መጽሐፍ ተቀበል",
   "libBorrower": "ተበዳሪ",
-  "libSelectBorrower": "ተበዳሪ ምረጥ",
+  "libSelectBorrower": "ተዋሽ ምረጥ",
   "libCopyCode": "የቅጂ ኮድ",
   "libCondition": "ሁኔታ",
   "libConditionOut": "ሲሰጥ የነበረበት ሁኔታ",
@@ -4212,24 +4211,27 @@
   "libScanQr": "የቅጂ ኮድ ወይም የአባል QR ስካን ያድርጉ",
   "libEnterCopyCode": "የቅጂ ኮድ ያስገቡ",
   "libCopyNotFound": "ይህ የመጽሐፍ ቅጂ አልተገኘም",
-  "libDownloadToReadOffline": "ከመስመር ውጭ ለማንበብ ያውርዱ",
+  "libDownloadToReadOffline": "ያለ ኢንተርኔት ለማንበብ ያውርዱ",
   "elAttemptsExhausted": "የፈተና ሙከራ ገደብ ተጠናቋል",
   "elAttemptsExhaustedDesc": "ይህን ፈተና ለመውሰድ የተፈቀደልዎ የሙከራ ብዛት አልቋል። ተጨማሪ ሙከራ ማድረግ አይቻልም።",
   "elNoAttemptsLeftAlert": "ምንም የቀረ ሙከራ የለም (0)",
   "elAttemptsRemaining": "የቀሩ ሙከራዎች፦ {count}",
   "@elAttemptsRemaining": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "elDirectMaterials": "የትምህርት መርጃዎች",
   "elAddDirectMaterial": "መርጃ ጨምር",
-  "elMaterialTitle": "የርዕስ ስም",
   "elUploadMaterial": "ፋይል ወይም ሰነድ ጫን",
   "elDirectMaterialSubtitle": "የ{grade}ኛ ክፍል ቀጥታ መርጃ",
   "@elDirectMaterialSubtitle": {
     "placeholders": {
-      "grade": { "type": "int" }
+      "grade": {
+        "type": "int"
+      }
     }
   },
   "elNoAssignedGradeTitle": "የተመደበ ክፍል አልተገኘም",
@@ -4238,7 +4240,9 @@
   "elGradeRestrictedNotice": "እርስዎ የተመደቡት በ{grade}ኛ ክፍል ብቻ ነው",
   "@elGradeRestrictedNotice": {
     "placeholders": {
-      "grade": { "type": "int" }
+      "grade": {
+        "type": "int"
+      }
     }
   },
   "elAssignments": "የቤት ሥራዎች",
@@ -4246,7 +4250,6 @@
   "elSubmitAssignment": "ሥራ አስረክብ",
   "elTurnedIn": "ተረክቧል",
   "elAssigned": "ተሰጥቷል",
-  "elOverdue": "የዘገየ",
   "elDueSoon": "ሊደርስ የቀረበ",
   "elUpcoming": "የሚመጣ",
   "elGraded": "የታረመ",
@@ -4254,8 +4257,12 @@
   "elGradeScore": "ውጤት፦ {score} / {max}",
   "@elGradeScore": {
     "placeholders": {
-      "score": { "type": "String" },
-      "max": { "type": "String" }
+      "score": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
     }
   },
   "elTeacherFeedback": "የመምህሩ አስተያየት",
@@ -4263,10 +4270,11 @@
   "elDueDate": "የማስረከቢያ ቀን፦ {date}",
   "@elDueDate": {
     "placeholders": {
-      "date": { "type": "String" }
+      "date": {
+        "type": "String"
+      }
     }
   },
-  "elInstructions": "መመሪያ",
   "elYourResponse": "የእርስዎ መልስ እዚህ ይጻፉ...",
   "elAttachFile": "ፋይል አያይዝ",
   "elMaxScore": "ከፍተኛ ውጤት",
@@ -4282,7 +4290,9 @@
   "elTeacherPosted": "በመምህር {name} የተለጠፈ",
   "@elTeacherPosted": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "elAnnouncementBody": "የማስታወቂያው መልእክት",

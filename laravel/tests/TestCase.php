@@ -17,6 +17,7 @@ abstract class TestCase extends BaseTestCase
                     $idx = array_search((string) $val, $items, true);
                     return $idx === false ? 0 : $idx + 1;
                 });
+                \Illuminate\Support\Facades\DB::connection()->getPdo()->sqliteCreateFunction('NOW', fn () => gmdate('Y-m-d H:i:s'), 0);
             } catch (\Throwable) {
             }
         }

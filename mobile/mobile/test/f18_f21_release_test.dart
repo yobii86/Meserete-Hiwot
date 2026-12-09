@@ -422,6 +422,19 @@ void main() {
         Perm.projectsAllDepartments,
         Perm.guidanceManage,
         Perm.libraryCirculate,
+        Perm.educationView,
+        Perm.educationClasses,
+        Perm.educationCurriculum,
+        Perm.educationLessons,
+        Perm.educationMaterials,
+        Perm.educationMaterialsApprove,
+        Perm.educationQuizzes,
+        Perm.educationExams,
+        Perm.educationAssessments,
+        Perm.educationMarks,
+        Perm.educationAttendanceView,
+        Perm.educationSettings,
+        Perm.educationRegister,
       };
 
       for (final article in GuidanceCatalog.articles) {

@@ -517,7 +517,7 @@ class _UnitCard extends StatelessWidget {
                 ),
                 if (canEdit) ...[
                   IconButton(
-                    tooltip: isEn ? 'Edit Unit' : 'ምዕራፉን አርትዕ',
+                    tooltip: isEn ? 'Edit Unit' : 'ምዕራፉን አስተካክል',
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     onPressed: onEditUnit,
                   ),

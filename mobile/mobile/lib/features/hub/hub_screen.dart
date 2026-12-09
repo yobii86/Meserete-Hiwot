@@ -68,7 +68,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
                   Expanded(
                     child: Text(l.hubGreeting(user.fullName.split(' ').first), style: context.serif(20)),
                   ),
-                const ContextualHelpButton(screenRoute: '/hub'),
+                ContextualHelpButton(key: TourKeys.hubHelpBtn, screenRoute: '/hub'),
               ],
             ),
             // Right after the greeting: the active featured banners (promotions & approved event banners).
@@ -82,7 +82,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             // Primary Module Choice: Education
             if (user?.moduleAccess.education ?? true)
               _BigCard(
-                key: const ValueKey('shared.home.module_selector.education'),
+                key: TourKeys.hubCardEdu,
                 title: l.hubEducation,
                 subtitle: l.hubEducationSub,
                 icon: const EduIcon(size: 48),
@@ -101,7 +101,7 @@ class _HubScreenState extends ConsumerState<HubScreen> {
             // Primary Module Choice: Mezmur
             if (user?.moduleAccess.mezmur ?? true)
               _BigCard(
-                key: const ValueKey('shared.home.module_selector.mezmur'),
+                key: TourKeys.hubCardMezmur,
                 title: l.hubMezmur,
                 subtitle: l.hubMezmurSub,
                 icon: const KeberoIcon(color: Colors.white, size: 42, filled: true),

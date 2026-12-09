@@ -132,17 +132,17 @@ Route::prefix('me')->middleware('mz')->group(function () {
     // Contribution receipts
     Route::get('contribution-receipts/calculate', function () {
         $q = Ctx::query(Z::object([
-            'period' => Z::string()->regex('/^\d{4}-\d{2}$/'),
+            'period' => Z::string()->regex('/^\d{4}-\d{2}$/')->nullable()->optional(),
             'months' => Z::coerceNumber()->min(1)->max(12),
         ]));
-        return Http::ok(ContributionReceipts::calculateExpected(Ctx::auth()->id, $q['period'], (int) $q['months']));
+        return Http::ok(ContributionReceipts::calculateExpected(Ctx::auth()->id, $q['period'] ?? null, (int) $q['months']));
     });
     Route::get('contribution-receipts', fn () => Http::ok(ContributionReceipts::forMember(Ctx::auth()->id)));
     Route::post('contribution-receipts', function () {
         $field = request()->hasFile('receipt') ? 'receipt' : 'file';
         $file = Upload::single('contribution_receipt', $field);
         $b = Ctx::body(Z::object([
-            'period' => Z::string()->regex('/^\d{4}-\d{2}$/'),
+            'period' => Z::string()->regex('/^\d{4}-\d{2}$/')->nullable()->optional(),
             'months' => Z::coerceNumber()->min(1)->max(12),
             'method' => Z::enum(['cash', 'bank', 'telebirr', 'other'])->optional(),
             'reference' => V::optionalText(120),

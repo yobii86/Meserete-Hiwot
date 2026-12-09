@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../models/json.dart';
 import '../../../repositories/providers.dart';
 import '../../../widgets/brand.dart';
@@ -47,7 +48,7 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
   static const _cream = Color(0xFFFFF8E9);
 
   // Filters State
-  int _year = 2019;
+  late int _year = EthiopianDate.fromGregorian(DateTime.now()).year;
   int? _selectedMonth; // null = all year, 1..13
   int? _academicYearId;
   int? _levelId;
@@ -162,7 +163,7 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
 
     return PatternScaffold(
       appBar: AppBar(
-        title: Text(isEn ? 'Education Attendance Dashboard' : 'የትምህርት ክትትል ዳሽቦርድ'),
+        title: Text(isEn ? 'Education Attendance Dashboard' : 'የትምህርት ክትትል መከታተያ'),
         backgroundColor: _burgundy,
         foregroundColor: Colors.white,
         actions: [
@@ -183,7 +184,7 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
             label: isEn ? 'Education Attendance' : 'የትምህርት ክትትል ሪፖርት',
             filters: _exportFilters,
           ),
-          const ContextualHelpButton(screenRoute: '/edu/admin'),
+          const ContextualHelpButton(screenRoute: '/edu/admin/attendance'),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -250,9 +251,9 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.palette.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.03),
@@ -278,12 +279,15 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
                 isDense: true,
                 underline: const SizedBox(),
                 style: context.sans(14, weight: FontWeight.w700, color: _burgundy),
-                items: [2017, 2018, 2019, 2020].map((y) {
-                  return DropdownMenuItem<int>(
-                    value: y,
-                    child: Text('$y ዓ.ም'),
-                  );
-                }).toList(),
+                items: [
+                  for (int y = EthiopianDate.fromGregorian(DateTime.now()).year - 3;
+                      y <= EthiopianDate.fromGregorian(DateTime.now()).year + 1;
+                      y++)
+                    DropdownMenuItem<int>(
+                      value: y,
+                      child: Text('$y ዓ.ም'),
+                    ),
+                ],
                 onChanged: (val) {
                   if (val != null && val != _year) {
                     setState(() => _year = val);
@@ -444,9 +448,9 @@ class _EduAttendanceDashboardScreenState extends ConsumerState<EduAttendanceDash
       width: width,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: context.palette.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.02),

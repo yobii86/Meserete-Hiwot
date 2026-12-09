@@ -189,6 +189,7 @@ Route::prefix('programs')->group(function () {
         Route::get('overview', fn () => Http::ok(Attendance::adminOverview(Ctx::q())));
         Route::get('yearly-summary', fn () => Http::ok(Attendance::yearlySummary(Ctx::q())));
         Route::get('monthly-summary', fn () => Http::ok(Attendance::monthlySummary(Ctx::q())));
+        Route::get('monthly-matrix', fn () => Http::ok(Attendance::monthlyMatrix(Ctx::q())));
         Route::get('by-program', fn () => Http::ok(Attendance::byProgram(Ctx::q())));
         Route::get('members/search', fn () => Http::ok(Attendance::searchMembers(Ctx::q('q'))));
         Route::get('member/{userId}', fn () => Http::ok(Attendance::adminMemberProfile(Ctx::id('userId'), (int) (Ctx::q('year') ?? 0))));

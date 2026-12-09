@@ -12,6 +12,8 @@ import '../../widgets/brand.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
 import '../admin/admin_widgets.dart' show AdminScaffold, SearchBox, captureSignature, pickUsers;
+import '../admin/report_export.dart';
+import '../guidance/contextual_help_sheet.dart';
 
 String copyConditionLabel(AppLocalizations l, String cond) => switch (cond) {
       'fair' => l.libFair,
@@ -67,6 +69,17 @@ class _LibraryCirculationScreenState extends State<LibraryCirculationScreen> wit
     final l = context.l10n;
     return AdminScaffold(
       title: l.libCirculation,
+      actions: [
+        ReportExportButton(
+          kind: 'library-loans',
+          label: l.libActiveLoans,
+          extra: [
+            ExtraReport(kind: 'library-inventory', label: l.libCopies),
+            ExtraReport(kind: 'library-overdue', label: l.libOverdue),
+          ],
+        ),
+        const ContextualHelpButton(screenRoute: '/edu/circulation'),
+      ],
       bottom: TabBar(
         controller: _tabs,
         isScrollable: true,

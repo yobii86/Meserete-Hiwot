@@ -12,6 +12,7 @@ import '../../repositories/providers.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/states.dart';
 import '../admin/admin_widgets.dart' show AdminScaffold, DateTimeField;
+import '../admin/report_export.dart';
 import 'pm_common.dart';
 
 /// Department project & task report: factual counts (no scores), with filters in categories
@@ -59,6 +60,10 @@ class _ProjectReportsScreenState extends ConsumerState<ProjectReportsScreen> {
     return AdminScaffold(
       title: l.pmReports,
       actions: [
+        ReportExportButton(
+          kind: 'projects',
+          filters: () => {'department_id': widget.departmentId, ..._filters.toQuery()},
+        ),
         Badge(
           isLabelVisible: _filters.count > 0,
           label: Text('${_filters.count}'),

@@ -225,56 +225,89 @@ final class Sinksar
         $annual = is_string($r->annual_feasts) ? (json_decode($r->annual_feasts, true) ?: []) : ($r->annual_feasts ?? []);
         $annual = array_map(function ($item) {
             if (is_string($item)) {
-                return trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $item));
+                return Synaxarium::cleanText($item);
             }
-            if (is_array($item) && isset($item['title'])) {
-                $item['title'] = trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $item['title']));
+            if (is_array($item)) {
+                if (isset($item['title'])) $item['title'] = Synaxarium::cleanText($item['title']);
+                if (isset($item['sourceText'])) $item['sourceText'] = Synaxarium::cleanText($item['sourceText']);
             }
             return $item;
         }, $annual);
         $monthly = is_string($r->monthly_feasts) ? (json_decode($r->monthly_feasts, true) ?: []) : ($r->monthly_feasts ?? []);
         $monthly = array_map(function ($item) {
             if (is_string($item)) {
-                return trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $item));
+                return Synaxarium::cleanText($item);
             }
-            if (is_array($item) && isset($item['title'])) {
-                $item['title'] = trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $item['title']));
+            if (is_array($item)) {
+                if (isset($item['title'])) $item['title'] = Synaxarium::cleanText($item['title']);
+                if (isset($item['sourceText'])) $item['sourceText'] = Synaxarium::cleanText($item['sourceText']);
             }
             return $item;
         }, $monthly);
 
-        // Retrieve all annual saints from synaxarium_saints if empty
+        // Retrieve all annual saints from synaxarium_entries / synaxarium_saints if empty
+        $synaxEntry = null;
+        if (\Illuminate\Support\Facades\Schema::hasTable('synaxarium_entries')) {
+            $synaxEntry = DB::table('synaxarium_entries')
+                ->where('month', $r->ethiopian_month)
+                ->where('day', $r->ethiopian_day)
+                ->first();
+        }
+        if (empty($annual) && $synaxEntry && !empty($synaxEntry->annual_feasts)) {
+            $entryAnnual = is_string($synaxEntry->annual_feasts) ? (json_decode($synaxEntry->annual_feasts, true) ?: []) : $synaxEntry->annual_feasts;
+            foreach ($entryAnnual as $idx => $ea) {
+                $t = is_array($ea) ? ($ea['title'] ?? '') : (string) $ea;
+                $t = Synaxarium::cleanText($t);
+                if ($t !== '') {
+                    $annual[] = ['id' => "entry-annual-{$idx}", 'title' => $t, 'sourceText' => $t, 'type' => 'annual'];
+                }
+            }
+        }
         if (empty($annual) && \Illuminate\Support\Facades\Schema::hasTable('synaxarium_saints')) {
             $saints = DB::table('synaxarium_saints')
                 ->where('month', $r->ethiopian_month)
                 ->where('day', $r->ethiopian_day)
+                ->where(function ($w) {
+                    $w->whereNull('feast_type')->orWhere('feast_type', '<>', 'monthly');
+                })
                 ->orderBy('order_index')
                 ->get();
             if ($saints->isNotEmpty()) {
                 $annual = $saints->map(fn ($s) => [
                     'id' => "synax-saint-{$s->id}",
-                    'title' => str_replace(['dit*', 'd*'], '', $s->name),
-                    'sourceText' => !empty($s->biography) ? str_replace(['dit*', 'd*'], '', $s->biography) : str_replace(['dit*', 'd*'], '', $s->name),
+                    'title' => Synaxarium::cleanText($s->name),
+                    'sourceText' => !empty($s->biography) ? Synaxarium::cleanText($s->biography) : Synaxarium::cleanText($s->name),
                     'type' => $s->type ?? 'annual',
                 ])->all();
             }
         }
 
-        // Retrieve and expand ALL monthly recurring commemorations for this day throughout the year
+        // Preserve DB monthly_feasts if present, otherwise expand from synaxarium_entries or EthiopianCalendar::MONTHLY_FEASTS (days 1..30, months 1..12)
+        if (empty($monthly) && $synaxEntry && !empty($synaxEntry->monthly_feasts)) {
+            $entryMonthly = is_string($synaxEntry->monthly_feasts) ? (json_decode($synaxEntry->monthly_feasts, true) ?: []) : $synaxEntry->monthly_feasts;
+            foreach ($entryMonthly as $idx => $em) {
+                $t = is_array($em) ? ($em['title'] ?? '') : (string) $em;
+                $t = Synaxarium::cleanText($t);
+                if ($t !== '') {
+                    $monthly[] = ['id' => "{$r->ethiopian_month}-{$r->ethiopian_day}-entry-monthly-{$idx}", 'title' => $t, 'sourceText' => $t];
+                }
+            }
+        }
         $dayNum = (int) $r->ethiopian_day;
-        $monthlyFeastsDef = EthiopianCalendar::MONTHLY_FEASTS[$dayNum] ?? null;
-        if (!empty($monthlyFeastsDef)) {
+        $monthNum = (int) $r->ethiopian_month;
+        $monthlyFeastsDef = ($monthNum >= 1 && $monthNum <= 12) ? (EthiopianCalendar::MONTHLY_FEASTS[$dayNum] ?? null) : null;
+        if (empty($monthly) && !empty($monthlyFeastsDef)) {
             $splitNames = preg_split('/[፣,]/u', $monthlyFeastsDef);
             $expandedMonthly = [];
             $mIdx = 1;
             foreach ($splitNames as $name) {
                 $trimmed = trim(preg_replace('/^\d+[\.\s\-]+/u', '', $name));
-                $trimmed = trim(str_replace(['dit*', 'd*'], '', $trimmed));
+                $trimmed = Synaxarium::cleanText($trimmed);
                 if ($trimmed !== '') {
                     $expandedMonthly[] = [
                         'id' => "{$r->ethiopian_month}-{$r->ethiopian_day}-monthly-{$mIdx}",
                         'title' => $trimmed,
-                        'sourceText' => "ወርኀዊ መታሰቢያ፦ {$trimmed}",
+                        'sourceText' => $trimmed,
                     ];
                     $mIdx++;
                 }
@@ -296,6 +329,7 @@ final class Sinksar
             $monthlyTitle = is_array($firstMonthly) ? ($firstMonthly['title'] ?? '') : (string) $firstMonthly;
         }
         $featured = $annualTitle !== '' ? $annualTitle : ($monthlyTitle !== '' ? $monthlyTitle : 'የቅዱሳን መታሰቢያ');
+        $featured = Synaxarium::cleanText($featured);
 
         // Check if full-text narratives exist in the database for this Ethiopian month & day
         $narratives = DB::table('sinksar_narratives')
@@ -312,10 +346,10 @@ final class Sinksar
                 $narratives = collect([
                     (object) [
                         'id' => (int) $synaxEntry->id,
-                        'title' => str_replace(['dit*', 'd*'], '', $synaxEntry->title),
+                        'title' => Synaxarium::cleanText($synaxEntry->title),
                         'source' => $synaxEntry->source_book_id ?? 'ስንክሳር',
-                        'summary' => str_replace(['dit*', 'd*'], '', $synaxEntry->summary),
-                        'body' => str_replace(['dit*', 'd*'], '', $synaxEntry->body_am),
+                        'summary' => Synaxarium::cleanText($synaxEntry->summary),
+                        'body' => Synaxarium::cleanText($synaxEntry->body_am),
                         'verified' => (bool) ($synaxEntry->is_editorially_verified ?? false),
                     ]
                 ]);
@@ -335,18 +369,18 @@ final class Sinksar
             'formatted_date' => "{$r->month_name_am} {$r->ethiopian_day} ቀን {$r->ethiopian_year} ዓ.ም",
             'formatted_full' => "{$r->month_name_am} {$r->ethiopian_day} ቀን {$r->ethiopian_year} ዓ.ም · {$r->weekday_am}",
             'is_fasting' => (bool) $r->is_fasting,
-            'fasting_reason' => $r->fasting_reason,
+            'fasting_reason' => $r->fasting_reason !== null ? Synaxarium::cleanText($r->fasting_reason) : null,
             'featured_title' => $featured,
-            'summary' => $r->summary,
+            'summary' => $r->summary !== null ? Synaxarium::cleanText($r->summary) : null,
             'annual_feasts' => $annual,
             'monthly_feasts' => $monthly,
             'full_text_available' => $narratives->isNotEmpty() || (bool) $r->full_text_available,
             'narratives' => $narratives->map(fn ($n) => [
                 'id' => (int) $n->id,
-                'title' => trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $n->title)),
+                'title' => Synaxarium::cleanText($n->title),
                 'source' => $n->source,
-                'summary' => $n->summary ? trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $n->summary)) : null,
-                'body' => trim(str_replace(['dit*', 'd*', 'n***', 'n*'], '', $n->body)),
+                'summary' => $n->summary ? Synaxarium::cleanText($n->summary) : null,
+                'body' => Synaxarium::cleanText($n->body),
                 'verified' => (bool) $n->verified,
             ])->all(),
             'has_narratives' => $narratives->isNotEmpty(),
@@ -399,6 +433,7 @@ final class Sinksar
             'entity_id' => $today['id'],
             'date' => $gregDate,
             'ethiopian_date' => $today['ethiopian_date'],
+            'channel' => 'sinksar',
         ];
 
         // Insert in-app notifications
@@ -517,10 +552,12 @@ final class Sinksar
             ];
         }
 
-        $fcmConfigured = \App\Mz\Notifications\Fcm::configured();
+        $fcmStatus = \App\Mz\Notifications\Fcm::status();
+        $fcmConfigured = (bool) ($fcmStatus['configured'] ?? false);
+        $fcmReady = (bool) ($fcmStatus['ready'] ?? false);
         $submissionResults = [];
 
-        if ($fcmConfigured) {
+        if ($fcmReady) {
             $messages = [];
             foreach ($tokens as $token) {
                 $messages[] = [
@@ -531,7 +568,16 @@ final class Sinksar
                 ];
             }
             $submissionResults = \App\Mz\Notifications\Fcm::sendBatch($messages);
+            if ($tokenTable === 'fcm_tokens' && \Illuminate\Support\Facades\Schema::hasColumn('fcm_tokens', 'invalidated_at')) {
+                $dead = array_values(array_unique(array_column(array_filter($submissionResults, fn ($r) => ! empty($r['dead'])), 'token')));
+                if ($dead) {
+                    DB::table('fcm_tokens')->whereIn('token', $dead)->update(['invalidated_at' => DB::raw('NOW()')]);
+                }
+            }
         }
+
+        $delivered = count(array_filter($submissionResults, fn ($r) => ! empty($r['ok'])));
+        $errors = array_values(array_unique(array_filter(array_map(fn ($r) => ! empty($r['ok']) ? null : ($r['error'] ?? null), $submissionResults))));
 
         return [
             'success' => true,
@@ -539,7 +585,11 @@ final class Sinksar
             'test_mode' => true,
             'recipient_user_id' => $auth->id,
             'devices_targeted' => count($tokens),
+            'delivered' => $delivered,
             'fcm_configured' => $fcmConfigured,
+            'fcm_ready' => $fcmReady,
+            'fcm_error' => $fcmStatus['error'] ?? null,
+            'errors' => $errors,
             'submission_results' => $submissionResults,
             'channel' => 'sinksar',
             'date' => [

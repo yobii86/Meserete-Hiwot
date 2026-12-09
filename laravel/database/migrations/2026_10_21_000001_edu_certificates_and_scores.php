@@ -12,17 +12,22 @@ return new class extends Migration {
                 $table->id();
                 $table->string('number', 64)->unique();
                 $table->string('verify_code', 16)->unique();
-                $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-                $table->foreignId('course_id')->constrained('edu_courses')->cascadeOnDelete();
-                $table->foreignId('outcome_id')->constrained('edu_course_outcomes')->cascadeOnDelete();
+                $table->unsignedInteger('user_id');
+                $table->unsignedInteger('course_id');
+                $table->unsignedInteger('outcome_id');
                 $table->dateTime('issued_at');
-                $table->foreignId('issued_by')->constrained('users')->cascadeOnDelete();
+                $table->unsignedInteger('issued_by');
                 $table->string('status', 32)->default('valid'); // valid, revoked, replaced
                 $table->unsignedBigInteger('replaced_by')->nullable();
                 $table->text('revoked_reason')->nullable();
                 $table->string('pdf_path', 255)->nullable();
                 $table->json('snapshot');
                 $table->timestamps();
+
+                $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
+                $table->foreign('course_id')->references('id')->on('edu_courses')->cascadeOnDelete();
+                $table->foreign('outcome_id')->references('id')->on('edu_course_outcomes')->cascadeOnDelete();
+                $table->foreign('issued_by')->references('id')->on('users')->cascadeOnDelete();
 
                 $table->index(['course_id', 'user_id']);
                 $table->index(['status']);

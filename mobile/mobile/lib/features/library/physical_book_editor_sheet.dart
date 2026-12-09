@@ -40,7 +40,7 @@ class _PhysicalBookEditorSheetState extends ConsumerState<PhysicalBookEditorShee
   late final _location = TextEditingController(text: _book?.location);
   late final _notes = TextEditingController(text: _book?.notes);
   late String _status = _book?.status ?? 'active';
-  late final String _domain = _book?.domain ?? 'mezmur';
+  late final String _domain = _book?.domain ?? 'timhirt';
 
   Object? _error;
   bool _saving = false;

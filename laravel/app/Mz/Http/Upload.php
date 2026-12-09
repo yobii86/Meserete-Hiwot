@@ -57,8 +57,8 @@ final class Upload
             'apk' => (bool) preg_match('#^application/(vnd\.android\.package-archive|zip)$#', $mime),
             'chat' => (bool) preg_match('#^(image|audio|video)/|^application/(pdf|vnd\.openxmlformats-officedocument\.)#', $mime),
             'book' => (bool) preg_match('#^application/pdf$#', $mime),
-            'lesson' => (bool) preg_match('#^(application/pdf|image/|audio/|application/vnd\.openxmlformats-officedocument\.)#', $mime),
-            'project', 'document', 'assignment', 'submission' => (bool) preg_match('#^(application/pdf|image/|audio/|application/vnd\.openxmlformats-officedocument\.)#', $mime),
+            'lesson' => (bool) preg_match('#^(application/pdf|image/|audio/|application/(vnd\.openxmlformats-officedocument\.|msword|zip|x-zip-compressed))#', $mime),
+            'project', 'document', 'assignment', 'submission' => (bool) preg_match('#^(application/pdf|image/|audio/|application/(vnd\.openxmlformats-officedocument\.|msword|zip|x-zip-compressed))#', $mime),
             'receipt', 'contribution_receipt' => (bool) preg_match('#^(image/|application/pdf$)#', $mime),
             default => str_starts_with($mime, 'image/'),
         };

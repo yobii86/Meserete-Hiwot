@@ -485,8 +485,7 @@ class ImportSynaxarium extends Command
                 }
                 // Strip leading numerals: ፩. ፪. 1. 2. etc.
                 $clean = trim(preg_replace('/^[\d፩-፱፲-፺]+[\.\s\-]+/u', '', $line));
-                $clean = trim(preg_replace('/\\\\[a-z*]+/i', '', $clean));
-                $clean = trim(preg_replace('/\b(?:dit\*?|d\*?)\b/u', '', $clean));
+                $clean = \App\Mz\Services\Synaxarium::cleanText($clean);
                 if ($clean && mb_strlen($clean) > 2) {
                     $feasts[] = $clean;
                 }
@@ -498,41 +497,14 @@ class ImportSynaxarium extends Command
 
     private function cleanAmharicText(string $text): string
     {
-        if (empty($text)) {
-            return '';
-        }
-
-        // Strip formatting tags and rubrication artifacts (dit*, d*, etc.)
-        $t = $text;
-        $t = preg_replace('/\\\\[a-z*]+/i', '', $t);
-        $t = str_replace(['dit*', 'd*', 'n***', 'n*'], '', $t);
-
-        // Normalize multiple spaces/tabs per line
-        $lines = preg_split('/\r\n|\r|\n/u', $t);
-        $cleanLines = [];
-        $blankCount = 0;
-
-        foreach ($lines as $line) {
-            $line = trim(preg_replace('/[ \t]+/u', ' ', $line));
-            if ($line === '') {
-                $blankCount++;
-                if ($blankCount <= 2) {
-                    $cleanLines[] = '';
-                }
-            } else {
-                $blankCount = 0;
-                $cleanLines[] = $line;
-            }
-        }
-
-        return trim(implode("\n", $cleanLines));
+        return \App\Mz\Services\Synaxarium::cleanText($text);
     }
 
     private function extractSaintNameFromText(string $text, string $monthName, int $day): string
     {
         // Try pattern: "መስከረም 1-ሐዋርያው ቅዱስ በርተሎሜዎስ ዕረፍቱ ነው።"
         if (preg_match('/(?:' . preg_quote($monthName, '/') . '\s*\d+\s*[-–]\s*)([^\n\r።]+?)(?:ዕረፍቱ|ሰማዕት|በዓለ|የተሾመበት|ተአምር|ነው)/u', $text, $m)) {
-            $name = trim($m[1]);
+            $name = $this->cleanAmharicText(trim($m[1]));
             if ($name && mb_strlen($name) > 2 && mb_strlen($name) < 100) {
                 return $name;
             }
@@ -541,7 +513,7 @@ class ImportSynaxarium extends Command
         // First non-empty line
         $lines = preg_split('/\r\n|\r|\n/u', trim($text));
         foreach ($lines as $l) {
-            $l = trim(preg_replace('/^አንድ አምላክ.+?አሜን።?/u', '', $l));
+            $l = $this->cleanAmharicText(trim(preg_replace('/^አንድ አምላክ.+?አሜን።?/u', '', $l)));
             if ($l && mb_strlen($l) > 4 && mb_strlen($l) < 100) {
                 return $l;
             }

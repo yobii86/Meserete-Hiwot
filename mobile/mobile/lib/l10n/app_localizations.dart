@@ -155,7 +155,7 @@ abstract class AppLocalizations {
   /// No description provided for @cancel.
   ///
   /// In am, this message translates to:
-  /// **'ይቅር'**
+  /// **'ተወው'**
   String get cancel;
 
   /// No description provided for @save.
@@ -335,7 +335,7 @@ abstract class AppLocalizations {
   /// No description provided for @done.
   ///
   /// In am, this message translates to:
-  /// **'ተጠናቋል'**
+  /// **'ጨርስ'**
   String get done;
 
   /// No description provided for @deleteConfirm.
@@ -467,7 +467,7 @@ abstract class AppLocalizations {
   /// No description provided for @errorOffline.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ነዎት'**
+  /// **'ያለ ኢንተርኔት ነዎት'**
   String get errorOffline;
 
   /// No description provided for @errorTooMany.
@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncPendingLogoutBody.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ የተመዘገቡ {count} መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።'**
+  /// **'ያለ ኢንተርኔት የተመዘገቡ {count} መረጃዎች ወደ አገልጋዩ አልተላኩም። አሁን ከወጡ እና ካጠፏቸው በቋሚነት ይጠፋሉ።'**
   String syncPendingLogoutBody(int count);
 
   /// No description provided for @syncStaySignedIn.
@@ -1019,7 +1019,7 @@ abstract class AppLocalizations {
   /// No description provided for @syncDiscardConfirmBody.
   ///
   /// In am, this message translates to:
-  /// **'በእርግጥ {count} ያልተመሳሰሉ ከመስመር ውጭ የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።'**
+  /// **'በእርግጥ {count} ያልተመሳሰሉ ያለ ኢንተርኔት የተመዘገቡ መረጃዎች እንዲጠፉ ይፈልጋሉ? ይህን እርምጃ መመለስ አይቻልም።'**
   String syncDiscardConfirmBody(int count);
 
   /// No description provided for @syncDiscardConfirmBtn.
@@ -1144,25 +1144,25 @@ abstract class AppLocalizations {
   /// No description provided for @offlineBanner.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ነዎት — የወረዱ መዝሙሮች ይገኛሉ'**
+  /// **'ያለ ኢንተርኔት ነዎት — የወረዱ መዝሙሮች ይገኛሉ'**
   String get offlineBanner;
 
   /// No description provided for @offlineBannerWithSync.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው {time} · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}'**
+  /// **'ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው {time} · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}'**
   String offlineBannerWithSync(String time, int count);
 
   /// No description provided for @offlineBannerNoPending.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ · ለመጨረሻ ጊዜ የተመሳሰለው {time}'**
+  /// **'ያለ ኢንተርኔት · ለመጨረሻ ጊዜ የተመሳሰለው {time}'**
   String offlineBannerNoPending(String time);
 
   /// No description provided for @offlineBannerNoSync.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}'**
+  /// **'ያለ ኢንተርኔት · {count, plural, =1{1 ያልተላከ ለውጥ} other{{count} ያልተላኩ ለውጦች}}'**
   String offlineBannerNoSync(int count);
 
   /// No description provided for @syncStatusTitle.
@@ -1216,7 +1216,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineNotCached.
   ///
   /// In am, this message translates to:
-  /// **'ወደፊት ከመስመር ውጭ ለመጠቀም አልተቀመጠም'**
+  /// **'ወደፊት ያለ ኢንተርኔት ለመጠቀም አልተቀመጠም'**
   String get offlineNotCached;
 
   /// No description provided for @notAvailableForAccount.
@@ -1372,7 +1372,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineCopy.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ቅጂ'**
+  /// **'ያለ ኢንተርኔት ቅጂ'**
   String get offlineCopy;
 
   /// No description provided for @nowPlaying.
@@ -1468,7 +1468,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchOfflineNote.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል'**
+  /// **'ያለ ኢንተርኔት — በወረዱ መዝሙሮች ውስጥ ብቻ ተፈልጓል'**
   String get searchOfflineNote;
 
   /// No description provided for @searchPrompt.
@@ -1540,13 +1540,13 @@ abstract class AppLocalizations {
   /// No description provided for @confirmRemoveDownload.
   ///
   /// In am, this message translates to:
-  /// **'ይህን ውርድ ማስወገድ ይፈልጋሉ?'**
+  /// **'ይህን የወረደ ፋይል ማጥፋት ይፈልጋሉ?'**
   String get confirmRemoveDownload;
 
   /// No description provided for @confirmRemoveAllDownloads.
   ///
   /// In am, this message translates to:
-  /// **'ሁሉንም ውርዶች ማስወገድ ይፈልጋሉ?'**
+  /// **'የወረዱትን ሁሉ ማጥፋት ይፈልጋሉ?'**
   String get confirmRemoveAllDownloads;
 
   /// No description provided for @staleDownload.
@@ -1948,7 +1948,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutBody.
   ///
   /// In am, this message translates to:
-  /// **'መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ከመስመር ውጭ ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።'**
+  /// **'መዝሙር ዘልደታ የመሠረተ ሕይወት ሰንበት ት/ቤት የመዝሙር፣ የፕሮግራምና የቤተ መጻሕፍት መተግበሪያ ነው። መዝሙሮችን ያንብቡ፣ ያዳምጡ፣ ያለ ኢንተርኔት ለመጠቀም ያውርዱ፣ እንዲሁም የሰንበት ት/ቤቱን ፕሮግራሞች ይከታተሉ።'**
   String get aboutBody;
 
   /// No description provided for @version.
@@ -1966,7 +1966,7 @@ abstract class AppLocalizations {
   /// No description provided for @editProfile.
   ///
   /// In am, this message translates to:
-  /// **'መገለጫ አስተካክል'**
+  /// **'የግል መረጃ አስተካክል'**
   String get editProfile;
 
   /// No description provided for @myAttendance.
@@ -1984,7 +1984,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminPanel.
   ///
   /// In am, this message translates to:
-  /// **'የአስተዳዳሪ ፓነል'**
+  /// **'የአስተዳዳሪ ማዕከል'**
   String get adminPanel;
 
   /// No description provided for @profileSaved.
@@ -2326,7 +2326,7 @@ abstract class AppLocalizations {
   /// No description provided for @dashboard.
   ///
   /// In am, this message translates to:
-  /// **'ዳሽቦርድ'**
+  /// **'ዋና መቆጣጠሪያ'**
   String get dashboard;
 
   /// No description provided for @users.
@@ -2422,7 +2422,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemSettings.
   ///
   /// In am, this message translates to:
-  /// **'የሲስተም ማስተካከያ'**
+  /// **'የሥርዓት ቅንብሮች'**
   String get systemSettings;
 
   /// No description provided for @totalUsers.
@@ -2686,7 +2686,7 @@ abstract class AppLocalizations {
   /// No description provided for @devReset.
   ///
   /// In am, this message translates to:
-  /// **'ዳግም ተጀምሯል'**
+  /// **'ዳግም አስጀምር'**
   String get devReset;
 
   /// No description provided for @devForceLogout.
@@ -3988,7 +3988,7 @@ abstract class AppLocalizations {
   /// No description provided for @perm_settings_manage.
   ///
   /// In am, this message translates to:
-  /// **'የሲስተም ማስተካከያ'**
+  /// **'የሥርዓት ቅንብሮች'**
   String get perm_settings_manage;
 
   /// No description provided for @reminderSettings.
@@ -4030,7 +4030,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemLogin.
   ///
   /// In am, this message translates to:
-  /// **'የሲስተም መግቢያ'**
+  /// **'የሥርዓት መግቢያ'**
   String get systemLogin;
 
   /// No description provided for @totpCode.
@@ -4042,7 +4042,7 @@ abstract class AppLocalizations {
   /// No description provided for @systemConsole.
   ///
   /// In am, this message translates to:
-  /// **'የሲስተም ቁጥጥር'**
+  /// **'የሥርዓት መቆጣጠሪያ'**
   String get systemConsole;
 
   /// No description provided for @hiddenEntries.
@@ -4096,7 +4096,7 @@ abstract class AppLocalizations {
   /// No description provided for @act_logout.
   ///
   /// In am, this message translates to:
-  /// **'ወጣ'**
+  /// **'ከመተግበሪያው ወጣ'**
   String get act_logout;
 
   /// No description provided for @act_password_change.
@@ -4114,7 +4114,7 @@ abstract class AppLocalizations {
   /// No description provided for @act_profile_update.
   ///
   /// In am, this message translates to:
-  /// **'መገለጫ አስተካከለ'**
+  /// **'የግል መረጃውን አስተካከለ'**
   String get act_profile_update;
 
   /// No description provided for @act_device_change.
@@ -4168,13 +4168,13 @@ abstract class AppLocalizations {
   /// No description provided for @act_download_remove.
   ///
   /// In am, this message translates to:
-  /// **'ውርድ አስወገደ'**
+  /// **'የወረደውን አጠፋ'**
   String get act_download_remove;
 
   /// No description provided for @act_offline_access.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ተጠቀመ'**
+  /// **'ያለ ኢንተርኔት ተጠቀመ'**
   String get act_offline_access;
 
   /// No description provided for @act_program_view.
@@ -5812,7 +5812,7 @@ abstract class AppLocalizations {
   /// No description provided for @eduAssessments.
   ///
   /// In am, this message translates to:
-  /// **'የውጤት መግቢያ'**
+  /// **'ውጤት ማስገቢያ'**
   String get eduAssessments;
 
   /// No description provided for @eduGroupMembers.
@@ -6496,7 +6496,7 @@ abstract class AppLocalizations {
   /// No description provided for @choirSelectAs.
   ///
   /// In am, this message translates to:
-  /// **'እንደ «{type}» ምረጥ'**
+  /// **'ለ«{type}» ምረጥ'**
   String choirSelectAs(String type);
 
   /// No description provided for @choirRemove.
@@ -6652,13 +6652,13 @@ abstract class AppLocalizations {
   /// No description provided for @savedOffline.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል'**
+  /// **'ያለ ኢንተርኔት ተቀምጧል — ኢንተርኔት ሲገኝ ይላካል'**
   String get savedOffline;
 
   /// No description provided for @attendanceOfflineNote.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።'**
+  /// **'ያለ ኢንተርኔት ነዎት፦ ጅማሬ፣ ምዝገባዎችና ፊርማዎች በስልኩ (ተመስጥረው) ተቀምጠው ኢንተርኔት ሲገኝ በራሳቸው ይላካሉ።'**
   String get attendanceOfflineNote;
 
   /// No description provided for @pendingSync.
@@ -6670,7 +6670,7 @@ abstract class AppLocalizations {
   /// No description provided for @borrowingSavedOffline.
   ///
   /// In am, this message translates to:
-  /// **'ውሰቱ ከመስመር ውጭ ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል'**
+  /// **'ውሰቱ ያለ ኢንተርኔት ተመዝግቧል — ኢንተርኔት ሲገኝ ይላካል'**
   String get borrowingSavedOffline;
 
   /// No description provided for @offlineChangeRejected.
@@ -6682,25 +6682,25 @@ abstract class AppLocalizations {
   /// No description provided for @syncWhatAttendance.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ የተመዘገበው መገኘት'**
+  /// **'ያለ ኢንተርኔት የተመዘገበው መገኘት'**
   String get syncWhatAttendance;
 
   /// No description provided for @syncWhatClassAttendance.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ የተመዘገበው የክፍል መገኘት'**
+  /// **'ያለ ኢንተርኔት የተመዘገበው የክፍል መገኘት'**
   String get syncWhatClassAttendance;
 
   /// No description provided for @syncWhatBorrowing.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ የተመዘገበው ውሰት'**
+  /// **'ያለ ኢንተርኔት የተመዘገበው ውሰት'**
   String get syncWhatBorrowing;
 
   /// No description provided for @syncWhatReturn.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ የተመዘገበው መመለስ'**
+  /// **'ያለ ኢንተርኔት የተመዘገበው መመለስ'**
   String get syncWhatReturn;
 
   /// No description provided for @syncWhatReminder.
@@ -10113,7 +10113,7 @@ abstract class AppLocalizations {
   /// No description provided for @pmOfflineQueued.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል'**
+  /// **'ያለ ኢንተርኔት ተቀምጧል፤ ኢንተርኔት ሲገኝ ይላካል'**
   String get pmOfflineQueued;
 
   /// No description provided for @pmWaitingSync.
@@ -10125,7 +10125,7 @@ abstract class AppLocalizations {
   /// No description provided for @pmSyncConflict.
   ///
   /// In am, this message translates to:
-  /// **'ተግባሩ በሌላ ሰው ተቀይሯል፤ ከመስመር ውጭ ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።'**
+  /// **'ተግባሩ በሌላ ሰው ተቀይሯል፤ ያለ ኢንተርኔት ያደረጉት ለውጥ አልተተገበረም። እባክዎ እንደገና ይመልከቱ።'**
   String get pmSyncConflict;
 
   /// No description provided for @syncWhatTask.
@@ -10179,7 +10179,7 @@ abstract class AppLocalizations {
   /// No description provided for @pmApply.
   ///
   /// In am, this message translates to:
-  /// **'ተግብር'**
+  /// **'አሳይ'**
   String get pmApply;
 
   /// No description provided for @pmClearFilters.
@@ -11223,7 +11223,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminGroupAdministration.
   ///
   /// In am, this message translates to:
-  /// **'የአስተዳደር አስተዳደር'**
+  /// **'አጠቃላይ አስተዳደር'**
   String get adminGroupAdministration;
 
   /// No description provided for @eduManageCourses.
@@ -11451,7 +11451,7 @@ abstract class AppLocalizations {
   /// No description provided for @fApply.
   ///
   /// In am, this message translates to:
-  /// **'ተግብር ({count})'**
+  /// **'አሳይ ({count})'**
   String fApply(String count);
 
   /// No description provided for @selAttendancePoints.
@@ -11835,13 +11835,13 @@ abstract class AppLocalizations {
   /// No description provided for @errMemberNotFound.
   ///
   /// In am, this message translates to:
-  /// **'አባሉ አልተገኘም። ከመስመር ውጭ ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።'**
+  /// **'አባሉ አልተገኘም። ያለ ኢንተርኔት ከሆኑ ስልኩ ዝርዝሩን እንዲያድስ አንድ ጊዜ ከኢንተርኔት ጋር ያገናኙት።'**
   String get errMemberNotFound;
 
   /// No description provided for @attOfflineChecked.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።'**
+  /// **'ያለ ኢንተርኔት ተረጋግጧል፤ ሲገናኝ አገልጋዩ ደግሞ ያረጋግጣል (በሰዓቱ / ዘግይቶ እዚያ ይወሰናል)።'**
   String get attOfflineChecked;
 
   /// No description provided for @attNoMembersFound.
@@ -11943,7 +11943,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminGroupReports.
   ///
   /// In am, this message translates to:
-  /// **'ሪፖርትና ኦዲት'**
+  /// **'ሪፖርትና ምርመራ'**
   String get adminGroupReports;
 
   /// No description provided for @eduCourseProgress.
@@ -12507,7 +12507,7 @@ abstract class AppLocalizations {
   /// No description provided for @permissionCancelExcuseHint.
   ///
   /// In am, this message translates to:
-  /// **'በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» አቴንዳንስ ይወገዳል፣ አባሉም ይነገራቸዋል።'**
+  /// **'በስህተት የተሰጠ ፈቃድን ይሰርዛል። በፈቃዱ የተመዘገበው «ፈቃድ ያለው» ክትትል ይወገዳል፣ አባሉም ይነገራቸዋል።'**
   String get permissionCancelExcuseHint;
 
   /// No description provided for @permissionCancelled.
@@ -12525,7 +12525,7 @@ abstract class AppLocalizations {
   /// No description provided for @wedManualSelectionHint.
   ///
   /// In am, this message translates to:
-  /// **'ተሳታፊዎች በእጅ ይመረጣሉ፤ የአቴንዳንስ ወይም የፈተና መስፈርት የለም።'**
+  /// **'ተሳታፊዎች በእጅ ይመረጣሉ፤ የክትትል ወይም የፈተና መስፈርት የለም።'**
   String get wedManualSelectionHint;
 
   /// No description provided for @wedReviewTitle.
@@ -12579,7 +12579,7 @@ abstract class AppLocalizations {
   /// No description provided for @itemCategoryEdit.
   ///
   /// In am, this message translates to:
-  /// **'ምድብ አርትዕ'**
+  /// **'ምድብ አስተካክል'**
   String get itemCategoryEdit;
 
   /// No description provided for @itemCategoryNameAm.
@@ -12657,7 +12657,7 @@ abstract class AppLocalizations {
   /// No description provided for @eaApproveAndPublish.
   ///
   /// In am, this message translates to:
-  /// **'አጽድቅ እና አትም'**
+  /// **'አጽድቅና ይፋ አድርግ'**
   String get eaApproveAndPublish;
 
   /// No description provided for @eaApproveConfirm.
@@ -12909,7 +12909,7 @@ abstract class AppLocalizations {
   /// No description provided for @eaJMarkPublished.
   ///
   /// In am, this message translates to:
-  /// **'ውጤት ታትሟል'**
+  /// **'ውጤት ይፋ ሆኗል'**
   String get eaJMarkPublished;
 
   /// No description provided for @eaJMarkRejected.
@@ -13311,7 +13311,7 @@ abstract class AppLocalizations {
   /// No description provided for @eaSubmitMarks.
   ///
   /// In am, this message translates to:
-  /// **'ለማጽደቅ አቅርብ'**
+  /// **'ለማጽደቅ ላክ'**
   String get eaSubmitMarks;
 
   /// No description provided for @eaSubmitMarksConfirm.
@@ -13371,7 +13371,7 @@ abstract class AppLocalizations {
   /// No description provided for @eaPublishApproved.
   ///
   /// In am, this message translates to:
-  /// **'የጸደቁትን አትም ({n})'**
+  /// **'የጸደቁትን ይፋ አድርግ ({n})'**
   String eaPublishApproved(int n);
 
   /// No description provided for @eaResolvedIn.
@@ -13893,7 +13893,7 @@ abstract class AppLocalizations {
   /// No description provided for @elMarkDone.
   ///
   /// In am, this message translates to:
-  /// **'እንዳጠናቀቅሁ ምልክት አድርግ'**
+  /// **'አጠናቅቄያለሁ'**
   String get elMarkDone;
 
   /// No description provided for @elMarkNotDone.
@@ -13947,7 +13947,7 @@ abstract class AppLocalizations {
   /// No description provided for @elPublishedResults.
   ///
   /// In am, this message translates to:
-  /// **'የታተሙ ውጤቶች'**
+  /// **'ይፋ የሆኑ ውጤቶች'**
   String get elPublishedResults;
 
   /// No description provided for @elPending.
@@ -14259,7 +14259,7 @@ abstract class AppLocalizations {
   /// No description provided for @elPublish.
   ///
   /// In am, this message translates to:
-  /// **'አትም'**
+  /// **'ይፋ አድርግ'**
   String get elPublish;
 
   /// No description provided for @elCloseQuiz.
@@ -15093,7 +15093,7 @@ abstract class AppLocalizations {
   /// No description provided for @errCaptureTooOld.
   ///
   /// In am, this message translates to:
-  /// **'ይህ ከመስመር ውጭ የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።'**
+  /// **'ይህ ያለ ኢንተርኔት የተያዘ መዝገብ ከ3 ቀን በላይ ስለቆየ ለሰው ሀብት ክፍል ተልኳል።'**
   String get errCaptureTooOld;
 
   /// No description provided for @errOutsideOccurrence.
@@ -15117,7 +15117,7 @@ abstract class AppLocalizations {
   /// No description provided for @errLocalDataUnreadable.
   ///
   /// In am, this message translates to:
-  /// **'በዚህ ስልክ ከመስመር ውጭ የተቀመጠው መረጃ ሊነበብ አልቻለም።'**
+  /// **'በዚህ ስልክ ያለ ኢንተርኔት የተቀመጠው መረጃ ሊነበብ አልቻለም።'**
   String get errLocalDataUnreadable;
 
   /// No description provided for @attSentToHr.
@@ -15243,7 +15243,7 @@ abstract class AppLocalizations {
   /// No description provided for @attStartedOffline.
   ///
   /// In am, this message translates to:
-  /// **'በዚህ ስልክ ከመስመር ውጭ ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል'**
+  /// **'በዚህ ስልክ ያለ ኢንተርኔት ተጀምሯል — ሲላክ አገልጋዩ ያረጋግጣል'**
   String get attStartedOffline;
 
   /// No description provided for @attOnlyTakerRecords.
@@ -15309,13 +15309,13 @@ abstract class AppLocalizations {
   /// No description provided for @attConflicts.
   ///
   /// In am, this message translates to:
-  /// **'የሚገመገሙ ከመስመር ውጭ መዝገቦች'**
+  /// **'የሚገመገሙ ያለ ኢንተርኔት መዝገቦች'**
   String get attConflicts;
 
   /// No description provided for @attConflictsHint.
   ///
   /// In am, this message translates to:
-  /// **'አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ከመስመር ውጭ ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።'**
+  /// **'አገልጋዩ እንደተያዘ ሊመዘግበው ያልቻለ ያለ ኢንተርኔት ሥራ። ምንም አይጠፋም፤ እያንዳንዱን በማስታወሻ ይቀበሉ ወይም ይከልክሉ።'**
   String get attConflictsHint;
 
   /// No description provided for @attConflictsEmpty.
@@ -15621,7 +15621,7 @@ abstract class AppLocalizations {
   /// No description provided for @eduPublishAt.
   ///
   /// In am, this message translates to:
-  /// **'የሚታተምበት ቀን/ሰዓት'**
+  /// **'ይፋ የሚሆንበት ቀን/ሰዓት'**
   String get eduPublishAt;
 
   /// No description provided for @eduLatePolicy.
@@ -15867,7 +15867,7 @@ abstract class AppLocalizations {
   /// No description provided for @libAddToFavorites.
   ///
   /// In am, this message translates to:
-  /// **'ወደ ተወዳጆች አክል'**
+  /// **'ወደ ተወዳጆች ጨምር'**
   String get libAddToFavorites;
 
   /// No description provided for @libRemoveFromFavorites.
@@ -16005,7 +16005,7 @@ abstract class AppLocalizations {
   /// No description provided for @libSelectBorrower.
   ///
   /// In am, this message translates to:
-  /// **'ተበዳሪ ምረጥ'**
+  /// **'ተዋሽ ምረጥ'**
   String get libSelectBorrower;
 
   /// No description provided for @libCopyCode.
@@ -16155,7 +16155,7 @@ abstract class AppLocalizations {
   /// No description provided for @libDownloadToReadOffline.
   ///
   /// In am, this message translates to:
-  /// **'ከመስመር ውጭ ለማንበብ ያውርዱ'**
+  /// **'ያለ ኢንተርኔት ለማንበብ ያውርዱ'**
   String get libDownloadToReadOffline;
 
   /// No description provided for @elAttemptsExhausted.

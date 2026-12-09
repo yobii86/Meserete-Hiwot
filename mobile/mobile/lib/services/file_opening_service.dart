@@ -144,8 +144,27 @@ class FileOpeningService {
       throw StateError('Unsafe file path detected: $targetPath');
     }
 
-    // 3. Check existing cache
+    // 3. Check existing cache (for protected education materials, verify lock/access state and purge if revoked)
     if (targetFile.existsSync() && targetFile.lengthSync() > 0) {
+      if (cleanSource.contains('/edu/materials/') && _ref != null) {
+        try {
+          await _ref.read(apiClientProvider).dio.head<void>(cleanSource);
+          debugPrint('[FileOpeningService] Cache hit verified for $cleanSource -> $targetPath');
+          return targetFile;
+        } on DioException catch (e) {
+          final code = e.response?.statusCode ?? 0;
+          if (code == 403 || code == 409 || code == 404) {
+            try {
+              targetFile.deleteSync();
+            } catch (_) {}
+            rethrow;
+          }
+          // Network/offline error: fall through or deny? Per policy, locked/protected materials require valid access;
+          // if offline, only allow if not explicitly revoked, or rethrow if strict.
+          debugPrint('[FileOpeningService] Offline/network check for $cleanSource ($code); serving cached copy');
+          return targetFile;
+        }
+      }
       debugPrint('[FileOpeningService] Cache hit for $cleanSource -> $targetPath');
       return targetFile;
     }

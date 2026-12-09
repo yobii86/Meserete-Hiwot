@@ -185,10 +185,33 @@ final class PropertyRequests
                 $remaining = $r->quantity ? $r->quantity - $r->issued_quantity : null;
                 $qty = $qty ?? $remaining ?? 1;
                 if ($remaining !== null && $qty > $remaining) throw ApiError::validation([['field' => 'quantity', 'code' => 'ABOVE_REQUESTED', 'message' => "ABOVE_REQUESTED:$remaining"]]);
-                $item = DB::table('items')->where('id', $r->item_id)->whereNull('deleted_at')->lockForUpdate()->first(['id', 'status', 'available_quantity']);
+                $item = DB::table('items')->where('id', $r->item_id)->whereNull('deleted_at')->lockForUpdate()->first();
                 if (! $item || $item->status !== 'active') throw ApiError::conflict('ITEM_UNAVAILABLE', 'Item is not available');
                 if ($item->available_quantity < $qty) throw ApiError::conflict('INSUFFICIENT_QUANTITY', 'Not enough items available', [['field' => 'quantity', 'code' => 'INSUFFICIENT_QUANTITY', 'message' => "{$item->id}:{$item->available_quantity}"]]);
-                DB::table('items')->where('id', $r->item_id)->decrement('available_quantity', $qty);
+                $isConsumable = ! empty($item->is_consumable);
+                $patch = ['available_quantity' => $item->available_quantity - $qty];
+                if (\Illuminate\Support\Facades\Schema::hasColumn('items', 'issued_quantity')) {
+                    if ($isConsumable) {
+                        $patch['consumed_quantity'] = ($item->consumed_quantity ?? 0) + $qty;
+                        $patch['quantity'] = max(0, $item->quantity - $qty);
+                    } else {
+                        $patch['issued_quantity'] = ($item->issued_quantity ?? 0) + $qty;
+                    }
+                }
+                DB::table('items')->where('id', $r->item_id)->update($patch);
+                if (\Illuminate\Support\Facades\Schema::hasTable('stock_movements')) {
+                    Items::recordMovement([
+                        'item_id' => $r->item_id,
+                        'movement_type' => $isConsumable ? 'consumption' : 'issue',
+                        'quantity_delta' => -$qty,
+                        'balance_after' => $item->available_quantity - $qty,
+                        'to_department_id' => $r->department_id,
+                        'reference_type' => 'property_request',
+                        'reference_id' => $id,
+                        'reason' => $input['note'] ?? "Property request #$id issued",
+                        'performed_by' => $auth->id,
+                    ]);
+                }
                 if ($remaining !== null && $qty < $remaining) $status = 'partially_issued';
             }
             DB::table('property_requests')->where('id', $id)->update(['status' => $status, 'issued_quantity' => $r->issued_quantity + ($qty ?? 0), 'reviewed_by' => $r->reviewed_by ?? $auth->id]);
@@ -205,15 +228,68 @@ final class PropertyRequests
             $r = self::row($id);
             if (! in_array($r->status, ['issued', 'partially_issued'], true)) throw ApiError::conflict('INVALID_REQUEST_STATUS', 'Nothing issued to return');
             $outstanding = $r->issued_quantity - $r->returned_quantity;
+            if ($outstanding < 1) throw ApiError::conflict('ALREADY_RETURNED', 'All issued quantities have already been returned');
             $qty = $r->item_id ? ($input['quantity'] ?? $outstanding) : 0;
             if ($r->item_id && ($qty < 1 || $qty > $outstanding)) throw ApiError::validation([['field' => 'quantity', 'code' => 'INVALID_RETURN_QUANTITY', 'message' => "INVALID_RETURN_QUANTITY:$outstanding"]]);
-            if ($r->item_id) DB::table('items')->where('id', $r->item_id)->increment('available_quantity', $qty);
+
+            $conditionLabel = trim((string) ($input['condition'] ?? ''));
+            $condRow = null;
+            if ($conditionLabel !== '') {
+                $condRow = DB::table('return_conditions')->where('label', $conditionLabel)->where('is_active', true)->first();
+            }
+            // Determine restock vs damaged vs lost safely (never restock damaged or lost items)
+            $isLost = $condRow ? (bool) $condRow->marks_lost : (stripos($conditionLabel, 'lost') !== false || str_contains($conditionLabel, 'ጠፍቷል'));
+            $isRestockable = $condRow ? ((bool) $condRow->restock && ! $isLost) : (! $isLost && stripos($conditionLabel, 'damag') === false && stripos($conditionLabel, 'broken') === false && ! str_contains($conditionLabel, 'ተጎድቷል'));
+
+            if ($r->item_id) {
+                $item = DB::table('items')->where('id', $r->item_id)->lockForUpdate()->first();
+                if ($item) {
+                    $patch = [];
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('items', 'issued_quantity')) {
+                        $patch['issued_quantity'] = max(0, ($item->issued_quantity ?? 0) - $qty);
+                    }
+                    if ($isRestockable) {
+                        $patch['available_quantity'] = $item->available_quantity + $qty;
+                        $movType = 'return';
+                        $delta = $qty;
+                        $balAfter = $item->available_quantity + $qty;
+                    } elseif ($isLost) {
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('items', 'lost_quantity')) {
+                            $patch['lost_quantity'] = ($item->lost_quantity ?? 0) + $qty;
+                        }
+                        $patch['quantity'] = max(0, $item->quantity - $qty);
+                        $movType = 'loss';
+                        $delta = -$qty;
+                        $balAfter = $item->available_quantity;
+                    } else {
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('items', 'damaged_quantity')) {
+                            $patch['damaged_quantity'] = ($item->damaged_quantity ?? 0) + $qty;
+                        }
+                        $movType = 'damage';
+                        $delta = 0;
+                        $balAfter = $item->available_quantity;
+                    }
+                    DB::table('items')->where('id', $r->item_id)->update($patch);
+                    if (\Illuminate\Support\Facades\Schema::hasTable('stock_movements')) {
+                        Items::recordMovement([
+                            'item_id' => $r->item_id,
+                            'movement_type' => $movType,
+                            'quantity_delta' => $delta,
+                            'balance_after' => $balAfter,
+                            'from_department_id' => $r->department_id,
+                            'reference_type' => 'property_request',
+                            'reference_id' => $id,
+                            'reason' => $input['note'] ?? ("Property request #$id return (" . ($conditionLabel ?: 'Good') . ')'),
+                            'performed_by' => $auth->id,
+                        ]);
+                    }
+                }
+            }
             $status = $r->returned_quantity + $qty >= $r->issued_quantity ? 'returned' : $r->status;
             DB::table('property_requests')->where('id', $id)->update(['status' => $status, 'returned_quantity' => $r->returned_quantity + $qty]);
-            $condition = $input['condition'] ?? null;
-            $text = implode(' · ', array_filter([$condition ? "condition: $condition" : null, $input['note'] ?? null])) ?: null;
+            $text = implode(' · ', array_filter([$conditionLabel !== '' ? "condition: $conditionLabel" : null, $input['note'] ?? null])) ?: null;
             self::event($id, $auth->id, 'return', $r->status, $status, $qty, $text);
-            Audit::log($actx, Audit::PROPERTY_RETURN, 'property_request', $id, ['item_id' => $r->item_id, 'quantity' => $qty, 'condition' => $condition, 'status' => $status], inTrx: true);
+            Audit::log($actx, Audit::PROPERTY_RETURN, 'property_request', $id, ['item_id' => $r->item_id, 'quantity' => $qty, 'condition' => $conditionLabel ?: null, 'restocked' => $isRestockable, 'lost' => $isLost, 'status' => $status], inTrx: true);
         });
         return self::get($auth, $id);
     }

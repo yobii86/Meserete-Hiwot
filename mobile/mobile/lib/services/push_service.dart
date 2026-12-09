@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -40,21 +39,31 @@ class PushService {
       debugPrint('Firebase not configured — push disabled ($e)');
       return;
     }
-    FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
+    if (!kIsWeb) {
+      FirebaseMessaging.onBackgroundMessage(firebaseBackgroundHandler);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
+    }
     FirebaseMessaging.onMessage.listen((m) {
       _received.add(m);
       final n = m.notification;
       // A chat message for the conversation already on screen: it appears there by itself.
       final chatKey = m.data['type'] == 'chat' ? '${m.data['department_id']}|${m.data['thread']}' : null;
       if (n != null && (chatKey == null || chatKey != activeChat.value)) {
-        final channel = m.data['channel'] as String? ?? Channels.defaultId;
+        final rawChannel = m.data['channel']?.toString() ?? '';
+        final channel = rawChannel.isNotEmpty ? rawChannel : Channels.defaultId;
         final nid = int.tryParse('${m.data['notification_id'] ?? ''}');
         unawaited(_ref.read(localNotificationsProvider).show(
               id: m.messageId.hashCode & 0x3fffffff,
               title: n.title ?? '',
               body: n.body ?? '',
               channel: channel,
-              payload: _payload(m.data),
+              payload: pushDataToPayload(m.data),
               tag: nid == null ? null : LocalNotifications.messageTag(nid),
             ));
       }
@@ -64,8 +73,47 @@ class PushService {
     if (initial != null) Future.delayed(const Duration(milliseconds: 600), () => _taps.add(initial.data));
   }
 
-  static String _payload(Map<String, dynamic> d) =>
-      'n:${d['notification_id'] ?? ''}|${d['entity_type'] ?? ''}:${d['entity_id'] ?? ''}';
+  /// Convert FCM data map to the canonical deep-link payload consumed by [parsePayload].
+  static String pushDataToPayload(Map<String, dynamic> data) {
+    final nid = data['notification_id'] ?? data['id'] ?? '';
+    if (data['route'] != null && '${data['route']}'.isNotEmpty) {
+      return 'n:$nid|route:${data['route']}';
+    }
+    final rawEntityType = data['entity_type']?.toString();
+    final rawType = data['type']?.toString();
+    // Prioritize specific entity_type over generic broad module types like 'education', 'system', 'broadcast'
+    final effectiveType = (rawEntityType != null && rawEntityType.isNotEmpty && rawEntityType != 'education' && rawEntityType != 'system')
+        ? rawEntityType
+        : (rawType ?? rawEntityType ?? '');
+
+    if (effectiveType == 'sinksar' || effectiveType == 'holy_day') {
+      return 'n:$nid|sinksar:${data['date'] ?? ''}';
+    }
+    if (effectiveType == 'alarm' || effectiveType == 'program_alarm') {
+      return 'n:$nid|alarm:${data['entity_id'] ?? data['id'] ?? ''}';
+    }
+
+    final entityId = data['entity_id'] ?? data['quiz_id'] ?? data['lesson_id'] ?? data['class_id'] ?? data['id'] ?? '';
+    final buffer = StringBuffer('n:$nid|$effectiveType:$entityId');
+    if (data['attempt_id'] != null && '${data['attempt_id']}'.isNotEmpty) {
+      buffer.write('|attempt_id:${data['attempt_id']}');
+    }
+    if (data['lesson_id'] != null && '${data['lesson_id']}'.isNotEmpty) {
+      buffer.write('|lesson_id:${data['lesson_id']}');
+    }
+    if (data['quiz_id'] != null && '${data['quiz_id']}'.isNotEmpty) {
+      buffer.write('|quiz_id:${data['quiz_id']}');
+    }
+    if (data['class_id'] != null && '${data['class_id']}'.isNotEmpty) {
+      buffer.write('|class_id:${data['class_id']}');
+    }
+    if (data['date'] != null && '${data['date']}'.isNotEmpty) {
+      buffer.write('|date:${data['date']}');
+    }
+    return buffer.toString();
+  }
+
+  static String get _platformName => kIsWeb ? 'web' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
 
   /// Register this device's token for the signed-in user (and on every refresh).
   Future<void> registerForUser() async {
@@ -74,11 +122,11 @@ class PushService {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       _token = await messaging.getToken();
-      if (_token != null) await _ref.read(accountRepositoryProvider).registerFcmToken(_token!, Platform.isIOS ? 'ios' : 'android');
+      if (_token != null) await _ref.read(accountRepositoryProvider).registerFcmToken(_token!, _platformName);
       await _refreshSub?.cancel();
       _refreshSub = messaging.onTokenRefresh.listen((t) {
         _token = t;
-        unawaited(_ref.read(accountRepositoryProvider).registerFcmToken(t, Platform.isIOS ? 'ios' : 'android').catchError((_) {}));
+        unawaited(_ref.read(accountRepositoryProvider).registerFcmToken(t, _platformName).catchError((_) {}));
       });
     } catch (e) {
       debugPrint('FCM registration failed: $e');

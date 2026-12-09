@@ -1,17 +1,18 @@
-# mezmur_zelideta
+# Mezmur Zemseretee Hiwot — Mobile & Web Client (`mezmur_zelideta`)
 
-Mezmur Zelideta — መዝሙር ዘልደታ
+**Version:** `1.5.3+38` (`pubspec.yaml`)  
+**Stack:** Flutter `3.44.1` / Dart `3.12.1` (Android APK, Flutter Web CanvasKit PWA, iOS configured)
 
-## Getting Started
+## Documentation
 
-This project is a starting point for a Flutter application.
+For complete architecture, setup, build, testing, user, and developer documentation, see:
+- [Project Documentation Hub](../../project-docs/README.md)
+- [Complete Software Documentation Package](../../project-docs/software-documentation/README.md)
+- [Developer Guide](../../project-docs/software-documentation/08_DEVELOPER_GUIDE.md)
 
-A few resources to get you started if this is your first Flutter project:
+## Quick Test Command
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get && flutter gen-l10n
+flutter test --no-pub
+```

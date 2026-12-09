@@ -13,6 +13,7 @@ import '../../../widgets/brand.dart';
 import '../../../widgets/dialogs.dart';
 import '../../../widgets/states.dart';
 import '../../auth/session.dart';
+import '../../guidance/contextual_help_sheet.dart';
 
 final announcementsFeedProvider = FutureProvider.autoDispose.family<List<Json>, ({int? courseId, int? classId})>(
   (ref, params) => ref.watch(eduRepositoryProvider).announcementsFeed(courseId: params.courseId, classId: params.classId),
@@ -52,6 +53,7 @@ class EduAnnouncementsScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(announcementsFeedProvider(params)),
           ),
+          const ContextualHelpButton(screenRoute: '/edu/announcements'),
         ],
       ),
       floatingActionButton: canPost

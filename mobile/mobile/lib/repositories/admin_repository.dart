@@ -162,6 +162,25 @@ class AdminRepository {
         'program_id': programId,
       }, parse: asJson);
 
+  Future<Json> adminAttendanceMonthlyMatrix({
+    int? year,
+    int? month,
+    String? memberGroup,
+    int? categoryId,
+    int? programId,
+    String? status,
+    String? q,
+  }) =>
+      _api.get('/programs/attendance/admin/monthly-matrix', query: {
+        'year': year,
+        'month': month,
+        'member_group': memberGroup,
+        'category_id': categoryId,
+        'program_id': programId,
+        'status': status,
+        'q': q,
+      }, parse: asJson);
+
   Future<List<Json>> adminAttendanceByProgram({int? year}) =>
       _api.get('/programs/attendance/admin/by-program', query: {'year': year}, parse: asJsonList);
 
@@ -269,8 +288,37 @@ class AdminRepository {
   Future<List<Json>> saveItemCategory(String? key, Json body) =>
       key == null ? _api.post('/items/categories', body: body, parse: asJsonList) : _api.patch('/items/categories/$key', body: body, parse: asJsonList);
   Future<List<Json>> deleteItemCategory(String key) => _api.delete('/items/categories/$key', parse: asJsonList);
-  Future<String> nextItemCode({int? departmentId, String? category, String? name}) =>
-      _api.get('/items/next-code', query: {'department_id': departmentId?.toString(), 'category': category, 'name': name}, parse: (d) => '${asJson(d)['code']}');
+  Future<String> nextItemCode({int? departmentId, String? category, String? name, String prefix = 'GI'}) =>
+      _api.get('/items/next-code', query: {'department_id': departmentId?.toString(), 'category': category, 'name': name, 'prefix': prefix}, parse: (d) => '${asJson(d)['code']}');
+
+  Future<Json> inventoryDashboard() => _api.get('/inventory/dashboard', parse: asJson);
+  Future<List<Json>> itemUnits({bool all = false}) => _api.get('/items/units', query: {'all': all ? 'true' : null}, parse: asJsonList);
+  Future<List<Json>> saveItemUnit(int? id, Json body) => id == null ? _api.post('/items/units', body: body, parse: asJsonList) : _api.patch('/items/units/$id', body: body, parse: asJsonList);
+  Future<List<Json>> storageLocations({bool all = false}) => _api.get('/items/locations', query: {'all': all ? 'true' : null}, parse: asJsonList);
+  Future<List<Json>> saveStorageLocation(int? id, Json body) => id == null ? _api.post('/items/locations', body: body, parse: asJsonList) : _api.patch('/items/locations/$id', body: body, parse: asJsonList);
+  Future<Paged<Json>> stockMovements({int? itemId, int? assetId, String? movementType, int page = 1}) =>
+      _api.getPage('/items/movements', (j) => j, page: page, query: {'item_id': itemId?.toString(), 'asset_id': assetId?.toString(), 'movement_type': movementType});
+  Future<ItemModel> receiveStock(int id, Json body) => _api.post('/items/$id/receive', body: body, parse: (d) => ItemModel.fromJson(asJson(d)));
+  Future<ItemModel> consumeStock(int id, Json body) => _api.post('/items/$id/consume', body: body, parse: (d) => ItemModel.fromJson(asJson(d)));
+  Future<ItemModel> adjustStock(int id, Json body) => _api.post('/items/$id/adjust', body: body, parse: (d) => ItemModel.fromJson(asJson(d)));
+  Future<ItemModel> transferStock(int id, Json body) => _api.post('/items/$id/transfer', body: body, parse: (d) => ItemModel.fromJson(asJson(d)));
+  Future<Paged<Json>> inventoryAssets({int? itemId, String? status, String? q, int page = 1}) =>
+      _api.getPage('/items/assets', (j) => j, page: page, query: {'item_id': itemId?.toString(), 'status': status, 'q': q});
+  Future<Json> inventoryAsset(int id) => _api.get('/items/assets/$id', parse: asJson);
+  Future<Json> createInventoryAsset(Json body) => _api.post('/items/assets', body: body, parse: asJson);
+  Future<Json> updateInventoryAsset(int id, Json body) => _api.patch('/items/assets/$id', body: body, parse: asJson);
+  Future<Json> assignInventoryAsset(int id, Json body) => _api.post('/items/assets/$id/assign', body: body, parse: asJson);
+
+  Future<Paged<Json>> fineAssessments({String? status, String? fineType, String? q, int page = 1}) =>
+      _api.getPage('/fines/assessments', (j) => j, page: page, query: {'status': status, 'fine_type': fineType, 'q': q});
+  Future<Json> fineAssessment(int id) => _api.get('/fines/assessments/$id', parse: asJson);
+  Future<Json> assessFine(Json body) => _api.post('/fines/assessments', body: body, parse: asJson);
+  Future<Json> approveFine(int id, {String? note}) => _api.post('/fines/assessments/$id/approve', body: {'note': note}, parse: asJson);
+  Future<Json> adjustFine(int id, double amount, String reason) => _api.post('/fines/assessments/$id/adjust', body: {'amount': amount, 'reason': reason}, parse: asJson);
+  Future<Json> waiveFine(int id, String reason) => _api.post('/fines/assessments/$id/waive', body: {'reason': reason}, parse: asJson);
+  Future<Json> disputeFine(int id, String reason) => _api.post('/fines/assessments/$id/dispute', body: {'reason': reason}, parse: asJson);
+  Future<Json> reverseFine(int id, String reason) => _api.post('/fines/assessments/$id/reverse', body: {'reason': reason}, parse: asJson);
+  Future<Json> recordFinePayment(int id, Json body) => _api.post('/fines/assessments/$id/payments', body: body, parse: asJson);
 
   // ---------------------------------------------------------------- library
   Future<Paged<ItemModel>> items({String? q, bool availableOnly = false, int page = 1}) =>
@@ -322,6 +370,9 @@ class AdminRepository {
   Future<List<int>> importTemplateXlsx(String kind) => _api.bytes('/import/templates/$kind?format=xlsx');
   /// A report file (PDF / XLSX / CSV) from GET /reports/export/{kind}?format=…&filters.
   Future<List<int>> exportReport(String pathWithQuery) => _api.bytes(pathWithQuery);
+  /// Live preview (matching record count, summary, active filters) from GET /reports/export/{kind}/preview.
+  Future<Json> previewReport(String kind, {Json filter = const {}}) =>
+      _api.get('/reports/export/$kind/preview', query: {...filter}, parse: asJson);
   Future<List<Json>> itemHistory(int id) => _api.get('/items/$id/history', parse: asJsonList);
   Future<Json> permissionSummary() => _api.get('/permissions/summary', parse: asJson);
   Future<Json> permissionPolicy() => _api.get('/permissions/policy', parse: asJson);

@@ -1066,13 +1066,22 @@ class _ProgramOccurrencesScreenState extends ConsumerState<ProgramOccurrencesScr
     final date = asStr(o['date'])!;
     final cancelled = o['cancelled'] == true;
     final suspended = o['suspended'] == true;
+    final endsAt = DateTime.tryParse(asStr(o['ends_at']) ?? '')?.toLocal();
+    final todayStr = Formatters.isoDate(DateTime.now());
+    final isPast = date.compareTo(todayStr) < 0 || (endsAt != null && !DateTime.now().isBefore(endsAt));
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       useRootNavigator: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (!cancelled && !suspended) ListTile(leading: const Icon(Icons.pause_circle_outline_rounded, color: Colors.orange), title: Text(l.isEn ? 'Suspend Occurrence' : 'የዕለቱን ፕሮግራም አግድ'), onTap: () => Navigator.pop(ctx, 'suspended')),
+          if (!cancelled && !suspended)
+            ListTile(
+              enabled: !isPast,
+              leading: Icon(Icons.pause_circle_outline_rounded, color: isPast ? null : Colors.orange),
+              title: Text(l.isEn ? 'Suspend Occurrence' : 'የዕለቱን ፕሮግራም አግድ'),
+              onTap: isPast ? null : () => Navigator.pop(ctx, 'suspended'),
+            ),
           if (!cancelled && !suspended) ListTile(leading: const Icon(Icons.event_busy_rounded, color: AppColors.danger), title: Text(l.occCancel), onTap: () => Navigator.pop(ctx, 'cancelled')),
           if (!cancelled && !suspended) ListTile(leading: const Icon(Icons.schedule_rounded), title: Text(l.occReschedule), onTap: () => Navigator.pop(ctx, 'rescheduled')),
           if (cancelled || suspended || o['rescheduled'] == true) ListTile(leading: const Icon(Icons.restore_rounded), title: Text(l.occRestore), onTap: () => Navigator.pop(ctx, 'restore')),

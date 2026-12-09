@@ -68,7 +68,7 @@ final class AuthService
     }
 
     // ------------------------------------------------------------------ registration
-    public static function register(array $input, array $meta): array
+    public static function register(array $input, array $meta, ?\Illuminate\Http\UploadedFile $photo = null): array
     {
         $taken = Users::phoneOrEmailTaken($input['phone'] ?? null, $input['email'] ?? null);
         if ($taken) {
@@ -77,13 +77,15 @@ final class AuthService
         if (Users::deviceOwnedByOther($input['device_id'], null)) {
             throw ApiError::conflict('DEVICE_IN_USE', 'This device is already registered to another account');
         }
+        $savedPhoto = $photo ? Storage::save('image', Storage::FOLDERS['AVATARS'], $photo) : null;
         $hash = Passwords::hash($input['password']);
         // New accounts wait for an administrator's approval before they can sign in.
-        $id = DB::transaction(function () use ($input, $meta, $hash) {
+        $id = DB::transaction(function () use ($input, $meta, $hash, $savedPhoto) {
             $newId = DB::table('users')->insertGetId([
                 'full_name' => $input['full_name'],
                 'phone' => $input['phone'],
                 'email' => $input['email'] ?? null,
+                'profile_image' => $savedPhoto['path'] ?? null,
                 'password_hash' => $hash,
                 'account_type' => 'user',
                 'status' => 'pending',

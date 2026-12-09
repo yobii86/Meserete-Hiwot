@@ -225,13 +225,13 @@ final class Attendance
         self::assertExpected($p, $date, $userId);
 
         $now = Dates::sql(Dates::now());
-        $existing = DB::table('attendance')->where(['program_id' => $programId, 'user_id' => $userId, 'date' => $date])->first();
+        $existing = DB::table('attendance')->where(['program_id' => $programId, 'user_id' => $userId, 'occurrence_date' => $date])->first();
         if ($existing) {
             DB::table('attendance')->where('id', $existing->id)->update([
                 'status' => $status,
-                'punctuality' => $punctuality,
-                'note' => $note,
-                'recorded_by' => $actorId,
+                'notes' => $note,
+                'via' => 'manual',
+                'updated_by' => $actorId,
                 'updated_at' => $now,
             ]);
             $id = $existing->id;
@@ -240,12 +240,11 @@ final class Attendance
                 'program_id' => $programId,
                 'user_id' => $userId,
                 'occurrence_date' => $date,
-                'date' => $date,
                 'status' => $status,
-                'punctuality' => $punctuality,
-                'channel' => 'manual',
+                'via' => 'manual',
                 'recorded_by' => $actorId,
-                'note' => $note,
+                'updated_by' => $actorId,
+                'notes' => $note,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -906,11 +905,29 @@ final class Attendance
                 'notes' => $m->notes ?? null,
             ];
         }
+        $permByKey = [];
+        $permRows = DB::table('permission_requests')
+            ->where('user_id', $userId)
+            ->whereIn('program_id', array_map(fn ($p) => $p->id, $programs) ?: [0])
+            ->whereBetween('occurrence_date', [$start, $end])
+            ->get(['program_id', 'occurrence_date', 'status', 'reason', 'review_note', 'cancel_reason']);
+        foreach ($permRows as $pr) {
+            $permByKey[$pr->program_id . ':' . Dates::toDateOnly($pr->occurrence_date)] = $pr;
+        }
+        $policy = Settings::permissionPolicy();
         $out = [];
         foreach ($programs as $p) {
             foreach (Schedule::between($p, $start, $end) as $o) {
                 $mark = $byKey["{$p->id}:{$o['date']}"] ?? null;
                 $status = $mark ? $mark['status'] : ($o['ends_at'] < $now ? 'absent' : ($o['date'] === $today ? 'today' : 'upcoming'));
+                $perm = $permByKey["{$p->id}:{$o['date']}"] ?? null;
+                $permStatus = $perm ? $perm->status : null;
+                $canRequestPerm = ! empty($policy['enabled'])
+                    && in_array($status, ['upcoming', 'today'], true)
+                    && ($p->status ?? 'published') === 'published'
+                    && (! isset($p->requires_attendance) || (bool) $p->requires_attendance)
+                    && ($permStatus === null || $permStatus === 'cancelled')
+                    && $o['starts_at'] > $now;
                 $out[] = [
                     'program_id' => $p->id,
                     'title' => $p->title,
@@ -929,6 +946,10 @@ final class Attendance
                     'notes' => $mark['notes'] ?? null,
                     'is_additional' => (bool) $p->is_additional,
                     'counts_for_selection' => (bool) $p->counts_for_selection,
+                    'permission_status' => $permStatus,
+                    'permission_reason' => $perm->reason ?? null,
+                    'permission_review_note' => $perm->review_note ?? ($perm->cancel_reason ?? null),
+                    'can_request_permission' => $canRequestPerm,
                 ];
             }
         }
@@ -1085,6 +1106,16 @@ final class Attendance
     // ------------------------------------------------------------------ Admin Attendance Management (History & Overview)
     private static function applyAdminFilters(\Illuminate\Database\Query\Builder $qb, array $f): \Illuminate\Database\Query\Builder
     {
+        $qb->whereNull('u.deleted_at')->where('p.status', '<>', 'cancelled');
+        if (Schema::hasTable('program_occurrence_overrides')) {
+            $qb->whereNotExists(function ($sq) {
+                $sq->select(DB::raw(1))
+                    ->from('program_occurrence_overrides as poo')
+                    ->whereColumn('poo.program_id', 'a.program_id')
+                    ->whereColumn('poo.occurrence_date', 'a.occurrence_date')
+                    ->whereIn('poo.action', ['cancelled', 'suspended']);
+            });
+        }
         if (! empty($f['from'])) {
             $qb->where('a.occurrence_date', '>=', Dates::toDateOnly($f['from']));
         }
@@ -1099,6 +1130,12 @@ final class Attendance
         }
         if (! empty($f['category_id'])) {
             $qb->where('p.category_id', (int) $f['category_id']);
+        }
+        if (! empty($f['member_group'])) {
+            $qb->where('u.member_group', $f['member_group']);
+        }
+        if (! empty($f['department_id']) && Schema::hasTable('user_departments')) {
+            $qb->whereExists(fn ($sq) => $sq->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', (int) $f['department_id']));
         }
         if (! empty($f['status'])) {
             $st = $f['status'];
@@ -1446,7 +1483,8 @@ final class Attendance
         Schedule::loadOverrides($publishedPrograms);
 
         $monthOccurrences = [];
-        $todayLocal = Dates::todayLocal();
+        $now = Dates::now();
+        $todayLocal = Dates::todayLocal($now);
         foreach ($publishedPrograms as $p) {
             foreach (Schedule::between($p, $mFrom, $mTo, null, true) as $o) {
                 $occDate = $o['date'];
@@ -1468,27 +1506,62 @@ final class Attendance
                 $totalMarked = (int) ($attStats->total_marked ?? 0);
                 $expected = max($expectedMembersCount, $totalMarked);
 
-                $startsTime = Dates::of($o['starts_at'])->format('H:i');
-                $endsTime = Dates::of($o['ends_at'])->format('H:i');
+                $startDt = Dates::of($o['starts_at']);
+                $endDt = Dates::of($o['ends_at']);
+                $startsTime = $startDt ? $startDt->setTimezone(Dates::tz())->format('H:i') : '';
+                $endsTime = $endDt ? $endDt->setTimezone(Dates::tz())->format('H:i') : '';
+
+                $ethDateInfo = EthiopianCalendar::gregorianToEthiopianDate($occDate);
+                $ethDay = (int) ($ethDateInfo['ethiopian_day'] ?? 1);
+                $ethMonth = (int) ($ethDateInfo['ethiopian_month'] ?? $month);
+                $ethYear = (int) ($ethDateInfo['ethiopian_year'] ?? $year);
+
+                $isCancelled = ! empty($o['cancelled']);
+                $isSuspended = ! empty($o['suspended']);
+                if ($isCancelled) {
+                    $occStatus = 'cancelled';
+                } elseif ($isSuspended) {
+                    $occStatus = 'suspended';
+                } elseif ($endDt && $now >= $endDt) {
+                    $occStatus = 'completed';
+                } elseif ($startDt && $now >= $startDt) {
+                    $occStatus = 'active';
+                } else {
+                    $occStatus = 'upcoming';
+                }
+
+                $occRate = $expected > 0 ? round(($presentCount / $expected) * 100, 1) : 0.0;
 
                 $monthOccurrences[] = [
                     'program_id' => (int) $p->id,
                     'program_title' => $p->title,
+                    'location' => $p->location ?? null,
                     'category_name' => $p->category_name ?? null,
                     'category_color' => $p->category_color ?? null,
                     'date' => $occDate,
-                    'starts_at' => Dates::sql(Dates::of($o['starts_at'])),
-                    'ends_at' => Dates::sql(Dates::of($o['ends_at'])),
+                    'eth_date_dmy' => sprintf('%02d/%02d/%04d', $ethDay, $ethMonth, $ethYear),
+                    'eth_date_am' => (EthiopianCalendar::MONTHS_AM[$ethMonth] ?? '') . " {$ethDay}፣ {$ethYear}",
+                    'eth_date_en' => (EthiopianCalendar::MONTHS_EN[$ethMonth] ?? '') . " {$ethDay}, {$ethYear}",
+                    'starts_at' => Dates::iso($startDt),
+                    'ends_at' => Dates::iso($endDt),
                     'starts_time' => $startsTime,
                     'ends_time' => $endsTime,
-                    'is_past' => $occDate < $todayLocal,
+                    'eth_time_start_am' => EthiopianCalendar::formatTime($startDt, 'am'),
+                    'eth_time_end_am' => EthiopianCalendar::formatTime($endDt, 'am'),
+                    'eth_time_start_en' => EthiopianCalendar::formatTime($startDt, 'en'),
+                    'eth_time_end_en' => EthiopianCalendar::formatTime($endDt, 'en'),
+                    'status' => $occStatus,
+                    'is_past' => $occStatus === 'completed' || $occDate < $todayLocal,
                     'is_today' => $occDate === $todayLocal,
                     'expected' => $expected,
                     'present' => $presentCount,
                     'absent' => $absentCount,
                     'excused' => $excusedCount,
-                    'suspended' => ! empty($o['suspended']),
-                    'cancelled' => ! empty($o['cancelled']),
+                    'marked' => $totalMarked,
+                    'attendance_rate' => $occRate,
+                    'completed_marking' => $expected > 0 && $totalMarked >= $expected,
+                    'suspended' => $isSuspended,
+                    'cancelled' => $isCancelled,
                 ];
             }
         }
@@ -1505,6 +1578,8 @@ final class Attendance
             'month_name_en' => EthiopianCalendar::MONTHS_EN[$month],
             'from_date' => $mFrom,
             'to_date' => $mTo,
+            'from_date_dmy' => EthiopianCalendar::formatDateDmy($mFrom),
+            'to_date_dmy' => EthiopianCalendar::formatDateDmy($mTo),
             'present' => $ov['present'],
             'absent' => $ov['absent'],
             'excused' => $ov['excused'],
@@ -1514,6 +1589,178 @@ final class Attendance
             'categories' => $ov['categories'],
             'programs' => $ov['programs'],
             'occurrences' => $monthOccurrences,
+        ];
+    }
+
+    /**
+     * Monthly attendance matrix: rows = members, columns = occurrence dates in the Ethiopian month.
+     * Cell values: 'HH:MM' for attended (present/late), 'ፈ' for excused, 'x' for missing (absent).
+     */
+    public static function monthlyMatrix(array $f): array
+    {
+        $currentEth = EthiopianCalendar::todayInAddis();
+        $year = (int) ($f['year'] ?? $currentEth['ethiopian_year']);
+        $month = max(1, min(13, (int) ($f['month'] ?? $currentEth['ethiopian_month'])));
+
+        $days = EthiopianCalendar::daysInMonth($year, $month);
+        $mFrom = EthiopianCalendar::toGregorian($year, $month, 1)->format('Y-m-d');
+        $mTo = EthiopianCalendar::toGregorian($year, $month, $days)->format('Y-m-d');
+
+        $qb = DB::table('attendance as a')
+            ->join('programs as p', 'p.id', '=', 'a.program_id')
+            ->join('users as u', 'u.id', '=', 'a.user_id')
+            ->whereNull('u.deleted_at')
+            ->where('p.status', '<>', 'cancelled')
+            ->whereBetween('a.occurrence_date', [$mFrom, $mTo]);
+
+        if (Schema::hasTable('program_occurrence_overrides')) {
+            $qb->whereNotExists(function ($sq) {
+                $sq->select(DB::raw(1))
+                    ->from('program_occurrence_overrides as poo')
+                    ->whereColumn('poo.program_id', 'a.program_id')
+                    ->whereColumn('poo.occurrence_date', 'a.occurrence_date')
+                    ->whereIn('poo.action', ['cancelled', 'suspended']);
+            });
+        }
+
+        if (! empty($f['program_id'])) {
+            $qb->where('a.program_id', (int) $f['program_id']);
+        }
+        if (! empty($f['category_id'])) {
+            $qb->where('p.category_id', (int) $f['category_id']);
+        }
+        if (! empty($f['member_group'])) {
+            $qb->where('u.member_group', $f['member_group']);
+        }
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+        }
+        if (! empty($f['class_id'])) {
+            $cid = (int) $f['class_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_enrollments as ee')->whereColumn('ee.user_id', 'u.id')->where('ee.class_id', $cid)->where('ee.status', 'active'));
+        }
+        if (! empty($f['course_id'])) {
+            $courseId = (int) $f['course_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('edu_enrollments as ee')->join('edu_courses as ec', 'ec.class_id', '=', 'ee.class_id')->whereColumn('ee.user_id', 'u.id')->where('ec.id', $courseId)->where('ee.status', 'active'));
+        }
+        if (! empty($f['user_id'])) {
+            $qb->where('a.user_id', (int) $f['user_id']);
+        }
+        if (! empty($f['via'])) {
+            $qb->where('a.via', $f['via']);
+        }
+        if (! empty($f['status'])) {
+            if ($f['status'] === 'present') {
+                $qb->whereIn('a.status', ['present', 'late']);
+            } else {
+                $qb->where('a.status', $f['status']);
+            }
+        }
+        if (! empty($f['q'])) {
+            $like = '%' . $f['q'] . '%';
+            $no = MemberIds::noFromQuery($f['q']);
+            $qb->where(function ($w) use ($like, $no) {
+                $w->where('u.full_name', 'like', $like)->orWhere('u.phone', 'like', $like);
+                if ($no !== null) {
+                    $w->orWhere('u.member_no', $no);
+                }
+            });
+        }
+
+        $records = $qb
+            ->orderBy('a.occurrence_date')
+            ->orderBy('u.full_name')
+            ->select([
+                'a.id as attendance_id',
+                'a.program_id',
+                'a.occurrence_date',
+                'a.status',
+                'a.attended_at',
+                'a.notes',
+                'a.via',
+                'p.title as program_title',
+                'u.id as user_id',
+                'u.full_name',
+                'u.member_no',
+                'u.member_group',
+            ])
+            ->get();
+
+        $dateMap = [];
+        $rowsByUser = [];
+
+        foreach ($records as $r) {
+            $d = Dates::toDateOnly($r->occurrence_date) ?? substr((string) $r->occurrence_date, 0, 10);
+            if (! isset($dateMap[$d])) {
+                $eth = EthiopianCalendar::gregorianToEthiopianDate($d);
+                $ethMonth = (int) ($eth['ethiopian_month'] ?? $month);
+                $ethDay = (int) ($eth['ethiopian_day'] ?? 1);
+                $mNameAm = EthiopianCalendar::MONTHS_AM[$ethMonth] ?? (string) $ethMonth;
+                $mNameEn = EthiopianCalendar::MONTHS_EN[$ethMonth] ?? (string) $ethMonth;
+                $dateMap[$d] = [
+                    'date' => $d,
+                    'eth_day' => $ethDay,
+                    'eth_date_dmy' => EthiopianCalendar::formatDateDmy($d),
+                    'label_am' => $mNameAm . ' ' . $ethDay,
+                    'label_en' => $mNameEn . ' ' . $ethDay,
+                    'program_id' => (int) $r->program_id,
+                    'program_title' => $r->program_title,
+                ];
+            }
+
+            $uid = (int) $r->user_id;
+            if (! isset($rowsByUser[$uid])) {
+                $rowsByUser[$uid] = [
+                    'user_id' => $uid,
+                    'full_name' => $r->full_name,
+                    'member_id' => MemberIds::format($r->member_no ?? null, $r->member_group ?? null),
+                    'cells' => [],
+                    'cell_meta' => [],
+                ];
+            }
+
+            $val = match ($r->status) {
+                'present', 'late' => $r->attended_at
+                    ? EthiopianCalendar::formatTime($r->attended_at, 'am', false)
+                    : '✓',
+                'excused' => 'ፈ',
+                'absent' => 'x',
+                default => '',
+            };
+
+            $prev = $rowsByUser[$uid]['cells'][$d] ?? null;
+            // Prioritize attended time ('HH:MM' / '✓') over 'ፈ' over 'x' if multiple programs exist on one date.
+            if ($prev === null || $prev === '' || ($prev === 'x' && $val !== '') || ($prev === 'ፈ' && $val !== 'x' && $val !== '')) {
+                $rowsByUser[$uid]['cells'][$d] = $val;
+                $rowsByUser[$uid]['cell_meta'][$d] = [
+                    'attendance_id' => (int) $r->attendance_id,
+                    'program_id' => (int) $r->program_id,
+                    'program_title' => $r->program_title,
+                    'status' => $r->status,
+                    'notes' => $r->notes ?? null,
+                    'via' => $r->via ?? null,
+                    'eth_time_am' => $r->attended_at ? EthiopianCalendar::formatTime($r->attended_at, 'am') : null,
+                    'eth_time_en' => $r->attended_at ? EthiopianCalendar::formatTime($r->attended_at, 'en') : null,
+                ];
+            }
+        }
+
+        ksort($dateMap);
+        $rows = array_values($rowsByUser);
+        usort($rows, fn ($a, $b) => strcmp((string) $a['full_name'], (string) $b['full_name']));
+
+        return [
+            'year' => $year,
+            'month' => $month,
+            'month_name_am' => EthiopianCalendar::MONTHS_AM[$month],
+            'month_name_en' => EthiopianCalendar::MONTHS_EN[$month],
+            'from_date' => $mFrom,
+            'to_date' => $mTo,
+            'from_date_dmy' => EthiopianCalendar::formatDateDmy($mFrom),
+            'to_date_dmy' => EthiopianCalendar::formatDateDmy($mTo),
+            'dates' => array_values($dateMap),
+            'rows' => $rows,
         ];
     }
 

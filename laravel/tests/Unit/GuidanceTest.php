@@ -17,6 +17,8 @@ class GuidanceTest extends TestCase
         // 1. Run migrations for guidance system on test database
         $migration = require __DIR__ . '/../../database/migrations/2026_10_14_000001_create_guidance_system_tables.php';
         $migration->up();
+        $migration2 = require __DIR__ . '/../../database/migrations/2026_11_28_000001_enhance_guidance_versioning_and_localization.php';
+        $migration2->up();
 
         // 2. Seed default guidance articles
         $seeder = new \Database\Seeders\GuidanceSeeder();
@@ -107,10 +109,59 @@ class GuidanceTest extends TestCase
         $this->assertSame('welcome_tour', $progress[0]['tour_id']);
         $this->assertTrue($progress[0]['completed']);
 
-        // Reset progress
+        // Reset progress: preserves historical completion records!
         GuidanceService::resetTourProgress($user, 'welcome_tour');
         $progressAfterReset = GuidanceService::getTourProgress($user);
-        $this->assertEmpty($progressAfterReset);
+        $this->assertCount(1, $progressAfterReset);
+        $this->assertFalse($progressAfterReset[0]['completed']);
+        $this->assertSame(1, $progressAfterReset[0]['completion_count']);
+        $this->assertNotEmpty($progressAfterReset[0]['history']);
+    }
+
+    public function test_bilingual_fields_and_versioned_re_onboarding(): void
+    {
+        $admin = $this->createAuthContext(1, true, ['guidance.manage']);
+        $user = $this->createAuthContext(55, false);
+
+        // Create bilingual article with tour_id
+        $created = GuidanceService::create($admin, [
+            'slug' => 'versioned-guide',
+            'category' => 'education',
+            'module' => 'education',
+            'title' => 'የትምህርት መመሪያ',
+            'title_en' => 'Education Guide',
+            'summary' => 'አጭር መግለጫ',
+            'summary_en' => 'Short summary',
+            'content' => 'ዝርዝር',
+            'content_en' => 'Detailed English content',
+            'tour_id' => 'edu_tour',
+            'status' => 'published',
+        ]);
+        $this->assertSame('Education Guide', $created['title_en']);
+        $this->assertSame(1, $created['version']);
+        $this->assertSame(1, $created['tour_version']);
+
+        // Search by English text
+        $found = GuidanceService::listForUser($user, ['search' => 'Education Guide']);
+        $this->assertNotEmpty($found);
+
+        // User completes tour v1
+        GuidanceService::saveTourProgress($user, 'edu_tour', true, false, 1, 4, false);
+        $prog = GuidanceService::getTourProgress($user);
+        $this->assertFalse($prog[0]['needs_re_onboarding']);
+
+        // Minor wording edit does NOT bump tour_version
+        $minor = GuidanceService::update($admin, $created['id'], ['summary_en' => 'Minor wording fix']);
+        $this->assertSame(2, $minor['version']);
+        $this->assertSame(1, $minor['tour_version']);
+        $progAfterMinor = GuidanceService::getTourProgress($user);
+        $this->assertFalse($progAfterMinor[0]['needs_re_onboarding']);
+
+        // Major workflow change bumps tour_version -> triggers re-onboarding
+        $major = GuidanceService::update($admin, $created['id'], ['bump_tour_version' => true]);
+        $this->assertSame(2, $major['tour_version']);
+        $progAfterMajor = GuidanceService::getTourProgress($user);
+        $this->assertTrue($progAfterMajor[0]['needs_re_onboarding']);
     }
 
     public function test_admin_article_crud_and_permissions(): void

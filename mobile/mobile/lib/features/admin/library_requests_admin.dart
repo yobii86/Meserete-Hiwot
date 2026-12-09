@@ -11,6 +11,7 @@ import '../../repositories/providers.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
+import '../guidance/contextual_help_sheet.dart';
 import '../library/books_screen.dart' show bookRequestStatusColor, bookRequestStatusLabel;
 import 'admin_widgets.dart';
 
@@ -71,7 +72,10 @@ class _LibraryRequestsAdminScreenState extends ConsumerState<LibraryRequestsAdmi
     ];
     return AdminScaffold(
       title: l.libRequests,
-      actions: [IconButton(tooltip: l.libBooks, icon: const Icon(Icons.menu_book_outlined), onPressed: () => context.push('/admin/items'))],
+      actions: [
+        IconButton(tooltip: l.libBooks, icon: const Icon(Icons.menu_book_outlined), onPressed: () => context.push('/admin/items')),
+        const ContextualHelpButton(screenRoute: '/admin/library-requests'),
+      ],
       body: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 4), child: SearchBox(onChanged: (v) => setState(() => _q = v))),
         SizedBox(
@@ -127,6 +131,14 @@ class _LibraryRequestsAdminScreenState extends ConsumerState<LibraryRequestsAdmi
                         label: Text(l.libHandOver),
                       ),
                     ])
+                  else if (r.loanId != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => context.push('/edu/circulation${r.copyCode != null ? '?code=${r.copyCode}' : ''}'),
+                        child: Text(l.isEn ? 'View Loan' : 'ውሰት ይመልከቱ'),
+                      ),
+                    )
                   else if (r.borrowingId != null)
                     Align(
                       alignment: Alignment.centerRight,

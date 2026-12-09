@@ -1,209 +1,132 @@
 # Implementation Status — Meserete Hiwot Super-App
 
-Reviewed 2026-10-16 against the source code (backend `laravel/`, app `mobile/mobile/`), the route table, the database schema and the project logs. Production release recorded in the project logs: **1.5.3+16** (published 2026-10-16, mandatory update). Source tree version: **1.5.3+19**.
+**Audit Date:** 2026-11-26  
+**Source Tree:** `1.5.3+38` (`mobile/mobile/pubspec.yaml`, commit `dd2dcb3` + uncommitted `2026-11-25` changes)  
+**Verified Metrics:** `767` Laravel routes (`753` API, `14` web/non-API; `248` `/edu` API routes) · `78` RBAC permissions (`Catalog::DEFINITIONS`) · `51` migrations · `16` export kinds (`ReportExport::KINDS`) · `2,715` localization keys (`app_en.arb`/`app_am.arb`).
 
-## Summary
+> [!IMPORTANT]
+> **Stage 1 Launch Direction (2026-11-26):** Stage 1 focuses on **Members, Profiles/Roles/Departments/Permissions, Mezmur & Categories/Lyrics/Audio/Favorites/Downloads, Offline Access, Sunday-School & Program Attendance, and Stage 1 Admin Communication**. The **Education** module is extensively implemented in source but **must remain completely hidden in the Stage 1 UX** (planned for Stage 2).
 
-| Status | Meaning | Count |
-|---|---|---|
-| **LIVE** | Live (released 1.5.3+16) | 79 |
-| **UNREL** | Implemented in source – not yet released | 6 |
-| **PARTIAL** | Partially implemented | 7 |
-| **MISSING** | Not implemented (planned) | 4 |
-| **WITHDRAWN** | Withdrawn (removed by request) | 1 |
-| **CONFIG** | Configured – not verified | 1 |
-| | **Total** | **98** |
+## Classification Legend (6-Category Audit Standard)
 
-How each status was determined:
+1. **Implemented and verified** — Code, routes/screens, and migrations exist, and automated tests pass (or behavior was directly verified in source + tests).
+2. **Partially implemented** — Core code/schema exists, but key workflows, Stage 1 gating, or edge cases remain incomplete.
+3. **Implemented but not verified** — Code/config exists in the tree, but lacks passing end-to-end verification or has failing/unrun tests.
+4. **Not implemented** — Planned or documented, but no functional implementation exists.
+5. **Planned for future development** — Deferred beyond Stage 1 (including Stage 2 Education activation).
+6. **Outdated or no longer applicable** — Superseded, withdrawn, or contradicted by current Stage 1 direction.
 
-- **Verified / Live** — the code path exists in the source, its migration is part of the 1.5.3+16 schema (present in the test database), and the project logs record its deployment.
-- **Implemented in source – not yet released** — code and migrations exist in the source tree (labelled for builds +17…+19 in code comments) but the migrations are not applied to the test database and no release is recorded. Treat as *in development*.
-- **Partial** — part of the feature exists; the gap is named in the notes (cross-checked with the 2026-10-16 plan in `prompt.md`).
-- **Missing / planned** — no implementation found by code search.
-- **Withdrawn** — built and later removed at the church's request; data structures kept.
-- **Configured – not verified** — project configuration exists but no build or operation could be verified.
+---
 
-## Verified — live in 1.5.3+16 (79)
+## Summary by Category
 
-### Accounts & security
-- Registration with 4/6-digit PIN, member group, membership profile (`routes/api/auth.php · AuthService::register`)
-- Sign-in by phone or e-mail + PIN; 5 failures → 15-minute lock (`AuthService::login (MAX_FAILED, LOCK_MINUTES)`)
-- One trusted device per member; administrators on several devices (`AuthService::login · Middleware::resolve`)
-- Access JWT + rotating refresh tokens; app sessions do not time out (`Tokens.php · config mz.jwt`) — *Decision 2026-10-13: automatic logout removed*
-- Session list, end one / others / all sessions (`Sessions.php · /settings/sessions`)
-- PIN reset by 6-digit code via Telegram or e-mail (`AuthService::forgotPassword/resetPassword`)
-- Admin device reset, force logout, disable, soft delete (`UserAdmin.php`)
-- Account approval states (pending / active / disabled), can_login flag (`AuthService::login`)
-- Biometric lock and screenshot blocking on personal screens (`local_auth · widgets/secure_screen.dart`)
-- Telegram account linking (`Notifications/Telegram.php · routes/api/telegram.php`)
+| Classification | Count | Scope Notes |
+|---|---:|---|
+| 1. Implemented and verified | 64 | Stage 1 core (Auth, Members, Mezmur, Audio, Offline, Programs, Attendance, Admin/RBAC, Guidance, Comms) + verified Sinksar/Projects/Choir subsystems |
+| 2. Partially implemented | 7 | Stage 1 Education-hiding gaps (`shell.dart`, `admin_home.dart`, `Settings.php`), Platform-wide admin offline, Library copy/reading polish, Student dashboard/retakes |
+| 3. Implemented but not verified | 6 | Uncommitted 2026-11-25 fixes (`MediaMigration`, `LibraryCirculation`, `Synaxarium` cleanup), Attendance past-program error code, iOS build, Live production server state |
+| 4. Not implemented | 3 | Course outcomes/pass marks workflow, Online retakes UI, Printable certificates (awaiting D7) |
+| 5. Planned for future development | 3 | Stage 2 Education UX launch, Cron `mz:jobs` automation, CI pipeline & off-server backup automation |
+| 6. Outdated or no longer applicable | 3 | Department-based criteria (50/30/10/10 withdrawn), Legacy `edu_attendance` (frozen HTTP 410), Pre-Stage-1 Education-first roadmap |
 
-### Members, HR & departments
-- Membership form (profile) with encrypted personal fields (`MemberProfile.php · Crypto/EncryptedColumns.php`)
-- Member ID numbers with group prefix; digital ID card with QR (`MemberIds.php · Members.php · /settings/me`)
-- Member groups (types) management (`MemberGroups.php`)
-- Profile change requests with approval and permanent history (`ProfileChanges.php`)
-- 7 departments, membership, role labels, department admins (`Departments.php · DepartmentAdmins.php`)
-- Monthly department participation score by the department leader (`Departments::saveParticipation`)
-- Professions catalogue (`Professions.php`)
-- Bulk import of users / Mezmurs / categories (xlsx, csv, paste; dry run) (`Import.php`)
+---
 
-### Mezmur
-- Mezmur library: hierarchical categories, search, recent / popular, today's category (`Mezmurs.php · Categories.php`)
-- Lyrics with adjustable font size; time-synced lyrics (LRC) and LRC maker for admins (`core/utils/lrc.dart · admin/lrc_maker.dart`)
-- Audio player: background playback, lock-screen controls, queue, shuffle, repeat, speed, sleep timer (`services/audio_player_service.dart`)
-- Favourites and offline downloads (lyrics always, audio optional) (`favorites_service.dart · download_service.dart`)
-- YouTube link playback (`features/mezmurs/youtube_view.dart`)
-- Admin: create / edit / publish Mezmurs, audio & cover upload, bulk category assignment, drafts (`content_admin.dart · Mezmurs.php`)
-- Share links (/m/{id}) with preview page and app deep link (`routes/web/public.php`)
+## Detailed Status — Stage 1 Core Modules
 
-### Programs & attendance
-- Programs: once / weekly / monthly / twice monthly / Ethiopian calendar days; occurrence overrides (`ProgramSchemas.php · Schedule.php`)
-- Audience (all or participants), registration, capacity, member-group targeting (`Programs.php`)
-- Program reminders (2 d / 1 d / 6 h / 1 h) and 15-day interval reminders; mandatory reminders (`ReminderJobs.php · program_alarms.dart`)
-- Attendance sessions: one HR-assigned taker, opens 15 min before, Start / End, auto-end (`AttendanceSessions.php`)
-- QR or manual marking; signature for every Present mark (group exemptions) (`Attendance::set · attendance.signature setting`)
-- No 'late' status; capture time and elapsed seconds since Start recorded (`Attendance.php (LATE_REMOVED)`)
-- Absence excuse requests with deadline and monthly / quarterly limits; admin cancel of approved excuse (`Permissions.php`)
-- Corrections after closure with review (`Attendance::requestCorrection/reviewCorrection`)
-- Offline attendance with encrypted queue and HR conflict review queue (`Sync.php · /admin/attendance/conflicts`)
-- Member attendance calendar and statistics (`Attendance::calendar/stats · /settings/attendance`)
+### A. Accounts, Security & Governance
+- **Implemented and verified:**
+  - Registration with 4/6-digit PIN, member group, encrypted profile (`routes/api/auth.php`, `AuthService::register`).
+  - Sign-in by phone/email + PIN; 5 failures → 15-minute lock (`AuthService::login`).
+  - Single trusted device for members; multi-device for admins; session list & remote revocation (`Sessions.php`, `/settings/sessions`).
+  - Access JWT + non-expiring rotating refresh tokens (`Tokens.php`, decision 2026-10-13).
+  - PIN reset by 6-digit code via Telegram or email (`AuthService::forgotPassword/resetPassword`).
+  - Biometric lock & Android `FLAG_SECURE` (`local_auth`, `widgets/secure_screen.dart`).
+  - 78 granular permissions (`Catalog::DEFINITIONS`), role tiers, direct grants/revocations, `isSuperAdmin` (`roleLevel >= 90` / `high_admin` / `system_authority`).
+  - Audit logs, activity logs, and 16 audited export kinds in PDF/XLSX/CSV (`ReportExport.php`).
+  - Autonomous Imunify360 WebShield solver (`imunify_solver.dart`).
 
-### Education
-- Classes, courses (subjects), schedules, staff, registration windows, regular / distance streams (`Edu.php · EduRegistration.php`)
-- Teacher assignments with history; only active teachers enter marks (`EduTeachers.php · edu_course_teachers`)
-- Marks workflow draft → submitted → approved / rejected → published, amendments with reason (`EduMarks.php · edu_score_history`)
-- Student requests (class / stream / mode change, add / drop) and complaints (EC-YYYY-NNNNNN) (`EduRequests.php · EduComplaints.php`)
-- Learning platform: categories → subjects → units → lessons with materials and progress (`EduLearning.php · features/edu/learn`)
-- Quizzes: 4 question types, timer, attempts, manual grading, send to score sheet (`EduQuizzes.php`)
-- Module gate: Education can be switched off per member (403 MODULE_DISABLED) (`Http/ModuleGate.php`)
+### B. Members, Profiles & Departments
+- **Implemented and verified:**
+  - Membership profile with column-level encryption (`MemberProfile.php`, `EncryptedColumns.php`).
+  - Member ID numbers with configurable group prefix + digital QR ID card (`MemberIds.php`, `Members.php`).
+  - Member groups management (`MemberGroups.php`) and professions catalog (`Professions.php`).
+  - Profile change requests with approval & history (`ProfileChanges.php`).
+  - 7 departments, department admins, monthly participation score (`Departments.php`, `DepartmentAdmins.php`).
+  - Bulk import of users, Mezmurs, and categories (`Import.php`).
 
-### Holiday selection & Mezmur services
-- Holiday selection: 5 weighted components, minimums, pass mark, bonus, per-program weights (`Selections.php (DEFAULT_CONFIG)`)
-- Lifecycle draft → open → review → finalized (+ cancel); required department reviews; overrides with reason (`Selections::setStatus/submitReview/override`)
-- Service categories (ወረብ / መዝሙር), rankings, publication, member feedback (`Selections::assignCategories/publish/submitFeedback`)
-- Selection and Mezmur-selection reports (PDF / XLSX / CSV) (`ReportExport.php · SelectionReports.php`)
-- Wedding (other) Mezmur services with manual participant selection (`Weddings.php`)
-- Daily choir eligibility computation (`Choir::refresh · job choir:eligibility 02:15`)
+### C. Mezmur, Categories, Lyrics, Audio & Offline Downloads
+- **Implemented and verified:**
+  - Hierarchical categories, search, recent/popular, Category of the Day (`Mezmurs.php`, `Categories.php`).
+  - Lyrics with font scaling, time-synced LRC, and admin LRC maker (`lrc.dart`, `lrc_maker.dart`).
+  - Background audio player (`just_audio`, `just_audio_background`), lock-screen controls, queue, shuffle, repeat, speed, sleep timer (`audio_player_service.dart`).
+  - Favorites and offline downloads (lyrics always, audio/cover optional) (`favorites_service.dart`, `download_service.dart`, `LocalDb` `offline_mezmurs`).
+  - YouTube link playback (`youtube_view.dart`) and public share links (`/m/{id}`).
+  - Admin content management: drafts, publishing, audio/cover upload (`content_admin.dart`).
+- **Implemented but not verified:**
+  - `MediaMigration` batch audio conversion idempotency updates (uncommitted 2026-11-25; `testMediaMigrationAudioLimitCeiling` currently errors with `TypeError` on `resolveSafe(null)`).
 
-### Contributions, property & library
-- Monthly contributions by Ethiopian month, rates per member type, receipts, verification (`Payments.php`)
-- 'Paid after due month' label (grace days) — financial rule kept (`payments.policy grace_days`)
-- Items / property inventory with categories, codes, departments, history (`Items.php`)
-- Borrowing: direct, bulk, approval, renewal, return conditions, signatures (`Borrowings.php`)
-- Fines: per day / week, grace, cap, override with reason, daily recalculation (`Fines.php · job fines:recalculate`)
-- Department property requests with review, issue, partial issue, return (`PropertyRequests.php`)
+### D. Offline Access & Synchronization
+- **Implemented and verified:**
+  - SQLite v6 offline store (`local_db.dart`) with `offline_mezmurs`, `sync_queue`, `reminders`, `favorites`, `book_favorites`, `cache`, and `directory`.
+  - Background `OfflinePackService` (`offline_pack.dart`) caching member QR card, directory, assigned programs, and featured Mezmurs every 30 minutes.
+  - AES-256-GCM sealed sync queue (`QueueSeal` in `sync_service.dart`) preserving offline queue on sign-out.
+- **Partially implemented:**
+  - Platform-wide offline support for all administrative screens (member attendance & borrowing offline are complete; broader admin offline remains partial).
 
-### Projects & collaboration
-- Department projects, teams, tasks with several assignees, statuses with reasons (`Projects/ProjectService.php · TaskService.php`)
-- Budgets by category, expenses with receipts, over-budget control, adjustments (Finance approval) (`Projects/BudgetService.php`)
-- Issues, suggestions (convert to task), comments, files, activity feed, reports (`Projects/FeedbackService.php · ReportService.php`)
-- Department chat: group + private threads, media for leaders, meeting links, Task Bot (`Chat.php · Projects/Bot.php`)
-- Task deadline reminders (`ProjectReminders.php · scheduled_notifications`)
+### E. Sunday-School & Program Attendance
+- **Implemented and verified:**
+  - Flexible program scheduling (once, weekly, monthly, twice-monthly, Ethiopian calendar feast days, occurrence overrides, overlap check) (`Programs.php`, `Schedule.php`).
+  - Full-screen Android program alarms & local notifications (`AlarmScheduler.kt`, `AlarmService.kt`, `alarm_screen.dart`).
+  - HR-assigned single attendance taker per occurrence; opens 15 min before Start (`AttendanceSessions.php`).
+  - QR scan & manual roster marking with mandatory digital signature (group exemptions supported); binary Present/Absent with elapsed seconds (`Attendance.php`).
+  - Absence excuse requests, monthly/quarterly limits, admin cancel, post-closure corrections, offline capture + HR conflict review batches (`Permissions.php`, `Sync.php`, `attendance_management_screen.dart`).
+- **Implemented but not verified:**
+  - Past-program attendance error code alignment (`MasterFixesAttendanceBooksMediaSchedulingTest::testPastProgramAttendanceIsBlocked` currently fails: expected `PAST_PROGRAM_ATTENDANCE_BLOCKED`, got `MEMBER_NOT_EXPECTED`).
 
-### Communication
-- In-app notification centre with topics and per-user preferences (`Notifications.php (8 topics)`)
-- Push notifications (Firebase Cloud Messaging) (`Fcm.php · push_service.dart`) — *Requires Firebase credentials in the environment*
-- E-mail delivery (SMTP) (`Mailer.php`) — *Requires SMTP settings*
-- Admin broadcasts to one / selected / filtered / all, resend, delivery history (`Broadcasts.php · Targeting.php`)
-- Banners (advertisements) and internal pages (`Promotions.php`)
-- Notification delivery health screen (`Notifications::health · /admin/notification-health`)
-- In-app guidance: 56 bilingual articles, tours, contextual help (`GuidanceService.php · guidance_catalog.dart`)
+### F. Stage 1 Administrative Communication & Platform
+- **Implemented and verified:**
+  - In-app notification center (8 topics), FCM push (`Fcm.php`, `push_service.dart`), SMTP email (`Mailer.php`), Telegram linking (`Telegram.php`).
+  - Admin broadcasts (`Broadcasts.php`, `Targeting.php`), notification delivery health (`/admin/notification-health`), banners & internal pages (`Promotions.php`).
+  - In-app guidance system (`GuidanceService.php`, `guidance_catalog.dart`, `tour_engine.dart`).
+  - Ethiopian calendar (13 months, JDN-based), 2,715 bilingual Amharic/English keys, light/dark themes, APK release management (`Releases.php`).
+- **Implemented but not verified:**
+  - iOS app (`ios/` configured, no build or App Store release verified).
+  - Live production server state (`https://app.hersolan.pro` not probed during this read-only audit).
 
-### Administration, reports & audit
-- Role-based access: 63 permissions, roles, direct grants and revocations (`Auth/Catalog.php · Admins.php`)
-- Admin panel with 10 permission-filtered groups (`features/admin/admin_home.dart`)
-- Dashboard and reports (`Reports.php`)
-- 15 export kinds in PDF / XLSX / CSV, each audited (`ReportExport.php`)
-- Audit log and user activity log (`Auth/Audit.php · Activity.php`)
-- System settings with validated schemas (`Settings.php`)
-- App releases: APK hosting, download page, mandatory update / minimum build (`Releases.php · update_service.dart`)
+---
 
-### Platform
-- Ethiopian calendar (Amete Mihret) for periods, dates, reports and program days (`Support/Ethiopian.php · ethiopian_date_picker.dart`)
-- Amharic (template) and English localisation (2,754 keys) (`lib/l10n/app_am.arb · app_en.arb`)
-- Light / dark theme, church branding and module watermarks (`core/theme · widgets/brand.dart`)
-- Background jobs without cron (after-response tick) (`Jobs/Jobs.php`)
-- At-rest encryption of sensitive columns (`Crypto/Seal.php · DataEncryptor.php`)
-- Web app (PWA) build (`mobile/mobile/web · deployed per records`)
+## Education Module Status (Hidden in Stage 1 — Planned for Stage 2)
 
-## Implemented in source — not yet released (6)
+> [!NOTE]
+> Education is **excluded from the Stage 1 user experience**. The items below document what exists in source so it is not lost or re-invented during Stage 2.
 
-### Programs & attendance
-- Class attendance through programs linked to classes (edu_attendance frozen) (`migration 2026_10_20_000002 · Settings::eduAttendanceCutover`) — *Release target +19 (F4)*
-- Elapsed-time interval percentages per attendance category for selection (`Selections::validateIntervalRules/scoreOccurrenceInterval`) — *Release target +19 (F6)*
+- **Stage 1 Hiding Gaps (Partially implemented):**
+  - `Settings::MODULES_POLICY_DEFAULT` still defaults `education_enabled => true`.
+  - `AppNavigationDrawer` (`shell.dart:351`) shows the Education navigation tile unconditionally.
+  - `AdminHomeScreen` (`admin_home.dart:132`) shows Education Management cards to permission holders/Super Admins without checking `moduleAccess.education`.
+  - `ModuleGate::allows()` exempts `education.manage`, `education.register`, and `education.content` holders.
+- **Implemented in Source (Stage 2):**
+  - Academic years, terms, Grades 1–12 canonical structure, exclusive enrollment (`EduAcademicYears.php`, `248` `/edu` API routes).
+  - Categories → subjects → units → lessons → direct course materials (`EduLearning.php`).
+  - Assignments & submissions (`EduAssignments.php`), announcements (`EduAnnouncements.php`), quizzes with attempt limits & delayed results (`EduQuizzes.php`), marks workflow & scores hub (`EduMarks.php`, `EduScores.php`), student requests & complaints (`EduRequests.php`, `EduComplaints.php`), Seleda magazine (`EduMagazines.php`).
+- **Not Implemented / Planned (Stage 2):**
+  - Course outcomes & pass marks workflow, online retake exam UI, printable PDF certificates (awaiting signatory/wording decision D7).
 
-### Education
-- Academic years, terms, Grades 1–12 levels, exclusive enrolment, course offerings (`EduAcademicYears.php · migration 2026_10_20_000001`) — *Release target +18 (F1–F3)*
+---
 
-### Holiday selection & Mezmur services
-- Contribution month range for selection (`routes/api/selections.php start_month/end_month`) — *Was a defect (F5); fix in source*
-- Selection configuration versions (`Selections::recordConfigVersion`) — *F6*
+## Other Extended Modules (In Source, Beyond Core Stage 1)
 
-### Platform
-- Offline queue preserved on sign-out (`features/auth/session.dart logout(discard)`) — *Was a defect (F0a)*
+- **Library & Property (`Library.php`, `LibraryCirculation.php`, `Items.php`, `Borrowings.php`, `Fines.php`):** Digital encrypted book vault (`book_vault.dart`) and physical copy circulation (`LIB-xxx`). *Note: 2 unit tests in `EducationLibraryAndCatalogTest` currently fail against uncommitted 2026-11-25 changes.*
+- **Projects & Department Chat (`app/Mz/Projects/*`, `Chat.php`):** Department projects, tasks, budgets, expenses, recognitions, and group/private chat.
+- **Holiday Selection & Wedding Mezmur Services (`Selections.php`, `Weddings.php`, `Choir.php`):** 5-component configurable selection, reviews, overrides, daily choir eligibility. (Old 50/30/10/10 department criteria withdrawn 2026-10-15.)
+- **Sinksar / Synaxarium (`Sinksar.php`, `Synaxarium.php`, Android AppWidgets):** Daily EOTC commemorations, narration player, and native Kotlin home-screen widgets.
 
-## Partially implemented (7)
+---
 
-### Education
-- Assignments (individual / group), submissions and grading (`Edu.php`) — *No publish time, deadline enforcement or late rule (F9)*
-- Question banks / random draws (`EduQuizzes.php`) — *Banks not implemented (F12)*
-- Student dashboard (`EduDashboard::forUser`) — *F14*
+## Automated Verification Snapshot (2026-11-26)
 
-### Contributions, property & library
-- Library: digital PDF books (encrypted on device), physical book requests (`Library.php · book_vault.dart`) — *No sub-categories, favourites, reading progress (F16)*
-- Physical library with per-copy IDs (`items quantity-based`) — *F17 – decision D6 needed*
-
-### Platform
-- Offline: cache of GET responses, offline pack, sync queue for listed operations (`local_db.dart · sync_service.dart`) — *Platform-wide offline incl. admins planned (F7)*
-- Shared Settings filtered by module; Education edit pen; role guidance for students/teachers; responsive checks of admin tables (`prompt.md F18–F21`) — *Polish items*
-
-## Not implemented — planned (4)
-
-### Education
-- Course outcomes and pass marks (`pass_mark column added in unreleased migration only`) — *F10*
-- Failed courses and online retakes (`—`) — *F11*
-- Certificates and verification (`—`) — *F13 – needs wording/signatory decision (D7)*
-- Academic and engagement scores for admins (`—`) — *F15*
-
-## Withdrawn (1)
-
-### Holiday selection & Mezmur services
-- Department-based criteria (50/30/10/10) (`backups/department-criteria-2026-10-15`) — *Removed 2026-10-15; tables kept unused*
-
-## Configured — not verified (1)
-
-### Platform
-- iOS app (`ios/ project, Info.plist`) — *No build or store release verified*
-
-## Proposed (not existing functionality)
-
-These are recommendations only; none is implemented or approved:
-
-- iOS build and store release.
-- Automated off-server backups of database and private files with restore tests.
-- Uptime and job-failure monitoring with alerts.
-- A cron entry calling `php artisan mz:jobs` so reminders do not depend on traffic.
-- Continuous integration running both test suites on every change against a freshly migrated database.
-- Regenerate the OpenAPI specification from the current Laravel routes.
-- Optional online payment of contributions (requires a leadership decision).
-
-## Release roadmap (from the approved plan)
-
-| Build | Contents | Status |
-|---|---|---|
-| +17 | F0a offline queue kept at sign-out; F5 contribution month range | In source, unreleased |
-| +18 | F1–F3 academic years, terms, levels, exclusive enrolment, course offerings | In source, unreleased |
-| +19 | F4 class attendance through programs; F6 interval scoring and config versions | In source, unreleased |
-| +20 | F7 platform-wide offline incl. administrators | Planned |
-| +21 | F8–F12 results pipeline (assignments, outcomes, retakes, exams/banks) | Planned |
-| +22 | F13–F15 certificates, student dashboard, scores | Planned (needs decisions D7, D8) |
-| +23 | F16–F17 digital and physical library | Planned (needs decision D6) |
-| +24 | F18–F21 settings, edit pen, guidance, responsive checks | Planned |
-
-## Verification performed for this report
-
-- Route table exported with `php artisan route:list --json` (570 routes; 564 documented, 6 restricted).
-- Schema read from `information_schema` of `mh_app_test` (128 tables).
-- Flutter suite: `flutter test` → 176 passed, 12 skipped, 0 failed.
-- Backend suite: `php vendor/bin/phpunit` → 119 tests, 82 passed, 34 failures, 3 errors. All failing tests are Integration tests touching Education/attendance; the recorded causes are a missing table (`edu_academic_years`) and a missing column (`config`) — both created by the two unreleased migrations, which are not applied to the test database. The test database was intentionally not migrated during this review.
-- Not verified: the production server state (no connection was made), the iOS build, and whether builds +17…+19 were deployed after the last log entry.
+- **Flutter (`flutter test --no-pub`):** **320 passed, 12 skipped, 0 failed** (02:45).
+- **Laravel Unit (`php vendor/bin/phpunit --testsuite Unit --no-coverage`):**
+  - Default PHP `memory_limit` (128 MB): **Fatal OOM** in `masterminds/html5/src/HTML5/Parser/Scanner.php:351`.
+  - With `-d memory_limit=512M`: **231 tests, 1,834 assertions → 227 passed, 3 failures, 1 error** (peak 150 MB).
+- **Laravel Integration (`--testsuite Integration`):** Not executed (requires MySQL `mh_app_test`; skipped to preserve read-only audit rules).

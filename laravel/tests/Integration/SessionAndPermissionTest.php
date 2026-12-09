@@ -140,4 +140,52 @@ class SessionAndPermissionTest extends IntegrationTestCase
         $this->as($admin, 'POST', "permissions/{$req->id}/cancel", ['reason' => 'mistake'])->assertOk();
         $this->assertSame($before, DB::table('user_permissions')->where('user_id', $admin->id)->count());
     }
+
+    public function test_google_form_registration_fields_persisted(): void
+    {
+        $res = $this->postJson('/api/v1/auth/register', [
+            'full_name' => 'አበበ ከበደ ገብሬ',
+            'phone' => '0911998877',
+            'pin' => '1234',
+            'device_id' => 'gf-device-1',
+            'device_name' => 'Pixel',
+            'member_group' => 'youth_adult',
+            'member_type' => 'student',
+            'profile' => [
+                'gender' => 'male',
+                'mother_name' => 'አልማዝ ታደሰ',
+                'christian_name' => 'ወልደ ጊዮርጊስ',
+                'birth_date' => '2000-01-15',
+                'birth_place_name' => 'አዲስ አበባ',
+                'birth_diocese' => 'አዲስ አበባ',
+                'birth_city' => 'አዲስ አበባ',
+                'sub_city' => 'ቦሌ',
+                'address_woreda' => '03',
+                'house_number' => '124',
+                'neighborhood' => 'ገርጂ',
+                'baptism_church' => 'ቅዱስ ጊዮርጊስ',
+                'emergency_name' => 'ከበደ ገብሬ',
+                'emergency_phone_mobile' => '0911223344',
+                'abinet_detail' => 'ንባብ እና ዜማ',
+                'priesthood_ranks' => ['deacon'],
+                'theology_education' => 'ss_10',
+                'spiritual_institution' => 'መሠረተ ሕይወት',
+                'secular_education' => 'none',
+                'employer_type' => 'student',
+                'marital_status' => 'single',
+                'pledge_confirmed' => true,
+            ],
+        ])->assertCreated();
+        $userId = (int) ($res->json('data.user_id') ?? 0);
+        $this->assertGreaterThan(0, $userId);
+        $saved = \App\Mz\Services\MemberProfile::get($userId);
+        $this->assertSame('ቦሌ', $saved['sub_city']);
+        $this->assertSame('ገርጂ', $saved['neighborhood']);
+        $this->assertSame('ንባብ እና ዜማ', $saved['abinet_detail']);
+        $this->assertSame(['deacon'], $saved['priesthood_ranks']);
+        $this->assertSame('ss_10', $saved['theology_education']);
+        $this->assertSame('none', $saved['secular_education']);
+        $this->assertSame('student', $saved['employer_type']);
+        $this->assertTrue($saved['pledge_confirmed']);
+    }
 }

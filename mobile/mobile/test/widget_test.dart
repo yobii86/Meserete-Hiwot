@@ -56,18 +56,29 @@ void main() {
   testWidgets('register screen asks for a PIN of 4 to 6 digits and checks the confirmation', (tester) async {
     await tester.pumpWidget(_wrap(const RegisterScreen()));
     await tester.pumpAndSettle();
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'አበበ ከበደ');
-    await tester.enterText(fields.at(1), '0911223344');
-    await tester.enterText(fields.at(3), '123'); // 3 digits: not a valid PIN
-    await tester.enterText(fields.at(4), '1234');
-    await tester.ensureVisible(find.text(l.register).last);
-    await tester.tap(find.text(l.register).last);
+    final nameField = find.widgetWithText(TextFormField, 'ሙሉ ስም ከነአያት *');
+    final phoneField = find.widgetWithText(TextFormField, 'ተንቀሳቃሽ ስልክ ቁጥር *');
+    final pinField = find.widgetWithText(TextFormField, l.pin);
+    final confirmPinField = find.widgetWithText(TextFormField, l.confirmPin);
+    await tester.enterText(nameField, 'አበበ ከበደ');
+    await tester.ensureVisible(phoneField);
+    await tester.enterText(phoneField, '0911223344');
+    await tester.ensureVisible(pinField);
+    await tester.enterText(pinField, '123'); // 3 digits: not a valid PIN
+    await tester.ensureVisible(confirmPinField);
+    await tester.enterText(confirmPinField, '1234');
+    final submitBtn = find.byType(FilledButton).last;
+    await tester.scrollUntilVisible(submitBtn, 400, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
     await tester.pumpAndSettle();
+    await tester.tap(submitBtn);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(l.vInvalidPin));
     expect(find.text(l.vInvalidPin), findsOneWidget);
     expect(find.text(l.vPinMismatch), findsOneWidget);
     // letters are not accepted in a PIN field
-    await tester.enterText(fields.at(3), 'ab12');
+    await tester.ensureVisible(pinField);
+    await tester.enterText(pinField, 'ab12');
     expect(find.text('12'), findsWidgets);
   });
 

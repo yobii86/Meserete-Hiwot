@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/admin.dart' show Perm;
 import '../../models/guidance.dart';
 import '../../repositories/guidance_repository.dart';
 import '../../widgets/brand.dart';
@@ -12,7 +13,9 @@ import '../../widgets/states.dart';
 import '../admin/admin_widgets.dart' show AdminScaffold, SearchBox;
 import 'contextual_help_sheet.dart';
 import 'guidance_center_screen.dart' show GuidanceArticleDetailScreen;
+import 'guidance_navigator.dart';
 import 'target_ui_keys.dart';
+import 'tour_engine.dart';
 
 class AdminGuidanceScreen extends ConsumerStatefulWidget {
   const AdminGuidanceScreen({super.key});
@@ -203,7 +206,7 @@ class _AdminGuidanceScreenState extends ConsumerState<AdminGuidanceScreen> {
     try {
       await ref.read(guidanceRepositoryProvider).adminPublish(a.id);
       if (mounted) {
-        showSnack(context, l.isEn ? 'Article published' : 'መመሪያው በተሳካ ሁኔታ ታትሟል');
+        showSnack(context, l.isEn ? 'Article published' : 'መመሪያው በተሳካ ሁኔታ ይፋ ሆኗል');
         _refresh();
       }
     } catch (e) {
@@ -507,19 +510,23 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late TextEditingController _titleCtrl;
+  late TextEditingController _titleEnCtrl;
   late TextEditingController _slugCtrl;
   late TextEditingController _categoryCtrl;
+  late TextEditingController _moduleCtrl;
   late TextEditingController _targetScreenCtrl;
   late TextEditingController _targetRoleCtrl;
   late TextEditingController _requiredPermCtrl;
   late TextEditingController _tourIdCtrl;
   late TextEditingController _overviewCtrl;
+  late TextEditingController _overviewEnCtrl;
   late TextEditingController _estMinutesCtrl;
 
   late List<GuidanceStep> _steps;
   late List<String> _tips;
   late List<GuidanceFaq> _faqs;
   late String _status;
+  bool _bumpTourVersion = false;
   bool _saving = false;
 
   @override
@@ -527,13 +534,16 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
     super.initState();
     final a = widget.article;
     _titleCtrl = TextEditingController(text: a?.title ?? '');
+    _titleEnCtrl = TextEditingController(text: a?.titleEn ?? '');
     _slugCtrl = TextEditingController(text: a?.slug ?? '');
     _categoryCtrl = TextEditingController(text: a?.category ?? 'general');
+    _moduleCtrl = TextEditingController(text: a?.module ?? 'shared');
     _targetScreenCtrl = TextEditingController(text: a?.targetScreen ?? '');
     _targetRoleCtrl = TextEditingController(text: a?.targetRole ?? 'member');
     _requiredPermCtrl = TextEditingController(text: a?.requiredPermission ?? '');
     _tourIdCtrl = TextEditingController(text: a?.tourId ?? '');
     _overviewCtrl = TextEditingController(text: a?.overview ?? '');
+    _overviewEnCtrl = TextEditingController(text: a?.summaryEn ?? '');
     _estMinutesCtrl = TextEditingController(text: (a?.estimatedReadMinutes ?? 3).toString());
 
     _steps = a != null ? List<GuidanceStep>.from(a.steps) : [];
@@ -545,15 +555,167 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
   @override
   void dispose() {
     _titleCtrl.dispose();
+    _titleEnCtrl.dispose();
     _slugCtrl.dispose();
     _categoryCtrl.dispose();
+    _moduleCtrl.dispose();
     _targetScreenCtrl.dispose();
     _targetRoleCtrl.dispose();
     _requiredPermCtrl.dispose();
     _tourIdCtrl.dispose();
     _overviewCtrl.dispose();
+    _overviewEnCtrl.dispose();
     _estMinutesCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickTargetRoute(bool isEn) async {
+    final entries = GuidanceNavigator.destinationRegistry.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    final picked = await _showSearchablePicker<String>(
+      title: isEn ? 'Select Target Screen Route' : 'የገጽ መገኛ ይምረጡ',
+      subtitle: isEn
+          ? 'Registered routes from router.dart and GuidanceNavigator.destinationRegistry.'
+          : 'ከመተግበሪያው router.dart እና destinationRegistry የተገኙ ትክክለኛ መንገዶች።',
+      items: entries
+          .map((e) => (
+                value: e.key,
+                label: e.key,
+                description: '${e.value.title}${e.value.requiredPermission != null ? ' • perm: ${e.value.requiredPermission}' : ''}',
+              ))
+          .toList(),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _targetScreenCtrl.text = picked;
+        final meta = GuidanceNavigator.destinationRegistry[picked];
+        if (_requiredPermCtrl.text.trim().isEmpty && meta?.requiredPermission != null) {
+          _requiredPermCtrl.text = meta!.requiredPermission!;
+        }
+      });
+    }
+  }
+
+  Future<void> _pickRequiredPermission(bool isEn) async {
+    const permEntries = <(String, String)>[
+      (Perm.usersView, 'View members list and profiles'),
+      (Perm.usersCreate, 'Create new member accounts'),
+      (Perm.usersUpdate, 'Edit member profiles'),
+      (Perm.programsManage, 'Create and manage programs'),
+      (Perm.attendanceManage, 'Manage attendance and permission requests'),
+      (Perm.attendanceView, 'View attendance rosters and calendars'),
+      (Perm.attendanceReports, 'View member attendance reports'),
+      (Perm.educationManage, 'Full Education administration'),
+      (Perm.educationContent, 'Manage lessons, subjects, and materials'),
+      ('education.marks_review', 'Review and approve student marks'),
+      (Perm.educationQuizzes, 'Create and manage quizzes'),
+      (Perm.educationExams, 'Configure closing/final exams'),
+      (Perm.educationAssessments, 'Manage assessments and weightings'),
+      (Perm.educationMarks, 'Enter and publish student marks'),
+      (Perm.paymentsView, 'View monthly contributions'),
+      (Perm.paymentsConfigure, 'Configure monthly contribution rates'),
+      (Perm.selectionView, 'View holiday service selections'),
+      (Perm.selectionConfigure, 'Configure holiday service selection criteria & bonus'),
+      (Perm.selectionReview, 'Review holiday selection results'),
+      (Perm.itemsView, 'View general inventory items'),
+      (Perm.itemsManage, 'Manage general inventory items'),
+      (Perm.borrowingManage, 'Manage item borrowings'),
+      (Perm.finesManage, 'Manage borrowing fines'),
+      (Perm.notificationsSend, 'Send notifications'),
+      (Perm.guidanceManage, 'Manage guidance articles and tours'),
+    ];
+    final picked = await _showSearchablePicker<String>(
+      title: isEn ? 'Select Required Permission' : 'የሚያስፈልገው ፈቃድ ይምረጡ',
+      subtitle: isEn
+          ? 'Screen permissions control opening the screen; action permissions control create/edit/approve actions. Leave empty for all members.'
+          : 'ከCatalog የተመዘገቡ ፈቃዶች። ለሁሉም አባላት ክፍት ከሆነ ባዶ ይተዉት።',
+      items: [
+        (value: '', label: isEn ? '(None — Public / All Members)' : '(ምንም — ለሁሉም አባላት)', description: isEn ? 'No special permission required' : 'ልዩ ፈቃድ አያስፈልግም'),
+        ...permEntries.map((p) => (value: p.$1, label: p.$1, description: p.$2)),
+      ],
+    );
+    if (picked != null && mounted) {
+      setState(() => _requiredPermCtrl.text = picked);
+    }
+  }
+
+  Future<void> _pickTourId(bool isEn) async {
+    final picked = await _showSearchablePicker<String>(
+      title: isEn ? 'Select Tour ID (Optional)' : 'የጉብኝት መለያ ይምረጡ (አማራጭ)',
+      subtitle: isEn
+          ? 'Required only when launching an interactive step-by-step spotlight tour from TourCatalog. Leave empty for text/FAQ articles.'
+          : 'በይነተገናኝ ጉብኝት (TourCatalog) ለማስጀመር ብቻ ያስፈልጋል። ለጽሑፍ መመሪያ ባዶ መተው ይቻላል።',
+      items: [
+        (value: '', label: isEn ? '(None — No Interactive Tour)' : '(ምንም — የጽሑፍ መመሪያ ብቻ)', description: isEn ? 'Leave Tour ID empty' : 'የጉብኝት መለያ ባዶ ይተዉ'),
+        ...TourCatalog.metadata.map((t) => (
+              value: t.id,
+              label: t.id,
+              description: '${isEn ? t.titleEn : t.titleAm} • route: ${t.route}',
+            )),
+      ],
+    );
+    if (picked != null && mounted) {
+      setState(() => _tourIdCtrl.text = picked);
+    }
+  }
+
+  Future<T?> _showSearchablePicker<T>({
+    required String title,
+    required String subtitle,
+    required List<({T value, String label, String description})> items,
+  }) {
+    var query = '';
+    return showDialog<T>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) {
+          final filtered = query.isEmpty
+              ? items
+              : items.where((i) => i.label.toLowerCase().contains(query) || i.description.toLowerCase().contains(query)).toList();
+          return AlertDialog(
+            title: Text(title),
+            content: SizedBox(
+              width: 460,
+              height: 420,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search_rounded),
+                      hintText: 'Search...',
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setDlg(() => query = v.trim().toLowerCase()),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, idx) {
+                        final it = filtered[idx];
+                        return ListTile(
+                          dense: true,
+                          title: Text(it.label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                          subtitle: Text(it.description, style: const TextStyle(fontSize: 11.5)),
+                          onTap: () => Navigator.pop(ctx, it.value),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _save() async {
@@ -564,17 +726,22 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
 
     final payload = <String, dynamic>{
       'title': _titleCtrl.text.trim(),
+      if (_titleEnCtrl.text.trim().isNotEmpty) 'title_en': _titleEnCtrl.text.trim(),
       'slug': _slugCtrl.text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '-'),
       'category': _categoryCtrl.text.trim(),
+      'module': _moduleCtrl.text.trim(),
       'target_role': _targetRoleCtrl.text.trim(),
       'target_screen': _targetScreenCtrl.text.trim().isEmpty ? null : _targetScreenCtrl.text.trim(),
       'required_permission': _requiredPermCtrl.text.trim().isEmpty ? null : _requiredPermCtrl.text.trim(),
       'tour_id': _tourIdCtrl.text.trim().isEmpty ? null : _tourIdCtrl.text.trim(),
       'summary': _overviewCtrl.text.trim(),
+      if (_overviewEnCtrl.text.trim().isNotEmpty) 'summary_en': _overviewEnCtrl.text.trim(),
       'overview': _overviewCtrl.text.trim(),
       'content': _overviewCtrl.text.trim(),
+      if (_overviewEnCtrl.text.trim().isNotEmpty) 'content_en': _overviewEnCtrl.text.trim(),
       'estimated_read_minutes': int.tryParse(_estMinutesCtrl.text.trim()) ?? 3,
       'status': _status,
+      if (widget.article != null && _bumpTourVersion) 'bump_tour_version': true,
       'steps': _steps.asMap().entries.map((e) => {
             'step': e.key + 1,
             'title': e.value.title,
@@ -628,11 +795,11 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Title
+            // Title (Amharic)
             TextFormField(
               controller: _titleCtrl,
               decoration: InputDecoration(
-                labelText: isEn ? 'Title *' : 'አርዕስት *',
+                labelText: isEn ? 'Title (Amharic / Primary) *' : 'አርዕስት (አማርኛ) *',
                 hintText: isEn ? 'e.g. Programs & Events Guide' : 'ምሳሌ፡ የፕሮግራሞች አጠቃቀም መመሪያ',
               ),
               validator: (v) => v == null || v.trim().isEmpty ? (isEn ? 'Title is required' : 'አርዕስት ያስፈልጋል') : null,
@@ -641,6 +808,15 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
                   _slugCtrl.text = v.trim().toLowerCase().replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '-');
                 }
               },
+            ),
+            const SizedBox(height: 12),
+            // Title (English)
+            TextFormField(
+              controller: _titleEnCtrl,
+              decoration: InputDecoration(
+                labelText: isEn ? 'Title (English)' : 'አርዕስት (እንግሊዝኛ)',
+                hintText: 'e.g. Programs & Alarms Guide',
+              ),
             ),
             const SizedBox(height: 12),
             // Slug
@@ -653,15 +829,54 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
               validator: (v) => v == null || v.trim().isEmpty ? (isEn ? 'Slug is required' : 'Slug ያስፈልጋል') : null,
             ),
             const SizedBox(height: 12),
-            // Overview
+            // Overview (Amharic)
             TextFormField(
               controller: _overviewCtrl,
               maxLines: 3,
               decoration: InputDecoration(
-                labelText: isEn ? 'Overview / Summary' : 'አጭር መግለጫ',
+                labelText: isEn ? 'Overview / Summary (Amharic)' : 'አጭር መግለጫ (አማርኛ)',
                 hintText: isEn ? 'Brief explanation of what this guide covers...' : 'ይህ መመሪያ የሚያብራራውን በአጭሩ...',
               ),
             ),
+            const SizedBox(height: 12),
+            // Overview (English)
+            TextFormField(
+              controller: _overviewEnCtrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: isEn ? 'Overview / Summary (English)' : 'አጭር መግለጫ (እንግሊዝኛ)',
+                hintText: 'English summary and explanation...',
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Module & Re-onboarding version toggle
+            DropdownButtonFormField<String>(
+              initialValue: const ['shared', 'education', 'mezmur', 'admin'].contains(_moduleCtrl.text)
+                  ? _moduleCtrl.text
+                  : 'shared',
+              decoration: InputDecoration(labelText: isEn ? 'Module Scope' : 'የሞጁል ክፍል'),
+              items: [
+                DropdownMenuItem(value: 'shared', child: Text(isEn ? 'Shared (All Modules)' : 'የጋራ (ሁሉም)')),
+                DropdownMenuItem(value: 'education', child: Text(isEn ? 'Education' : 'ትምህርት')),
+                DropdownMenuItem(value: 'mezmur', child: Text(isEn ? 'Mezmur' : 'መዝሙር')),
+                DropdownMenuItem(value: 'admin', child: Text(isEn ? 'Administration' : 'አስተዳደር')),
+              ],
+              onChanged: (v) => setState(() => _moduleCtrl.text = v ?? 'shared'),
+            ),
+            if (isEditing) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(isEn ? 'Major workflow change (Re-onboard users)' : 'የአሠራር ለውጥ አለ (ጉብኝቱን እንደገና አሳይ)'),
+                subtitle: Text(
+                  isEn
+                      ? 'Leave off for minor wording edits so users are not interrupted.'
+                      : 'ለጥቃቅን የቃላት እርማት ጠፍቶ ይቆይ።',
+                ),
+                value: _bumpTourVersion,
+                onChanged: (v) => setState(() => _bumpTourVersion = v),
+              ),
+            ],
             const SizedBox(height: 16),
             // Row: Category & Target Role
             Row(
@@ -693,20 +908,24 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DropdownButtonFormField<String>(
-                    initialValue: _targetRoleCtrl.text.isEmpty ? 'member' : _targetRoleCtrl.text,
+                    initialValue: const {'all', 'member', 'leader', 'teacher', 'admin'}.contains(_targetRoleCtrl.text)
+                        ? _targetRoleCtrl.text
+                        : (_targetRoleCtrl.text == 'department_leader' ? 'leader' : 'all'),
                     decoration: InputDecoration(labelText: isEn ? 'Target Role' : 'የተጠቃሚ ደረጃ'),
                     items: [
+                      DropdownMenuItem(value: 'all', child: Text(isEn ? 'All Users' : 'ሁሉም ተጠቃሚዎች')),
                       DropdownMenuItem(value: 'member', child: Text(isEn ? 'All Members' : 'ሁሉም አባላት')),
-                      DropdownMenuItem(value: 'department_leader', child: Text(isEn ? 'Dept Leaders' : 'የክፍል ኃላፊዎች')),
+                      DropdownMenuItem(value: 'leader', child: Text(isEn ? 'Dept Leaders' : 'የክፍል ኃላፊዎች')),
+                      DropdownMenuItem(value: 'teacher', child: Text(isEn ? 'Teachers' : 'መምህራን')),
                       DropdownMenuItem(value: 'admin', child: Text(isEn ? 'Admins Only' : 'አስተዳዳሪዎች ብቻ')),
                     ],
-                    onChanged: (v) => setState(() => _targetRoleCtrl.text = v ?? 'member'),
+                    onChanged: (v) => setState(() => _targetRoleCtrl.text = v ?? 'all'),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            // Row: Target Screen & Required Permission
+            // Row: Target Screen & Required Permission (with searchable selectors)
             Row(
               children: [
                 Expanded(
@@ -715,6 +934,12 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
                     decoration: InputDecoration(
                       labelText: isEn ? 'Target Screen Route' : 'የገጽ መገኛ (Screen Route)',
                       hintText: '/programs',
+                      helperText: isEn ? 'From router.dart / destinationRegistry' : 'ከመተግበሪያው መንገዶች ይምረጡ',
+                      suffixIcon: IconButton(
+                        tooltip: isEn ? 'Browse registered routes' : 'የተመዘገቡ ገጾችን ይምረጡ',
+                        icon: const Icon(Icons.list_alt_rounded, size: 20),
+                        onPressed: () => _pickTargetRoute(isEn),
+                      ),
                     ),
                   ),
                 ),
@@ -724,7 +949,13 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
                     controller: _requiredPermCtrl,
                     decoration: InputDecoration(
                       labelText: isEn ? 'Required Permission' : 'የሚያስፈልገው ፈቃድ',
-                      hintText: 'e.g. programs.manage',
+                      hintText: 'programs.manage',
+                      helperText: isEn ? 'Screen/action key from Catalog' : 'ከተመዘገቡ ፈቃዶች ይምረጡ',
+                      suffixIcon: IconButton(
+                        tooltip: isEn ? 'Browse registered permissions' : 'የተመዘገቡ ፈቃዶችን ይምረጡ',
+                        icon: const Icon(Icons.security_rounded, size: 20),
+                        onPressed: () => _pickRequiredPermission(isEn),
+                      ),
                     ),
                   ),
                 ),
@@ -740,6 +971,12 @@ class _GuidanceEditorScreenState extends ConsumerState<_GuidanceEditorScreen> {
                     decoration: InputDecoration(
                       labelText: isEn ? 'Tour ID (optional)' : 'የጉብኝት መለያ (አማራጭ)',
                       hintText: 'programs_tour',
+                      helperText: isEn ? 'Optional: only if linking an interactive tour' : 'አማራጭ፦ በይነተገናኝ ጉብኝት ካለ ብቻ',
+                      suffixIcon: IconButton(
+                        tooltip: isEn ? 'Browse registered Tour IDs' : 'የተመዘገቡ የጉብኝት መለያዎችን ይምረጡ',
+                        icon: const Icon(Icons.tour_rounded, size: 20),
+                        onPressed: () => _pickTourId(isEn),
+                      ),
                     ),
                   ),
                 ),

@@ -131,6 +131,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final l = context.l10n;
     final note = TextEditingController();
     DateTime? needed;
+    final availCopies = _book.copies.where((c) => c.isAvailable).toList();
+    int? selectedCopyId = availCopies.isNotEmpty ? availCopies.first.id : null;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -141,31 +143,55 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
             const SizedBox(width: 8),
             Expanded(child: Text(l.libRequestTitle)),
           ]),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_book.title, style: context.serif(14, weight: FontWeight.w700)),
-              if (_book.author != null)
-                Text(_book.author!, style: context.sans(12, color: context.palette.muted)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: note,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: l.libRequestNote,
-                  hintText: l.isEn ? 'e.g., Needed for Sunday School class' : 'ምሳሌ፡ ለሰንበት ት/ቤት ትምህርት',
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_book.title, style: context.serif(14, weight: FontWeight.w700)),
+                if (_book.author != null)
+                  Text(_book.author!, style: context.sans(12, color: context.palette.muted)),
+                if (availCopies.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedCopyId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: l.isEn ? 'Select Copy' : 'ቅጂ ይምረጡ',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: availCopies
+                        .map((c) => DropdownMenuItem<int>(
+                              value: c.id,
+                              child: Text(
+                                '${c.copyCode}${c.location != null && c.location!.isNotEmpty ? ' · ${c.location}' : ''}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setS(() => selectedCopyId = v),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: note,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: l.libRequestNote,
+                    hintText: l.isEn ? 'e.g., Needed for Sunday School class' : 'ምሳሌ፡ ለሰንበት ት/ቤት ትምህርት',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              DateTimeField(
-                label: l.libNeededOn,
-                value: needed,
-                withTime: false,
-                clearable: true,
-                onChanged: (d) => setS(() => needed = d),
-              ),
-            ],
+                const SizedBox(height: 12),
+                DateTimeField(
+                  label: l.libNeededOn,
+                  value: needed,
+                  withTime: false,
+                  clearable: true,
+                  onChanged: (d) => setS(() => needed = d),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
@@ -186,6 +212,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         context,
         () => ref.read(libraryRepositoryProvider).request(
           _book.id,
+          copyId: selectedCopyId,
           note: note.text.trim().isEmpty ? null : note.text.trim(),
           neededOn: needed == null ? null : Formatters.isoDate(needed!),
         ),

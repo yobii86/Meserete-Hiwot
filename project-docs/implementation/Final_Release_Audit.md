@@ -1,4 +1,7 @@
 # FINAL RELEASE AUDIT & VERIFICATION REPORT
+
+> [!WARNING]
+> **Historical Snapshot Notice (Reconciled 2026-11-26):** This audit was recorded on **November 19, 2026** for build `1.5.3+36`. As of **November 26, 2026** (`1.5.3+38` + uncommitted `2026-11-25` edits), the Laravel Unit suite has **3 failures and 1 error** under `512M` memory limit (and hits a 128 MB OOM crash under default PHP CLI limits), while Flutter tests pass (**320 passed, 12 skipped**). See [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md).
 **Project:** Mezmur Zemseretee Hiwot (`MH-app-1.5.3`)  
 **Mission:** Independent verification and quality audit of the completed implementation prior to production deployment.  
 **Audit Date:** November 19, 2026  

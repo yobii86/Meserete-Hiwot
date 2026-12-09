@@ -42,7 +42,7 @@ String errorText(AppLocalizations l, Object error) {
     case 'EDU_ATTENDANCE_MOVED':
       return (error.message != null && error.message!.isNotEmpty)
           ? error.message!
-          : (l.localeName == 'am' ? 'የክፍል አቴንዳንስ መመዝገቢያ ወደ ፕሮግራሞች ተዛውሯል' : 'Class attendance has moved to programs');
+          : (l.localeName == 'am' ? 'የክፍል ክትትል መመዝገቢያ ወደ ፕሮግራሞች ተዛውሯል' : 'Class attendance has moved to programs');
     case 'PROGRAM_ENDED':
       return l.errProgramEnded;
     case 'ASSIGNMENT_PAST_DUE':
@@ -53,6 +53,11 @@ String errorText(AppLocalizations l, Object error) {
       return l.localeName == 'am' ? 'የተሰጠው ውጤት ከተፈቀደው ከፍተኛ ነጥብ በላይ ነው' : 'Score exceeds the maximum allowed score';
     case 'ASSIGNMENT_NOT_OPEN':
       return l.localeName == 'am' ? 'ይህ የቤት ሥራ አልተለቀቀም' : 'This assignment is not published yet';
+    case 'EMPTY_SUBMISSION':
+      return l.localeName == 'am' ? 'እባክዎ ጽሑፍ ያስገቡ ወይም ፋይል ያያይዙ' : 'Please enter your written answer or upload a file';
+    case 'INVALID_UPLOAD':
+    case 'FILE_READ_FAILED':
+      return l.errorInvalidFileType;
     case 'PERMISSION_DEADLINE_PASSED':
       return l.errPermissionDeadline;
     case 'PERMISSION_MONTHLY_LIMIT':

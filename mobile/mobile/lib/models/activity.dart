@@ -306,6 +306,10 @@ class CalendarEntry {
     this.signatureId,
     this.elapsedSeconds,
     this.notes,
+    this.permissionStatus,
+    this.permissionReason,
+    this.permissionReviewNote,
+    this.canRequestPermission = false,
   });
   final int programId;
   final String title;
@@ -323,6 +327,10 @@ class CalendarEntry {
   final int? signatureId;
   final int? elapsedSeconds;
   final String? notes;
+  final String? permissionStatus;
+  final String? permissionReason;
+  final String? permissionReviewNote;
+  final bool canRequestPermission;
 
   factory CalendarEntry.fromJson(Json j) => CalendarEntry(
         programId: asIntOr(j['program_id']),
@@ -339,6 +347,10 @@ class CalendarEntry {
         signatureId: asInt(j['signature_id']),
         elapsedSeconds: asInt(j['elapsed_seconds']),
         notes: asStr(j['notes']),
+        permissionStatus: asStr(j['permission_status']),
+        permissionReason: asStr(j['permission_reason']),
+        permissionReviewNote: asStr(j['permission_review_note']),
+        canRequestPermission: j['can_request_permission'] == true,
       );
 }
 

@@ -26,7 +26,14 @@ Route::prefix('selections')->middleware('mz')->group(function () {
         'minimums' => Z::object(['course_attendance' => $n()->nullable(), 'exam' => $n()->nullable(), 'mezmur_attendance' => $n()->nullable(), 'contribution' => $n()->nullable(), 'participation' => $n()->nullable()])->partial()->strict(),
         'total_minimum' => Z::number()->min(0)->max(130),
         'exams_required' => Z::boolean(),
-        'education' => Z::object(['class_ids' => $ids(), 'course_ids' => $ids()])->strict(),
+        'education' => Z::object([
+            'class_ids' => $ids(),
+            'course_ids' => $ids(),
+            'teacher_credit' => $n()->optional(),
+            'assessment_types' => Z::array(Z::enum(['assignment', 'quiz', 'midterm', 'final', 'project', 'classwork', 'other']))->max(20)->optional(),
+            'assessment_ids' => $ids()->optional(),
+            'missing_marks_policy' => Z::enum(['incomplete', 'exclude', 'zero'])->optional(),
+        ])->partial()->strict(),
         'mezmur' => Z::object(['category_ids' => $ids(), 'included_program_ids' => $ids(), 'excluded_program_ids' => $ids()])->strict(),
         'contribution' => Z::object([
             'late_credit' => Z::number()->min(0)->max(1)->optional(),
@@ -44,7 +51,20 @@ Route::prefix('selections')->middleware('mz')->group(function () {
             }
             return true;
         }, 'MONTH_RANGE_INVALID'),
-        'bonus' => Z::object(['max' => Z::number()->min(0)->max(Selections::BONUS_MAX), 'category_ids' => $ids(), 'program_ids' => $ids()])->strict(),
+        'bonus' => Z::object([
+            'enabled' => Z::boolean()->optional(),
+            'type' => Z::enum(['percentage', 'fixed'])->optional(),
+            'max' => Z::number()->min(0)->max(Selections::BONUS_MAX),
+            'points' => Z::number()->min(0)->max(Selections::BONUS_MAX)->optional(),
+            'base_component' => Z::enum(['service_attendance', 'course_attendance', 'exam'])->optional(),
+            'category_ids' => $ids(),
+            'program_ids' => $ids(),
+            'academic_year_id' => V::id()->nullable()->optional(),
+            'term_id' => V::id()->nullable()->optional(),
+            'mezmur_max_limit' => Z::number()->min(0)->max(100)->nullable()->optional(),
+            'use_as_eligibility' => Z::boolean()->optional(),
+            'min_eligibility_rate' => $n()->optional(),
+        ])->partial()->strict(),
         // Points per attendance status (0–100) and per-program weights, set per selection.
         'attendance' => Z::object([
             'present' => $n(), 'late' => $n(), 'excused' => $n()->nullable(), 'absent' => $n(),
@@ -137,6 +157,17 @@ Route::prefix('selections')->middleware('mz')->group(function () {
         $b = Ctx::body(Z::object(['decision' => Z::enum(['qualified', 'not_qualified', 'clear']), 'reason' => V::text(3, 1000)])->strict());
         return Http::ok(Selections::override(Ctx::actx(), $id, $uid, $b['decision'], $b['reason']));
     })->middleware('mz:any,selection.review,selection.finalize');
+    Route::put('{id}/results/{userId}/exam-score', function () {
+        $id = Ctx::id();
+        $uid = Ctx::id('userId');
+        $b = Ctx::body(Z::object([
+            'score' => Z::number()->min(0)->max(1000),
+            'max_score' => Z::number()->min(1)->max(1000)->optional(),
+            'reason' => V::text(3, 500),
+        ])->strict());
+        return Http::ok(Selections::setManualExamScore(Ctx::actx(), $id, $uid, (float) $b['score'], (float) ($b['max_score'] ?? 100), $b['reason']));
+    })->middleware('mz:any,education.manage,education.marks');
+    Route::get('{id}/results/{userId}/exam-score/history', fn () => Http::ok(Selections::manualExamScoreHistory(Ctx::id(), Ctx::id('userId'))))->middleware('mz:any,selection.view,education.manage,education.marks');
 
     // Reviews (Req 22)
     Route::get('{id}/reviews', fn () => Http::ok(Selections::reviews(Ctx::id())))->middleware($view);

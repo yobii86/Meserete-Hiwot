@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -81,11 +80,6 @@ class LocalNotifications {
     );
     final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (android != null) {
-      // Re-create the alarm channel so Android updates to the dedicated bundled raw/alarm sound
-      try {
-        await android.deleteNotificationChannel(channelId: Channels.alarms);
-      } catch (_) {}
-
       for (final c in [
         AndroidNotificationChannel(Channels.defaultId, channelName, importance: Importance.defaultImportance),
         AndroidNotificationChannel(Channels.reminders, remindersName, importance: Importance.high),
@@ -99,23 +93,37 @@ class LocalNotifications {
           importance: Importance.high,
           enableVibration: true,
         ),
-        // Dedicated alarm: bundled resonant alarm tone on the alarm stream (rings in silent / DND
-        // modes the way the clock app does), vibration, maximum importance.
+        // Alarm channel owned by native AlarmService (sound played explicitly via MediaPlayer on USAGE_ALARM)
         AndroidNotificationChannel(
           Channels.alarms,
           programsName,
-          importance: Importance.max,
-          playSound: true,
-          sound: const RawResourceAndroidNotificationSound('alarm'),
-          audioAttributesUsage: AudioAttributesUsage.alarm,
-          enableVibration: true,
+          importance: Importance.high,
+          playSound: false,
+          enableVibration: false,
         ),
       ]) {
         await android.createNotificationChannel(c);
       }
     }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      const nativeAlarm = MethodChannel('mezmur/alarm');
+      nativeAlarm.setMethodCallHandler((call) async {
+        if (call.method == 'onAlarmTriggered') {
+          final args = call.arguments;
+          if (args is Map && args['payload'] is String) {
+            _taps.add(args['payload'] as String);
+          }
+        }
+      });
+      try {
+        final pending = await nativeAlarm.invokeMethod<dynamic>('consumePendingAlarm');
+        if (pending is Map && pending['payload'] is String) {
+          _launchPayload ??= pending['payload'] as String;
+        }
+      } catch (_) {}
+    }
     final launch = await plugin.getNotificationAppLaunchDetails();
-    if (launch?.didNotificationLaunchApp ?? false) _launchPayload = launch!.notificationResponse?.payload;
+    if (launch?.didNotificationLaunchApp ?? false) _launchPayload ??= launch!.notificationResponse?.payload;
     _ready = true;
   }
 
@@ -201,32 +209,42 @@ class LocalNotifications {
 
   /// Re-ring an alarm [snoozeMinutes] later (its text and labels were saved when it was set).
   static Future<void> snoozeAlarm(int id, String? payload) async {
-    try {
-      const nativeAlarm = MethodChannel('mezmur/alarm');
-      await nativeAlarm.invokeMethod('snoozeAlarm', {
-        'id': id,
-        'payload': payload ?? 'alarm:0',
-        'title': 'የመርሐ ግብር ማንቂያ',
-        'body': '',
-      });
-    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString('alarm_text:$id');
-    if (saved == null) return;
-    final j = jsonDecode(saved) as Map<String, dynamic>;
+    String title = 'የመርሐ ግብር ማንቂያ';
+    String body = '';
+    Map<String, dynamic>? j;
+    if (saved != null) {
+      j = jsonDecode(saved) as Map<String, dynamic>;
+      title = '${j['title'] ?? title}';
+      body = '${j['body'] ?? ''}';
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        const nativeAlarm = MethodChannel('mezmur/alarm');
+        await nativeAlarm.invokeMethod('snoozeAlarm', {
+          'id': id,
+          'payload': payload ?? 'alarm:0',
+          'title': title,
+          'body': body,
+        });
+        return;
+      } catch (_) {}
+    }
+    if (kIsWeb || j == null) return;
     tzdata.initializeTimeZones();
     tz.setLocalLocation(await _localLocation());
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher'), iOS: DarwinInitializationSettings()));
     final snoozeId = _snoozeBase + (id & 0xFFFFF);
-    await prefs.setString('alarm_text:$snoozeId', saved);
+    await prefs.setString('alarm_text:$snoozeId', saved!);
     await plugin.zonedSchedule(
       id: snoozeId,
       scheduledDate: tz.TZDateTime.now(tz.local).add(const Duration(minutes: snoozeMinutes)),
       notificationDetails: alarmDetails('${j['channel']}', snooze: '${j['snooze']}', dismiss: '${j['dismiss']}'),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      title: '${j['title']}',
-      body: '${j['body']}',
+      title: title,
+      body: body,
       payload: payload,
     );
   }
@@ -296,6 +314,26 @@ class LocalNotifications {
       } catch (_) {}
     }
 
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && asAlarm) {
+      // Canonical Android alarm engine: schedule exclusively via native AlarmScheduler
+      try {
+        const nativeAlarm = MethodChannel('mezmur/alarm');
+        await nativeAlarm.invokeMethod('scheduleAlarm', {
+          'id': r.notificationId,
+          'timestampMs': when.millisecondsSinceEpoch,
+          'programId': 0,
+          'title': r.title,
+          'body': r.note ?? '',
+          'payload': 'alarm:reminder:${r.notificationId}',
+          'repeat': r.repeat,
+        });
+        return;
+      } catch (e) {
+        debugPrint('native reminder alarm schedule failed, falling back: $e');
+      }
+    }
+
+    if (kIsWeb) return;
     try {
       await plugin.zonedSchedule(
         id: r.notificationId,
@@ -332,9 +370,10 @@ class LocalNotifications {
   /// reboot by the plugin's boot receiver. Programs no longer listed lose theirs.
   /// [describe] gives the text for an offset (e.g. "in 1 hour").
   Future<int> syncProgramAlarms(List<Program> programs, {required String title, required String channelName, required String Function(int offset) describe, String snooze = 'Snooze', String dismiss = 'Dismiss', DateTime? now}) async {
-    if (!_ready) return 0;
+    if (kIsWeb || !_ready) return 0;
     final wanted = <int>{};
     final prefs = await SharedPreferences.getInstance();
+    final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final android = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     final exact = await android?.canScheduleExactNotifications() ?? true;
     final current = now == null ? tz.TZDateTime.now(tz.local) : tz.TZDateTime.from(now, tz.local);
@@ -344,43 +383,63 @@ class LocalNotifications {
         final id = programAlarmId(p.id, slot);
         wanted.add(id);
         final body = [p.title, describe(alarm.offset), if (p.location != null) p.location!].join(' · ');
-        try {
-          // Native Android exact alarm with WakeLock & Looping AlarmService
-          const nativeAlarm = MethodChannel('mezmur/alarm');
-          await nativeAlarm.invokeMethod('scheduleAlarm', {
-            'id': id,
-            'timestampMs': alarm.at.millisecondsSinceEpoch,
-            'programId': p.id,
-            'title': title,
-            'body': body,
-            'payload': 'alarm:${p.id}',
-          });
-        } catch (_) {}
+        await prefs.setString('alarm_text:$id', jsonEncode({'title': title, 'body': body, 'channel': channelName, 'snooze': snooze, 'dismiss': dismiss}));
 
-        try {
-          // Kept on the phone so Snooze can re-ring it without the app or a connection.
-          await prefs.setString('alarm_text:$id', jsonEncode({'title': title, 'body': body, 'channel': channelName, 'snooze': snooze, 'dismiss': dismiss}));
-          await plugin.zonedSchedule(
-            id: id,
-            scheduledDate: tz.TZDateTime.from(alarm.at, tz.local),
-            notificationDetails: alarmDetails(channelName, snooze: snooze, dismiss: dismiss),
-            androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
-            title: title,
-            body: body,
-            payload: 'alarm:${p.id}',
-          );
-        } catch (e) {
-          debugPrint('schedule program alarm failed: $e');
+        if (isAndroid) {
+          // Canonical Android alarm engine: schedule ONLY via native AlarmScheduler (no duplicate plugin alarm)
+          try {
+            const nativeAlarm = MethodChannel('mezmur/alarm');
+            await nativeAlarm.invokeMethod('scheduleAlarm', {
+              'id': id,
+              'timestampMs': alarm.at.millisecondsSinceEpoch,
+              'programId': p.id,
+              'title': title,
+              'body': body,
+              'payload': 'alarm:${p.id}',
+              'repeat': 'none',
+            });
+          } catch (e) {
+            debugPrint('native schedule program alarm failed: $e');
+          }
+          // Ensure no legacy duplicate exists in flutter_local_notifications
+          try {
+            await plugin.cancel(id: id);
+          } catch (_) {}
+        } else {
+          try {
+            await plugin.zonedSchedule(
+              id: id,
+              scheduledDate: tz.TZDateTime.from(alarm.at, tz.local),
+              notificationDetails: alarmDetails(channelName, snooze: snooze, dismiss: dismiss),
+              androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle,
+              title: title,
+              body: body,
+              payload: 'alarm:${p.id}',
+            );
+          } catch (e) {
+            debugPrint('schedule program alarm failed: $e');
+          }
         }
       }
+    }
+    if (isAndroid) {
+      try {
+        const nativeAlarm = MethodChannel('mezmur/alarm');
+        final scheduled = await nativeAlarm.invokeMethod<List<dynamic>>('getScheduledAlarms') ?? const [];
+        for (final entry in scheduled) {
+          if (entry is Map) {
+            final id = (entry['id'] as num?)?.toInt();
+            if (id != null && id >= _programAlarmBase && id < _snoozeBase && !wanted.contains(id)) {
+              await nativeAlarm.invokeMethod('cancelAlarm', {'id': id});
+              await prefs.remove('alarm_text:$id');
+            }
+          }
+        }
+      } catch (_) {}
     }
     for (final r in await plugin.pendingNotificationRequests()) {
       // Snoozed alarms (their own id range) ring once more and are left alone.
       if (r.id >= _programAlarmBase && r.id < _snoozeBase && !wanted.contains(r.id)) {
-        try {
-          const nativeAlarm = MethodChannel('mezmur/alarm');
-          await nativeAlarm.invokeMethod('cancelAlarm', {'id': r.id});
-        } catch (_) {}
         await plugin.cancel(id: r.id);
         await prefs.remove('alarm_text:${r.id}');
       }
@@ -417,7 +476,7 @@ class LocalNotifications {
   }) async {
     const int sinksNotificationId = 0x53494E; // 'SIN'
     await cancel(sinksNotificationId);
-    if (!enabled || !_ready) return;
+    if (kIsWeb || !enabled || !_ready) return;
 
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
@@ -425,6 +484,7 @@ class LocalNotifications {
       scheduled = scheduled.add(const Duration(days: 1));
     }
 
+    if (kIsWeb) return;
     try {
       await plugin.zonedSchedule(
         id: sinksNotificationId,
@@ -452,6 +512,12 @@ class LocalNotifications {
   }
 
   Future<void> cancel(int id) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        const nativeAlarm = MethodChannel('mezmur/alarm');
+        await nativeAlarm.invokeMethod('cancelAlarm', {'id': id});
+      } catch (_) {}
+    }
     if (_ready) {
       await plugin.cancel(id: id);
       try {
@@ -462,6 +528,13 @@ class LocalNotifications {
   }
 
   Future<void> cancelAll() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        const nativeAlarm = MethodChannel('mezmur/alarm');
+        await nativeAlarm.invokeMethod('stopAlarm');
+        await nativeAlarm.invokeMethod('cancelAllAlarms');
+      } catch (_) {}
+    }
     if (_ready) await plugin.cancelAll();
   }
 }

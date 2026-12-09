@@ -20,7 +20,7 @@ def run_cmd(cmd):
     if err:
         print("STDERR:\n" + err.strip())
 
-run_cmd("php artisan migrate:status | grep -i sinksar")
-run_cmd("php vendor/phpunit/phpunit/phpunit tests/Unit/SinksarTest.php")
+run_cmd('php artisan tinker --execute="echo \'sinksar_daily count: \' . DB::table(\'sinksar_daily\')->count() . PHP_EOL . \'sinksar_narratives count: \' . DB::table(\'sinksar_narratives\')->count() . PHP_EOL;"')
+run_cmd('php artisan tinker --execute="echo json_encode(DB::table(\'sinksar_narratives\')->limit(3)->get(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . PHP_EOL;"')
 
 ssh.close()

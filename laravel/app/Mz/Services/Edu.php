@@ -1468,6 +1468,8 @@ final class Edu
         foreach ($programMarks as $pm) {
             $counts[$pm->status] = ($counts[$pm->status] ?? 0) + (int) $pm->n;
         }
+        $counts['present'] += $counts['late'];
+        $counts['late'] = 0;
 
         // 3. Unrecorded closed program occurrences for this student count as absent
         $progIds = DB::table('program_edu_classes')->where('class_id', $classId)->pluck('program_id')->all();
@@ -1790,7 +1792,24 @@ final class Edu
     // ------------------------------------------------------------------ assessments
     private static function serializeAssessment(object $a): array
     {
-        return ['id' => $a->id, 'course_id' => $a->course_id, 'title' => $a->title, 'max_score' => self::num($a->max_score), 'weight' => self::num($a->weight), 'held_on' => $a->held_on];
+        return [
+            'id' => $a->id,
+            'course_id' => $a->course_id,
+            'title' => $a->title,
+            'assessment_type' => $a->assessment_type ?? 'other',
+            'academic_year_id' => isset($a->academic_year_id) ? ($a->academic_year_id ? (int) $a->academic_year_id : null) : null,
+            'term_id' => isset($a->term_id) ? ($a->term_id ? (int) $a->term_id : null) : null,
+            'grade_level' => isset($a->grade_level) ? ($a->grade_level ? (int) $a->grade_level : null) : null,
+            'subject_id' => isset($a->subject_id) ? ($a->subject_id ? (int) $a->subject_id : null) : null,
+            'teacher_user_id' => isset($a->teacher_user_id) ? ($a->teacher_user_id ? (int) $a->teacher_user_id : null) : null,
+            'max_score' => self::num($a->max_score),
+            'weight' => self::num($a->weight),
+            'held_on' => $a->held_on,
+            'start_date' => $a->start_date ?? null,
+            'end_date' => $a->end_date ?? null,
+            'instructions' => $a->instructions ?? null,
+            'status' => $a->status ?? 'published',
+        ];
     }
 
     private static function assessment(int $id): object
@@ -1806,20 +1825,173 @@ final class Edu
         return DB::table('edu_assessments')->where('course_id', $courseId)->orderBy('held_on')->orderBy('id')->get()->map(fn ($a) => self::serializeAssessment($a))->all();
     }
 
+    private static function assertWeightWithin100(int $courseId, float $newWeight, ?int $excludeId = null): void
+    {
+        if ($newWeight < 0 || $newWeight > 100) {
+            throw ApiError::validation([['field' => 'weight', 'code' => 'INVALID_WEIGHT', 'message' => 'Weight must be between 0 and 100']]);
+        }
+        $q = DB::table('edu_assessments')->where('course_id', $courseId);
+        if (Schema::hasColumn('edu_assessments', 'status')) {
+            $q->where('status', '<>', 'archived');
+        }
+        if ($excludeId !== null) {
+            $q->where('id', '<>', $excludeId);
+        }
+        $existingSum = (float) $q->sum('weight');
+        if ($existingSum + $newWeight > 100.01) {
+            throw ApiError::validation([[
+                'field' => 'weight',
+                'code' => 'WEIGHT_EXCEEDS_100',
+                'message' => 'Total assessment weight for this course cannot exceed 100% (current: ' . round($existingSum, 2) . '%)',
+            ]]);
+        }
+    }
+
     public static function createAssessment(AuthContext $auth, int $courseId, array $input): array
     {
-        self::assertTeaches($auth, $courseId);
-        $id = DB::table('edu_assessments')->insertGetId(['course_id' => $courseId, 'title' => $input['title'], 'max_score' => $input['max_score'] ?? 100, 'weight' => $input['weight'] ?? 0, 'held_on' => $input['held_on'] ?? null]);
+        $c = self::assertTeaches($auth, $courseId);
+        $weight = (float) ($input['weight'] ?? 0);
+        $status = $input['status'] ?? 'published';
+        if ($status !== 'archived') {
+            self::assertWeightWithin100($courseId, $weight);
+        }
+        $class = $c->class_id ? DB::table('edu_classes')->where('id', $c->class_id)->first() : null;
+        $row = [
+            'course_id' => $courseId,
+            'title' => $input['title'],
+            'max_score' => $input['max_score'] ?? 100,
+            'weight' => $weight,
+            'held_on' => $input['held_on'] ?? null,
+        ];
+        if (Schema::hasColumn('edu_assessments', 'assessment_type')) {
+            $row['assessment_type'] = $input['assessment_type'] ?? 'other';
+            $row['academic_year_id'] = $input['academic_year_id'] ?? ($class->academic_year_id ?? null);
+            $row['term_id'] = $input['term_id'] ?? ($class->term_id ?? null);
+            $row['grade_level'] = $input['grade_level'] ?? ($class->level_id ?? null);
+            $row['subject_id'] = $input['subject_id'] ?? ($c->subject_id ?? null);
+            $row['teacher_user_id'] = $input['teacher_user_id'] ?? ($c->teacher_user_id ?? $auth->id);
+            $row['start_date'] = $input['start_date'] ?? null;
+            $row['end_date'] = $input['end_date'] ?? null;
+            $row['instructions'] = $input['instructions'] ?? null;
+            $row['status'] = $status;
+        }
+        $id = DB::table('edu_assessments')->insertGetId($row);
+        Audit::log(['auth' => $auth], Audit::EDU_UPDATE, 'edu_assessment', $id, [
+            'action' => 'created',
+            'course_id' => $courseId,
+            'weight' => $weight,
+            'max_score' => $row['max_score'],
+            'assessment_type' => $row['assessment_type'] ?? 'other',
+        ]);
         return self::serializeAssessment(self::assessment($id));
+    }
+
+    /** Ensure a final exam assessment exists for $courseId, creating one via createAssessment() if needed. */
+    public static function ensureFinalAssessment(AuthContext $auth, int $courseId): array
+    {
+        $c = self::assertTeaches($auth, $courseId);
+        $existing = DB::table('edu_assessments')
+            ->where('course_id', $courseId)
+            ->where(function ($w) {
+                $w->where('title', 'like', '%final%')
+                  ->orWhere('title', 'like', '%exam%')
+                  ->orWhere('title', 'like', '%ማጠቃለያ%');
+            })
+            ->first();
+        if ($existing) {
+            return [
+                'id' => (int) $existing->id,
+                'assessment_id' => (int) $existing->id,
+                'title' => $existing->title,
+                'created' => false,
+            ];
+        }
+        $firstAss = DB::table('edu_assessments')->where('course_id', $courseId)->first();
+        if ($firstAss) {
+            return [
+                'id' => (int) $firstAss->id,
+                'assessment_id' => (int) $firstAss->id,
+                'title' => $firstAss->title,
+                'created' => false,
+            ];
+        }
+        $created = self::createAssessment($auth, $courseId, [
+            'title' => ($c->name ?? 'Course') . ' - Final Exam (የማጠቃለያ ፈተና)',
+            'assessment_type' => 'final',
+            'max_score' => 100,
+            'weight' => 50,
+            'held_on' => Dates::sql(Dates::now()),
+            'status' => 'published',
+        ]);
+        return [
+            'id' => (int) $created['id'],
+            'assessment_id' => (int) $created['id'],
+            'title' => $created['title'],
+            'created' => true,
+        ];
     }
 
     public static function updateAssessment(AuthContext $auth, int $id, array $input): array
     {
         $a = self::assessment($id);
         self::assertTeaches($auth, $a->course_id);
-        $patch = self::pick(['title', 'max_score', 'weight', 'held_on'], $input);
-        if ($patch) DB::table('edu_assessments')->where('id', $id)->update($patch);
+        $allowed = ['title', 'max_score', 'weight', 'held_on'];
+        if (Schema::hasColumn('edu_assessments', 'assessment_type')) {
+            array_push($allowed, 'assessment_type', 'academic_year_id', 'term_id', 'grade_level', 'subject_id', 'teacher_user_id', 'start_date', 'end_date', 'instructions', 'status');
+        }
+        $patch = self::pick($allowed, $input);
+        $newStatus = $patch['status'] ?? ($a->status ?? 'published');
+        $newWeight = array_key_exists('weight', $patch) ? (float) $patch['weight'] : (float) $a->weight;
+        if ($newStatus !== 'archived') {
+            self::assertWeightWithin100((int) $a->course_id, $newWeight, $id);
+        }
+        if ($patch) {
+            DB::table('edu_assessments')->where('id', $id)->update($patch);
+            if (array_key_exists('weight', $patch) || array_key_exists('max_score', $patch) || array_key_exists('status', $patch)) {
+                Audit::log(['auth' => $auth], Audit::EDU_UPDATE, 'edu_assessment', $id, [
+                    'action' => 'updated',
+                    'course_id' => (int) $a->course_id,
+                    'old_weight' => (float) $a->weight,
+                    'new_weight' => $newWeight,
+                    'fields' => array_keys($patch),
+                ]);
+            }
+        }
         return self::serializeAssessment(self::assessment($id));
+    }
+
+    public static function publishAssessmentConfig(AuthContext $auth, int $courseId): array
+    {
+        self::assertTeaches($auth, $courseId);
+        $rows = DB::table('edu_assessments')
+            ->where('course_id', $courseId)
+            ->when(Schema::hasColumn('edu_assessments', 'status'), fn ($q) => $q->where('status', '<>', 'archived'))
+            ->get();
+        $totalWeight = (float) $rows->sum('weight');
+        if (abs($totalWeight - 100.0) > 0.01) {
+            throw ApiError::validation([[
+                'field' => 'weight',
+                'code' => 'WEIGHT_TOTAL_NOT_100',
+                'message' => 'Assessment weights must total exactly 100% before publishing (current total: ' . round($totalWeight, 2) . '%)',
+            ]]);
+        }
+        if (Schema::hasColumn('edu_assessments', 'status')) {
+            DB::table('edu_assessments')
+                ->where('course_id', $courseId)
+                ->where('status', '<>', 'archived')
+                ->update(['status' => 'published']);
+        }
+        Audit::log(['auth' => $auth], Audit::EDU_UPDATE, 'edu_course', $courseId, [
+            'action' => 'assessment_config_published',
+            'total_weight' => round($totalWeight, 2),
+            'count' => $rows->count(),
+        ]);
+        return [
+            'course_id' => $courseId,
+            'total_weight' => round($totalWeight, 2),
+            'published' => true,
+            'assessments' => self::assessments($auth, $courseId),
+        ];
     }
 
     public static function deleteAssessment(AuthContext $auth, int $id): void

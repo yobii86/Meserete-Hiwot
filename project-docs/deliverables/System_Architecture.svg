@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-10-16T06:33:45.182796</dc:date>
+    <dc:date>2026-11-26T14:00:00</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -465,14 +465,14 @@ z
     <text style="font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="542.88" y="113.811585" transform="rotate(-0 542.88 113.811585)">Public web routes</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 7px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(493.677109 128.21973)">/health · /download · share links</text>
-    <text style="font-size: 7px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(503.809063 135.86887)">/files · /storage · web app</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="542.88" y="128.21973">/health · /download · share links</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="542.88" y="135.86887">/files · /storage · web app (14 routes)</text>
    </g>
    <g id="text_22">
     <text style="font-weight: 700; font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="113.712356" transform="rotate(-0 364.32 113.712356)">REST API  /api/v1</text>
    </g>
    <g id="text_23">
-    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="132.168509" transform="rotate(-0 364.32 132.168509)">570 routes (31 route files)</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="132.168509" transform="rotate(-0 364.32 132.168509)">753 API routes (37 route files)</text>
    </g>
    <g id="text_24">
     <text style="font-weight: 700; font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="453.6" y="198.990326" transform="rotate(-0 453.6 198.990326)">Middleware pipeline</text>
@@ -485,9 +485,9 @@ z
     <text style="font-weight: 700; font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="453.6" y="296.099409" transform="rotate(-0 453.6 296.099409)">Service layer  app/Mz/Services · app/Mz/Projects</text>
    </g>
    <g id="text_27">
-    <text style="font-size: 7px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(320.771719 316.080704)">Auth · Members · Mezmurs · Programs · Attendance(+Sessions) · Education (8 services)</text>
-    <text style="font-size: 7px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(338.266797 323.829512)">Selections · Payments · Borrowings/Library/Items · Property · Projects · Chat</text>
-    <text style="font-size: 7px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(346.082188 331.652696)">Notifications · Reports/Exports · Sync/OfflinePack · Settings · Guidance</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="453.6" y="316.080704">Auth · Members · Mezmurs · Programs · Attendance(+Sessions) · Education (19 services)</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="453.6" y="323.829512">Selections · Payments · Library/Borrowings/Items · Property · Projects · Chat</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="453.6" y="331.652696">Notifications · Reports/Exports · Sync/OfflinePack · Sinksar · MediaMigration · Guidance</text>
    </g>
    <g id="text_28">
     <text style="font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="364.32" y="398.55042" transform="rotate(-0 364.32 398.55042)">Background jobs</text>
@@ -507,7 +507,7 @@ z
     <text style="font-weight: 700; font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="489.351999" transform="rotate(-0 364.32 489.351999)">MariaDB / MySQL</text>
    </g>
    <g id="text_33">
-    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="511.562681" transform="rotate(-0 364.32 511.562681)">128 tables (test DB, +16 schema)</text>
+    <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="364.32" y="511.562681" transform="rotate(-0 364.32 511.562681)">165 unique tables (51 migrations)</text>
    </g>
    <g id="text_34">
     <text style="font-weight: 700; font-size: 9px; font-family: 'Segoe UI'; text-anchor: middle; fill: #ffffff" x="542.88" y="489.363249" transform="rotate(-0 542.88 489.363249)">File storage</text>

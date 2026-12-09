@@ -61,11 +61,58 @@ final class ContributionReceipts
         return $out;
     }
 
+    public const START_PERIOD = '2019-01';
+
+    /**
+     * Find the next chronological unpaid (and non-pending) period for a member,
+     * starting from Meskerem 2019 EC (2019-01).
+     */
+    public static function nextPayablePeriod(int $userId): string
+    {
+        $paid = DB::table('payments')
+            ->where('user_id', $userId)
+            ->where('coverage_end', '>=', self::START_PERIOD)
+            ->get(['period', 'coverage_end']);
+
+        $pending = DB::table('contribution_receipts')
+            ->where('user_id', $userId)
+            ->whereIn('status', [self::STATUS_SUBMITTED, self::STATUS_UNDER_REVIEW])
+            ->where('coverage_end', '>=', self::START_PERIOD)
+            ->get(['period', 'coverage_end']);
+
+        $covered = [];
+        foreach ($paid as $r) {
+            $s = max($r->period, self::START_PERIOD);
+            if ($s <= $r->coverage_end) {
+                foreach (Ethiopian::monthsBetween($s, $r->coverage_end) as $m) {
+                    $covered[$m] = true;
+                }
+            }
+        }
+        foreach ($pending as $r) {
+            $s = max($r->period, self::START_PERIOD);
+            if ($s <= $r->coverage_end) {
+                foreach (Ethiopian::monthsBetween($s, $r->coverage_end) as $m) {
+                    $covered[$m] = true;
+                }
+            }
+        }
+
+        $cursor = self::START_PERIOD;
+        for ($i = 0; $i < 240; $i++) {
+            if (! isset($covered[$cursor])) {
+                return $cursor;
+            }
+            $cursor = Ethiopian::addMonths($cursor, 1);
+        }
+        return $cursor;
+    }
+
     /**
      * Calculate expected contribution amount for a member across consecutive months.
      * Handled strictly on server: never trusts client amount as authoritative.
      */
-    public static function calculateExpected(int $userId, string $startPeriod, int $months): array
+    public static function calculateExpected(int $userId, ?string $startPeriod, int $months): array
     {
         if ($months < 1 || $months > Payments::MAX_MONTHS) {
             throw ApiError::field('months', 'INVALID_MONTHS_COUNT');
@@ -75,12 +122,17 @@ final class ContributionReceipts
         if ($user->member_group === 'children') throw ApiError::conflict('CHILDREN_EXEMPT', 'Children are exempt from contributions');
         $memberType = $user->member_type ?: ($user->member_group === 'student' ? 'student' : 'worker');
 
+        $expectedNext = self::nextPayablePeriod($userId);
+        $startPeriod = $startPeriod ?: $expectedNext;
+        if ($startPeriod < self::START_PERIOD) {
+            throw ApiError::badRequest('PERIOD_BEFORE_START', 'Contributions start from Meskerem 2019 EC (2019-01)');
+        }
+        if ($startPeriod !== $expectedNext) {
+            throw ApiError::conflict('SEQUENTIAL_PAYMENT_REQUIRED', "Contributions must be paid sequentially starting from {$expectedNext}");
+        }
+
         $endPeriod = Ethiopian::addMonths($startPeriod, $months - 1);
         $periodList = Ethiopian::monthsBetween($startPeriod, $endPeriod);
-
-        if ($startPeriod === '2019-01' || in_array('2019-01', $periodList, true)) {
-            throw ApiError::badRequest('MESKEREM_2019_NOT_PAYABLE', 'Meskerem 2019 is not payable');
-        }
 
         $breakdown = [];
         $totalExpected = 0.0;
@@ -103,6 +155,7 @@ final class ContributionReceipts
         return [
             'user_id' => $userId,
             'period' => $startPeriod,
+            'next_payable_period' => $expectedNext,
             'months' => $months,
             'coverage_end' => $endPeriod,
             'expected_amount' => Num::n($totalExpected),
@@ -118,61 +171,68 @@ final class ContributionReceipts
     {
         $userId = $actx['auth']->id;
         $months = (int) ($input['months'] ?? 1);
-        $period = $input['period'];
-        if ($period === '2019-01') {
-            throw ApiError::badRequest('MESKEREM_2019_NOT_PAYABLE', 'Meskerem 2019 is not payable');
-        }
+        $period = $input['period'] ?? null;
         if ($months < 1 || $months > Payments::MAX_MONTHS) {
             throw ApiError::field('months', 'INVALID_MONTHS_COUNT');
         }
 
-        $calc = self::calculateExpected($userId, $period, $months);
-        $start = $calc['period'];
-        $end = $calc['coverage_end'];
-
-        // 1. Prevent overlap with already verified payments
-        $paymentOverlap = DB::table('payments')
-            ->where('user_id', $userId)
-            ->where('period', '<=', $end)
-            ->where('coverage_end', '>=', $start)
-            ->first(['id', 'period', 'coverage_end']);
-        if ($paymentOverlap) {
-            throw ApiError::conflict('PAYMENT_OVERLAP', "Months {$paymentOverlap->period} to {$paymentOverlap->coverage_end} are already recorded as paid");
-        }
-
-        // 2. Prevent duplicate pending submissions for the same months
-        $pendingOverlap = DB::table('contribution_receipts')
-            ->where('user_id', $userId)
-            ->whereIn('status', [self::STATUS_SUBMITTED, self::STATUS_UNDER_REVIEW])
-            ->where('period', '<=', $end)
-            ->where('coverage_end', '>=', $start)
-            ->first(['id', 'period', 'coverage_end']);
-        if ($pendingOverlap) {
-            throw ApiError::conflict('SUBMISSION_OVERLAP', "A receipt submission for months {$pendingOverlap->period} to {$pendingOverlap->coverage_end} is already under review");
-        }
-
-        // 3. Store the receipt privately
         $saved = Storage::save('contribution_receipt', Storage::FOLDERS['CONTRIBUTION_RECEIPTS'], $file);
 
-        $submittedAmount = isset($input['submitted_amount']) ? (float) $input['submitted_amount'] : (float) $calc['expected_amount'];
+        try {
+            $rowId = DB::transaction(function () use ($userId, $period, $months, $input, $saved) {
+                DB::table('users')->where('id', $userId)->lockForUpdate()->first(['id']);
+                $calc = self::calculateExpected($userId, $period, $months);
+                $start = $calc['period'];
+                $end = $calc['coverage_end'];
 
-        $row = [
-            'user_id' => $userId,
-            'period' => $start,
-            'months' => $months,
-            'coverage_end' => $end,
-            'expected_amount' => $calc['expected_amount'],
-            'submitted_amount' => $submittedAmount,
-            'currency' => $calc['currency'],
-            'method' => $input['method'] ?? 'bank',
-            'reference' => $input['reference'] ?? null,
-            'paid_on' => $input['paid_on'] ?? Dates::todayLocal(),
-            'receipt_path' => $saved['path'],
-            'member_note' => $input['member_note'] ?? null,
-            'status' => self::STATUS_SUBMITTED,
-        ];
+                // 1. Prevent overlap with already verified payments
+                $paymentOverlap = DB::table('payments')
+                    ->where('user_id', $userId)
+                    ->where('period', '<=', $end)
+                    ->where('coverage_end', '>=', $start)
+                    ->first(['id', 'period', 'coverage_end']);
+                if ($paymentOverlap) {
+                    throw ApiError::conflict('PAYMENT_OVERLAP', "Months {$paymentOverlap->period} to {$paymentOverlap->coverage_end} are already recorded as paid");
+                }
 
-        $id = DB::table('contribution_receipts')->insertGetId($row);
+                // 2. Prevent duplicate pending submissions for the same months
+                $pendingOverlap = DB::table('contribution_receipts')
+                    ->where('user_id', $userId)
+                    ->whereIn('status', [self::STATUS_SUBMITTED, self::STATUS_UNDER_REVIEW])
+                    ->where('period', '<=', $end)
+                    ->where('coverage_end', '>=', $start)
+                    ->first(['id', 'period', 'coverage_end']);
+                if ($pendingOverlap) {
+                    throw ApiError::conflict('SUBMISSION_OVERLAP', "A receipt submission for months {$pendingOverlap->period} to {$pendingOverlap->coverage_end} is already under review");
+                }
+
+                $submittedAmount = isset($input['submitted_amount']) ? (float) $input['submitted_amount'] : (float) $calc['expected_amount'];
+
+                $rowId = DB::table('contribution_receipts')->insertGetId([
+                    'user_id' => $userId,
+                    'period' => $start,
+                    'months' => $months,
+                    'coverage_end' => $end,
+                    'expected_amount' => $calc['expected_amount'],
+                    'submitted_amount' => $submittedAmount,
+                    'currency' => $calc['currency'],
+                    'method' => $input['method'] ?? 'bank',
+                    'reference' => $input['reference'] ?? null,
+                    'paid_on' => $input['paid_on'] ?? Dates::todayLocal(),
+                    'receipt_path' => $saved['path'],
+                    'member_note' => $input['member_note'] ?? null,
+                    'status' => self::STATUS_SUBMITTED,
+                    'created_at' => Dates::sql(Dates::now()),
+                    'updated_at' => Dates::sql(Dates::now()),
+                ]);
+                return [$rowId, $calc, $start, $submittedAmount];
+            });
+        } catch (\Throwable $e) {
+            Storage::remove($saved['path']);
+            throw $e;
+        }
+
+        [$id, $calc, $start, $submittedAmount] = $rowId;
 
         Audit::log($actx, 'contribution.submit', 'contribution_receipt', $id, [
             'user_id' => $userId,

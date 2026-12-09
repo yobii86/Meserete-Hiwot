@@ -31,6 +31,9 @@ final class Import
         'mezmurs' => "Title: የመስቀል መዝሙር\nCategory: የመስቀል መዝሙራት\nTags: መስቀል, በዓል\nStatus: published\n\nመስመር አንድ\nመስመር ሁለት\n===\nTitle: ሁለተኛ መዝሙር\nCategory: የመስቀል መዝሙራት > የጠዋት\nStatus: draft\n\nየመዝሙሩ ግጥም እዚህ ይገባል\n",
         'categories' => "name,parent,description,order,active\nየመስቀል መዝሙራት,,የመስከረም 17 መዝሙራት,1,true\nየጠዋት,የመስቀል መዝሙራት,,1,true\nየዐቢይ ጾም መዝሙራት,,,2,true\n",
         'users' => "full_name,phone,email,password\nአበበ በቀለ,0911223344,,\nሰላም ተስፋዬ,0922334455,selam@example.com,secret123\n",
+        'items' => "name,category,tracking_mode,quantity,min_stock_level,condition,description\nProjector Epson,electronics,asset,0,1,Good,Main hall projector\nA4 Paper Ream,office,quantity,50,10,Good,Office printing paper\n",
+        'assets' => "item_code,serial_number,condition,purchase_cost,notes\nGI-ELE-000001,SN-10001,Good,45000,Purchased 2026\n",
+        'stock_receipts' => "item_code,quantity,movement_type,unit_cost,reason\nGI-OFF-000001,20,purchase,350,Monthly restock\n",
     ];
 
     private static function stripBom(string $s): string
@@ -467,5 +470,106 @@ final class Import
             'failed' => count(array_filter($rows, fn ($r) => ! $r['ok'] && empty($r['skipped']))),
             'rows' => $rows,
         ];
+    }
+
+    public static function items(array $actx, string $content, bool $dryRun, string $format = 'auto'): array
+    {
+        ['error' => $error, 'items' => $items] = self::csvObjects($content, ['name'], $format);
+        if ($error) return ['dry_run' => $dryRun, 'error' => $error, 'total' => 0, 'ok' => 0, 'failed' => 0, 'rows' => []];
+        $results = [];
+        $seen = [];
+        $exec = function () use ($actx, $items, $dryRun, &$results, &$seen) {
+            foreach (array_slice($items, 0, self::MAX_ROWS) as ['line' => $line, 'data' => $d]) {
+                $name = trim((string) ($d['name'] ?? ''));
+                if ($name === '') { $results[] = ['line' => $line, 'title' => $name, 'ok' => false, 'error' => 'Name required']; continue; }
+                $code = strtoupper(trim((string) ($d['code'] ?? '')));
+                if ($code !== '') {
+                    if (isset($seen[$code]) || DB::table('items')->where('code', $code)->exists()) {
+                        $results[] = ['line' => $line, 'title' => $name, 'ok' => false, 'error' => "Duplicate code: $code"];
+                        continue;
+                    }
+                    $seen[$code] = true;
+                }
+                $mode = in_array(strtolower($d['tracking_mode'] ?? 'quantity'), ['quantity', 'asset'], true) ? strtolower($d['tracking_mode'] ?? 'quantity') : 'quantity';
+                $qty = is_numeric($d['quantity'] ?? '') ? (int) $d['quantity'] : 0;
+                if ($qty < 0) { $results[] = ['line' => $line, 'title' => $name, 'ok' => false, 'error' => 'Negative quantity']; continue; }
+                if ($dryRun) { $results[] = ['line' => $line, 'title' => $name, 'ok' => true]; continue; }
+                try {
+                    $it = Items::create($actx, [
+                        'name' => $name,
+                        'code' => $code,
+                        'category' => ($d['category'] ?? '') ?: 'other',
+                        'tracking_mode' => $mode,
+                        'quantity' => $qty,
+                        'min_stock_level' => is_numeric($d['min_stock_level'] ?? '') ? (int) $d['min_stock_level'] : 0,
+                        'condition' => ($d['condition'] ?? '') ?: 'Good',
+                        'description' => ($d['description'] ?? '') ?: null,
+                    ]);
+                    $results[] = ['line' => $line, 'title' => $it['name'], 'ok' => true, 'id' => $it['id'], 'code' => $it['code']];
+                } catch (\Throwable $e) {
+                    $results[] = ['line' => $line, 'title' => $name, 'ok' => false, 'error' => $e->getMessage()];
+                }
+            }
+        };
+        $dryRun ? $exec() : DB::transaction($exec);
+        return self::summarize($results, $dryRun);
+    }
+
+    public static function assets(array $actx, string $content, bool $dryRun, string $format = 'auto'): array
+    {
+        ['error' => $error, 'items' => $items] = self::csvObjects($content, ['item_code'], $format);
+        if ($error) return ['dry_run' => $dryRun, 'error' => $error, 'total' => 0, 'ok' => 0, 'failed' => 0, 'rows' => []];
+        $results = [];
+        $exec = function () use ($actx, $items, $dryRun, &$results) {
+            foreach (array_slice($items, 0, self::MAX_ROWS) as ['line' => $line, 'data' => $d]) {
+                $item = DB::table('items')->where('code', strtoupper(trim($d['item_code'] ?? '')))->whereNull('deleted_at')->first();
+                if (! $item) { $results[] = ['line' => $line, 'title' => $d['item_code'] ?? '', 'ok' => false, 'error' => 'Item not found']; continue; }
+                if (($item->tracking_mode ?? 'quantity') !== 'asset') { $results[] = ['line' => $line, 'title' => $item->name, 'ok' => false, 'error' => 'Item is not asset-tracked']; continue; }
+                if ($dryRun) { $results[] = ['line' => $line, 'title' => $item->name, 'ok' => true]; continue; }
+                try {
+                    $a = Items::createAsset($actx, [
+                        'item_id' => $item->id,
+                        'serial_number' => ($d['serial_number'] ?? '') ?: null,
+                        'condition' => ($d['condition'] ?? '') ?: 'Good',
+                        'purchase_cost' => is_numeric($d['purchase_cost'] ?? '') ? (float) $d['purchase_cost'] : null,
+                        'notes' => ($d['notes'] ?? '') ?: null,
+                    ]);
+                    $results[] = ['line' => $line, 'title' => $a['asset_code'], 'ok' => true, 'id' => $a['id']];
+                } catch (\Throwable $e) {
+                    $results[] = ['line' => $line, 'title' => $item->name, 'ok' => false, 'error' => $e->getMessage()];
+                }
+            }
+        };
+        $dryRun ? $exec() : DB::transaction($exec);
+        return self::summarize($results, $dryRun);
+    }
+
+    public static function stockReceipts(array $actx, string $content, bool $dryRun, string $format = 'auto'): array
+    {
+        ['error' => $error, 'items' => $items] = self::csvObjects($content, ['item_code', 'quantity'], $format);
+        if ($error) return ['dry_run' => $dryRun, 'error' => $error, 'total' => 0, 'ok' => 0, 'failed' => 0, 'rows' => []];
+        $results = [];
+        $exec = function () use ($actx, $items, $dryRun, &$results) {
+            foreach (array_slice($items, 0, self::MAX_ROWS) as ['line' => $line, 'data' => $d]) {
+                $item = DB::table('items')->where('code', strtoupper(trim($d['item_code'] ?? '')))->whereNull('deleted_at')->first();
+                if (! $item) { $results[] = ['line' => $line, 'title' => $d['item_code'] ?? '', 'ok' => false, 'error' => 'Item not found']; continue; }
+                $qty = is_numeric($d['quantity'] ?? '') ? (int) $d['quantity'] : 0;
+                if ($qty < 1) { $results[] = ['line' => $line, 'title' => $item->name, 'ok' => false, 'error' => 'Quantity must be >= 1']; continue; }
+                if ($dryRun) { $results[] = ['line' => $line, 'title' => "{$item->name} (+$qty)", 'ok' => true]; continue; }
+                try {
+                    Items::receiveStock($actx, $item->id, [
+                        'quantity' => $qty,
+                        'movement_type' => ($d['movement_type'] ?? '') ?: 'receipt',
+                        'unit_cost' => is_numeric($d['unit_cost'] ?? '') ? (float) $d['unit_cost'] : null,
+                        'reason' => ($d['reason'] ?? '') ?: 'Bulk stock receipt',
+                    ]);
+                    $results[] = ['line' => $line, 'title' => "{$item->name} (+$qty)", 'ok' => true];
+                } catch (\Throwable $e) {
+                    $results[] = ['line' => $line, 'title' => $item->name, 'ok' => false, 'error' => $e->getMessage()];
+                }
+            }
+        };
+        $dryRun ? $exec() : DB::transaction($exec);
+        return self::summarize($results, $dryRun);
     }
 }

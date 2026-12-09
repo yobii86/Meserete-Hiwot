@@ -18,6 +18,12 @@ class AlarmReceiver : BroadcastReceiver() {
 
         when (action) {
             ACTION_TRIGGER_ALARM -> {
+                val alarmId = intent.getIntExtra("alarm_id", 0)
+                // Mark one-shot fired or advance repeating occurrence immediately
+                if (alarmId != 0) {
+                    AlarmScheduler.onAlarmFired(context, alarmId)
+                }
+
                 val serviceIntent = Intent(context, AlarmService::class.java).apply {
                     putExtras(intent)
                 }
@@ -40,15 +46,17 @@ class AlarmReceiver : BroadcastReceiver() {
                 AlarmService.snooze(context, alarmId, payload, title, body)
             }
 
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                AlarmScheduler.rescheduleAll(context, timezoneChanged = true)
+            }
+
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON" -> {
-                AlarmScheduler.rescheduleAll(context)
+                AlarmScheduler.rescheduleAll(context, timezoneChanged = false)
             }
         }
     }
 }
-

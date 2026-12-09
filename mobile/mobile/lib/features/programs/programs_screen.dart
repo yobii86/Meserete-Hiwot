@@ -45,6 +45,7 @@ class _ProgramsScreenState extends ConsumerState<ProgramsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
+                    key: TourKeys.programsCalendarBtn,
                     icon: const Icon(Icons.calendar_month_rounded),
                     tooltip: 'የቀን መቁጠሪያ (Calendar)',
                     onPressed: () => context.push('/programs/calendar'),

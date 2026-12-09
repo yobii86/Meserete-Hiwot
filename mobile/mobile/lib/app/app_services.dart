@@ -46,44 +46,7 @@ class _AppServicesHostState extends ConsumerState<AppServicesHost> with WidgetsB
   DateTime? _lastTapTime;
   String? _lastPayload;
 
-  static String _pushDataToPayload(Map<String, dynamic> data) {
-    final nid = data['notification_id'] ?? data['id'] ?? '';
-    if (data['route'] != null && '${data['route']}'.isNotEmpty) {
-      return 'n:$nid|route:${data['route']}';
-    }
-    final rawEntityType = data['entity_type']?.toString();
-    final rawType = data['type']?.toString();
-    // Prioritize specific entity_type over generic broad module types like 'education', 'system', 'broadcast'
-    final effectiveType = (rawEntityType != null && rawEntityType.isNotEmpty && rawEntityType != 'education' && rawEntityType != 'system')
-        ? rawEntityType
-        : (rawType ?? rawEntityType ?? '');
-
-    if (effectiveType == 'sinksar' || effectiveType == 'holy_day') {
-      return 'n:$nid|sinksar:${data['date'] ?? ''}';
-    }
-    if (effectiveType == 'alarm' || effectiveType == 'program_alarm') {
-      return 'n:$nid|alarm:${data['entity_id'] ?? data['id'] ?? ''}';
-    }
-
-    final entityId = data['entity_id'] ?? data['quiz_id'] ?? data['lesson_id'] ?? data['class_id'] ?? data['id'] ?? '';
-    final buffer = StringBuffer('n:$nid|$effectiveType:$entityId');
-    if (data['attempt_id'] != null && '${data['attempt_id']}'.isNotEmpty) {
-      buffer.write('|attempt_id:${data['attempt_id']}');
-    }
-    if (data['lesson_id'] != null && '${data['lesson_id']}'.isNotEmpty) {
-      buffer.write('|lesson_id:${data['lesson_id']}');
-    }
-    if (data['quiz_id'] != null && '${data['quiz_id']}'.isNotEmpty) {
-      buffer.write('|quiz_id:${data['quiz_id']}');
-    }
-    if (data['class_id'] != null && '${data['class_id']}'.isNotEmpty) {
-      buffer.write('|class_id:${data['class_id']}');
-    }
-    if (data['date'] != null && '${data['date']}'.isNotEmpty) {
-      buffer.write('|date:${data['date']}');
-    }
-    return buffer.toString();
-  }
+  static String _pushDataToPayload(Map<String, dynamic> data) => PushService.pushDataToPayload(data);
 
   @override
   void initState() {
@@ -195,6 +158,9 @@ class _AppServicesHostState extends ConsumerState<AppServicesHost> with WidgetsB
 
     ref.listenManual(connectivityProvider, (prev, next) {
       if (next.value == true && prev?.value == false) {
+        if (ref.read(sessionProvider) is SignedIn) {
+          unawaited(push.registerForUser());
+        }
         unawaited(ref.read(syncServiceProvider).flush().then((_) => ref.read(offlinePackProvider).refresh()));
         unawaited(_syncProgramAlarms());
         unawaited(ref.read(downloadsProvider.notifier).retryFailed());

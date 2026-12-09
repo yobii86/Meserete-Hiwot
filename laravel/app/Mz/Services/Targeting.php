@@ -57,10 +57,35 @@ final class Targeting
             $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mpo')->whereColumn('mpo.user_id', 'u.id')->where('mpo.profession_other', 'like', $likeOther));
         }
 
-        foreach (['gender', 'marital_status'] as $k) {
+        foreach (['gender', 'marital_status', 'marriage_type', 'theology_education', 'secular_education', 'employer_type'] as $k) {
             if (! empty($filter[$k])) {
                 $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')->where("mp.$k", $filter[$k]));
             }
+        }
+        foreach (['sub_city', 'neighborhood'] as $k) {
+            if (! empty($filter[$k])) {
+                $likeProfile = '%' . $filter[$k] . '%';
+                $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')->where("mp.$k", 'like', $likeProfile));
+            }
+        }
+        if (! empty($filter['priesthood_rank'])) {
+            $rank = $filter['priesthood_rank'];
+            $qb->whereExists(function ($s) use ($rank) {
+                $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')
+                    ->where(fn ($w) => $w->where('mp.priesthood_ranks', 'like', '%"' . $rank . '"%')->orWhere('mp.abinet_education', $rank));
+            });
+        }
+        if (array_key_exists('pledge_confirmed', $filter) && $filter['pledge_confirmed'] !== null) {
+            if ($filter['pledge_confirmed']) {
+                $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')->where('mp.pledge_confirmed', 1));
+            } else {
+                $qb->whereNotExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')->where('mp.pledge_confirmed', 1));
+            }
+        }
+        if (array_key_exists('has_church_service', $filter) && $filter['has_church_service'] !== null) {
+            $hasService = fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')
+                ->whereNotNull('mp.church_service')->whereRaw("TRIM(mp.church_service) <> ''");
+            $filter['has_church_service'] ? $qb->whereExists($hasService) : $qb->whereNotExists($hasService);
         }
         if (! empty($filter['age_min']) || ! empty($filter['age_max'])) {
             $today = new \DateTimeImmutable(Dates::todayLocal());

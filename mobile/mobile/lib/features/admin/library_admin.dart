@@ -25,6 +25,7 @@ import '../guidance/contextual_help_sheet.dart';
 import '../settings/account_screens.dart' show BorrowingDetailBody, deadlineInfo;
 import '../../widgets/ethiopian_date_picker.dart';
 import 'admin_widgets.dart';
+import 'inventory_dashboard_screen.dart' show FineAssessmentsTab;
 import 'org_admin.dart' show departmentName;
 
 // =============================================================================
@@ -558,6 +559,13 @@ class _ItemEditorSheetState extends ConsumerState<ItemEditorSheet> {
   late final _notes = TextEditingController(text: _item?.notes);
   late String _status = _item?.status ?? 'active';
   late final String _domain = _item?.domain ?? 'mezmur';
+  late String _trackingMode = _item?.trackingMode ?? 'quantity';
+  late bool _isConsumable = _item?.isConsumable ?? false;
+  late final bool _requiresReturn = _item?.requiresReturn ?? true;
+  late bool _requiresInspection = _item?.requiresInspection ?? false;
+  late bool _requiresApproval = _item?.requiresApproval ?? false;
+  late bool _fineApplicable = _item?.fineApplicable ?? true;
+  late final _minStock = TextEditingController(text: '${_item?.minStockLevel ?? 0}');
   late int? _department = _item?.departmentId;
   late bool _direct = _item?.directBorrowable ?? false;
   late bool _renewable = _item?.renewable ?? false;
@@ -610,7 +618,14 @@ class _ItemEditorSheetState extends ConsumerState<ItemEditorSheet> {
       'category': _category ?? 'equipment',
       'domain': _domain,
       'description': opt(_desc),
-      'quantity': int.parse(_qty.text.trim()),
+      if (_item == null) 'tracking_mode': _trackingMode,
+      if (_item == null) 'quantity': _trackingMode == 'asset' ? 0 : int.parse(_qty.text.trim()),
+      'min_stock_level': int.tryParse(_minStock.text.trim()) ?? 0,
+      'is_consumable': _isConsumable,
+      'requires_return': _isConsumable ? false : _requiresReturn,
+      'requires_inspection': _requiresInspection,
+      'requires_approval': _requiresApproval,
+      'fine_applicable': _isConsumable ? false : _fineApplicable,
       'condition': opt(_condition),
       'location': opt(_location),
       'notes': opt(_notes),
@@ -704,12 +719,44 @@ class _ItemEditorSheetState extends ConsumerState<ItemEditorSheet> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_item == null) ...[
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'quantity', label: Text(isEn ? 'Quantity-Based' : 'በብዛት')),
+                ButtonSegment(value: 'asset', label: Text(isEn ? 'Individual Assets' : 'በተናጠል')),
+              ],
+              selected: {_trackingMode},
+              onSelectionChanged: (s) => setState(() => _trackingMode = s.first),
+            ),
+            const SizedBox(height: 12),
+          ] else ...[
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(isEn ? 'Tracking Mode: ${_item!.trackingMode}' : 'አቆጣጠር: ${_item!.trackingMode}'),
+              subtitle: Text(isEn ? 'Stock: ${_item!.available} avail / ${_item!.quantity} total (use Stock Ledger to adjust)' : 'ክምችት: ${_item!.available} / ${_item!.quantity}'),
+            ),
+          ],
+          if (_item == null && _trackingMode == 'quantity')
+            TextFormField(
+              controller: _qty,
+              keyboardType: TextInputType.number,
+              validator: (s) => v.intRange(s, min: 0, max: 100000),
+              decoration: InputDecoration(labelText: l.quantity, errorText: serverFieldError(l, _error, 'quantity')),
+            ),
+          const SizedBox(height: 10),
           TextFormField(
-            controller: _qty,
+            controller: _minStock,
             keyboardType: TextInputType.number,
-            validator: (s) => v.intRange(s, min: 0, max: 100000),
-            decoration: InputDecoration(labelText: l.quantity, errorText: serverFieldError(l, _error, 'quantity')),
+            decoration: InputDecoration(labelText: isEn ? 'Minimum Stock Level' : 'ዝቅተኛ የክምችት መጠን'),
           ),
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(isEn ? 'Consumable (no return)' : 'ተጠቃሚ / የሚያልቅ (የማይመለስ)'), value: _isConsumable, onChanged: (x) => setState(() => _isConsumable = x)),
+          if (!_isConsumable) ...[
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(isEn ? 'Return Inspection Required' : 'ሲመለስ ምርመራ ያስፈልጋል'), value: _requiresInspection, onChanged: (x) => setState(() => _requiresInspection = x)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(isEn ? 'Fine Applicable' : 'ቅጣት ይተገበራል'), value: _fineApplicable, onChanged: (x) => setState(() => _fineApplicable = x)),
+          ],
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(isEn ? 'Approval Required' : 'ማጽደቅ ያስፈልጋል'), value: _requiresApproval, onChanged: (x) => setState(() => _requiresApproval = x)),
           const SizedBox(height: 12),
           TextFormField(controller: _condition, validator: (s) => v.text(s, max: 100, optional: true), decoration: InputDecoration(labelText: l.condition)),
           const SizedBox(height: 12),
@@ -843,7 +890,7 @@ class _BorrowingsAdminScreenState extends ConsumerState<BorrowingsAdminScreen> {
               ),
               const SizedBox(width: 8),
               ChoiceChip(
-                label: Text(l.isEn ? 'Grouped by Book' : 'በመጽሐፍ የተመደቡ'),
+                label: Text(l.isEn ? 'Grouped by Item' : 'በዕቃ የተመደቡ'),
                 selected: _groupByBook,
                 onSelected: (v) => setState(() => _groupByBook = true),
               ),
@@ -1008,10 +1055,10 @@ class _GroupedBorrowingsViewState extends ConsumerState<_GroupedBorrowingsView> 
             elevation: 0.5,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             child: ExpansionTile(
-              leading: ListThumb(icon: Icons.menu_book_rounded, imageUrl: item.imageUrl),
+              leading: ListThumb(icon: Icons.inventory_2_outlined, imageUrl: item.imageUrl),
               title: Text(item.name, style: context.sans(15, weight: FontWeight.w700)),
               subtitle: Text(
-                '${item.code} · ${widget.l.isEn ? '$totalCopies copies out on loan' : '$totalCopies ቅጂዎች ተውሰዋል'} (${loans.length} ${widget.l.isEn ? 'borrowers' : 'ተጠቃሚዎች'})',
+                '${item.code} · ${widget.l.isEn ? '$totalCopies units out on loan' : '$totalCopies ዕቃዎች ተውሰዋል'} (${loans.length} ${widget.l.isEn ? 'borrowers' : 'ተጠቃሚዎች'})',
                 style: context.sans(12, color: context.palette.muted),
               ),
               children: [
@@ -1119,18 +1166,9 @@ class _IssueBorrowingScreenState extends ConsumerState<IssueBorrowingScreen> {
             },
           ),
           SettingsTile(
-            icon: Icons.menu_book_rounded,
-            label: l.isEn ? 'Book (Library)' : 'መጽሐፍ (ከቤተ-መጻሕፍት)',
-            value: _item != null && _item!.domain == 'library' ? '${_item!.name}\n${l.availableOf(_item!.available, _item!.quantity)}' : (l.isEn ? 'Select Book' : 'መጽሐፍ ይምረጡ'),
-            onTap: () async {
-              final it = await pickBook(context);
-              if (it != null) setState(() => _item = it);
-            },
-          ),
-          SettingsTile(
             icon: Icons.inventory_2_outlined,
-            label: l.isEn ? 'Generic Item (Inventory)' : 'አጠቃላይ ንብረት / ዕቃ',
-            value: _item != null && _item!.domain != 'library' ? '${_item!.name}\n${l.availableOf(_item!.available, _item!.quantity)}' : (l.isEn ? 'Select Generic Item' : 'አጠቃላይ ዕቃ ይምረጡ'),
+            label: l.isEn ? 'General Item (Inventory)' : 'አጠቃላይ ንብረት / ዕቃ',
+            value: _item != null ? '${_item!.name}\n${l.availableOf(_item!.available, _item!.quantity)}' : (l.isEn ? 'Select General Item' : 'አጠቃላይ ዕቃ ይምረጡ'),
             onTap: () async {
               final it = await pickItem(context);
               if (it != null) setState(() => _item = it);
@@ -1502,51 +1540,62 @@ class FinesAdminScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
+    final isEn = l.isEn;
     final me = ref.watch(currentUserProvider)!;
-    return AdminScaffold(
-      title: l.fines,
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-        if (me.can(Perm.finesManage))
-          AsyncView(
-            value: ref.watch(_policyProvider),
-            onRetry: () => ref.invalidate(_policyProvider),
-            data: (p) => _PolicyForm(policy: p, onSaved: () => ref.invalidate(_policyProvider)),
-          ),
-        if (me.can(Perm.borrowingManage)) ...[
-          SectionHeader(
-            title: l.returnConditions,
-            trailing: l.add,
-            onTrailingTap: () async {
-              final label = await promptText(context, title: l.returnConditions, label: l.title, required: true);
-              if (label == null || label.isEmpty || !context.mounted) return;
-              await runWithProgress(context, () => ref.read(adminRepositoryProvider).saveReturnCondition(null, {'label': label}), success: l.saved);
-              ref.invalidate(_conditionsProvider);
-            },
-          ),
-          AsyncView(
-            value: ref.watch(_conditionsProvider),
-            onRetry: () => ref.invalidate(_conditionsProvider),
-            data: (list) => SettingsGroup(children: [
-              for (final c in list)
-                ExpansionTile(
-                  title: Text('${c['label']}'),
-                  subtitle: Text([if (asBool(c['marks_lost'])) l.marksLost, if (asBool(c['restock'])) l.restock, if (!asBool(c['is_active'])) l.inactive].join(' · ')),
-                  children: [
-                    for (final flag in [('marks_lost', l.marksLost), ('restock', l.restock), ('is_active', l.active)])
-                      SwitchListTile(
-                        title: Text(flag.$2),
-                        value: asBool(c[flag.$1]),
-                        onChanged: (v) async {
-                          await runWithProgress(context, () => ref.read(adminRepositoryProvider).saveReturnCondition(asIntOr(c['id']), {flag.$1: v}));
-                          ref.invalidate(_conditionsProvider);
-                        },
-                      ),
-                  ],
-                ),
-            ]),
-          ),
-        ],
-      ]),
+    return DefaultTabController(
+      length: 2,
+      child: AdminScaffold(
+        title: l.fines,
+        bottom: TabBar(tabs: [
+          Tab(text: isEn ? 'Assessments & Payments' : 'ቅጣቶች እና ክፍያዎች'),
+          Tab(text: isEn ? 'Policy & Conditions' : 'መመሪያ እና ሁኔታዎች'),
+        ]),
+        body: TabBarView(children: [
+          const FineAssessmentsTab(),
+          ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+            if (me.can(Perm.finesManage))
+              AsyncView(
+                value: ref.watch(_policyProvider),
+                onRetry: () => ref.invalidate(_policyProvider),
+                data: (p) => _PolicyForm(policy: p, onSaved: () => ref.invalidate(_policyProvider)),
+              ),
+            if (me.can(Perm.borrowingManage)) ...[
+              SectionHeader(
+                title: l.returnConditions,
+                trailing: l.add,
+                onTrailingTap: () async {
+                  final label = await promptText(context, title: l.returnConditions, label: l.title, required: true);
+                  if (label == null || label.isEmpty || !context.mounted) return;
+                  await runWithProgress(context, () => ref.read(adminRepositoryProvider).saveReturnCondition(null, {'label': label}), success: l.saved);
+                  ref.invalidate(_conditionsProvider);
+                },
+              ),
+              AsyncView(
+                value: ref.watch(_conditionsProvider),
+                onRetry: () => ref.invalidate(_conditionsProvider),
+                data: (list) => SettingsGroup(children: [
+                  for (final c in list)
+                    ExpansionTile(
+                      title: Text('${c['label']}'),
+                      subtitle: Text([if (asBool(c['marks_lost'])) l.marksLost, if (asBool(c['restock'])) l.restock, if (!asBool(c['is_active'])) l.inactive].join(' · ')),
+                      children: [
+                        for (final flag in [('marks_lost', l.marksLost), ('restock', l.restock), ('is_active', l.active)])
+                          SwitchListTile(
+                            title: Text(flag.$2),
+                            value: asBool(c[flag.$1]),
+                            onChanged: (v) async {
+                              await runWithProgress(context, () => ref.read(adminRepositoryProvider).saveReturnCondition(asIntOr(c['id']), {flag.$1: v}));
+                              ref.invalidate(_conditionsProvider);
+                            },
+                          ),
+                      ],
+                    ),
+                ]),
+              ),
+            ],
+          ]),
+        ]),
+      ),
     );
   }
 }

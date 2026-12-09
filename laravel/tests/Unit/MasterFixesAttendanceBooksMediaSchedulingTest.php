@@ -422,26 +422,36 @@ class MasterFixesAttendanceBooksMediaSchedulingTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // 1. Payments::record() for 2019-01 must throw MESKEREM_2019_NOT_PAYABLE
+        DB::statement('CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id INTEGER NULL, is_hidden INTEGER DEFAULT 0, action VARCHAR(80), entity_type VARCHAR(60), entity_id INTEGER NULL, metadata TEXT NULL, ip VARCHAR(64) NULL, user_agent VARCHAR(255) NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)');
+
+        // 1. ContributionReceipts::calculateExpected() for 2019-01 (Meskerem 2019 EC) must succeed now that 2019-01 is restored
+        $calc = ContributionReceipts::calculateExpected($userId, null, 3);
+        $this->assertSame('2019-01', $calc['period']);
+        $this->assertSame('2019-03', $calc['coverage_end']);
+        $this->assertEquals(150.0, $calc['expected_amount']);
+
+        // 2. Skipping 2019-01 to pay 2019-02 directly must throw SEQUENTIAL_PAYMENT_REQUIRED
         try {
-            Payments::record($this->actx, [
-                'user_id' => $userId,
-                'period' => '2019-01',
-                'months' => 1,
-                'method' => 'cash',
-            ]);
-            $this->fail('Expected MESKEREM_2019_NOT_PAYABLE on Payments::record');
+            ContributionReceipts::calculateExpected($userId, '2019-02', 1);
+            $this->fail('Expected SEQUENTIAL_PAYMENT_REQUIRED');
         } catch (ApiError $e) {
-            $this->assertSame('MESKEREM_2019_NOT_PAYABLE', $e->errorCode);
+            $this->assertSame('SEQUENTIAL_PAYMENT_REQUIRED', $e->errorCode);
         }
 
-        // 2. ContributionReceipts::calculateExpected() for 2019-01 must throw MESKEREM_2019_NOT_PAYABLE
-        try {
-            ContributionReceipts::calculateExpected($userId, '2019-01', 1);
-            $this->fail('Expected MESKEREM_2019_NOT_PAYABLE on calculateExpected');
-        } catch (ApiError $e) {
-            $this->assertSame('MESKEREM_2019_NOT_PAYABLE', $e->errorCode);
-        }
+        // 3. Payments::record() for 2019-01 must succeed
+        $rec = Payments::record($this->actx, [
+            'user_id' => $userId,
+            'period' => '2019-01',
+            'months' => 2,
+            'method' => 'cash',
+        ]);
+        $this->assertSame('2019-01', $rec['period']);
+        $this->assertSame('2019-02', $rec['coverage_end']);
+
+        // 4. Next payable period after paying through Tikimt (2019-02) is Hidar (2019-03); 3 months = Hidar..Ginbot/Tir (2019-03..2019-05)
+        $nextCalc = ContributionReceipts::calculateExpected($userId, null, 3);
+        $this->assertSame('2019-03', $nextCalc['period']);
+        $this->assertSame('2019-05', $nextCalc['coverage_end']);
     }
 
     public function testYearSummaryReturnsStructuredPaidAndUnpaidMonths(): void

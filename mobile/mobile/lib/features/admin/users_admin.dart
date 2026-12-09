@@ -21,6 +21,7 @@ import '../members/profile_changes.dart' show ProfileHistoryScreen;
 import 'admin_widgets.dart';
 import 'member_filters.dart';
 import 'programs_admin.dart' show pickProgram;
+import 'report_export.dart';
 import '../guidance/contextual_help_sheet.dart';
 
 /// Users: search, filter, paginate, select (individual / visible / all matching) and bulk actions.
@@ -122,6 +123,8 @@ class _UsersAdminScreenState extends ConsumerState<UsersAdminScreen> {
             PopupMenuItem(value: 'clear', child: Text(l.clearSelection)),
           ],
         ),
+        if (user.canAny([Perm.reportsView, Perm.hrManage]))
+          ReportExportButton(kind: 'users', filters: () => _filter),
         const ContextualHelpButton(screenRoute: '/admin/users'),
       ],
       fab: _selecting || !user.can(Perm.usersCreate)

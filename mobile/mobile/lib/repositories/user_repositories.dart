@@ -16,14 +16,24 @@ class ProgramRepository {
 
   Future<Program> get(int id) => _api.get('/programs/$id', parse: (d) => Program.fromJson(asJson(d)));
 
-  Future<Program> requestPermission(int id, {String? reason}) =>
-      _api.post('/programs/$id/permission', body: {'reason': ?reason}, parse: (d) => Program.fromJson(asJson(d)));
+  Future<Program> requestPermission(int id, {String? reason, String? date}) => _api.post(
+        '/programs/$id/permission',
+        body: {
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+          if (date != null && date.isNotEmpty) 'date': date,
+        },
+        parse: (d) => Program.fromJson(asJson(d)),
+      );
 
   /// The member's own reminders for a program (minutes before; null = the program's reminders).
   Future<Program> setMyReminders(int id, List<int>? offsets) =>
       _api.put('/programs/$id/my-reminders', body: {'offsets': offsets}, parse: (d) => Program.fromJson(asJson(d)));
 
-  Future<Program> cancelPermission(int id) => _api.delete('/programs/$id/permission', parse: (d) => Program.fromJson(asJson(d)));
+  Future<Program> cancelPermission(int id, {String? date}) => _api.delete(
+        '/programs/$id/permission',
+        query: {if (date != null && date.isNotEmpty) 'date': date},
+        parse: (d) => Program.fromJson(asJson(d)),
+      );
 
   Future<Paged<AttendanceRecord>> myAttendance({int page = 1}) => _api.getPage('/attendance/me', AttendanceRecord.fromJson, page: page);
 
@@ -72,6 +82,10 @@ class BorrowingRepository {
       _api.getPage('/borrowings/me', Borrowing.fromJson, page: page, query: {'status': status, 'domain': domain});
 
   Future<Borrowing> mineOne(int id) => _api.get('/borrowings/me/$id', parse: (d) => Borrowing.fromJson(asJson(d)));
+
+  Future<Borrowing> requestBorrowing(Json body) => _api.post('/borrowings/request', body: body, parse: (d) => Borrowing.fromJson(asJson(d)));
+
+  Future<Borrowing> confirmReceipt(int id) => _api.post('/borrowings/$id/confirm-receipt', parse: (d) => Borrowing.fromJson(asJson(d)));
 
   Future<List<int>> signature(int id) => _api.bytes('/borrowings/$id/signature');
 }

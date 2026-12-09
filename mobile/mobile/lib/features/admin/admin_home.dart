@@ -123,7 +123,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         l.adminGroupProperties,
         AdminScope.shared,
         [
-          _Module(l.items, Icons.inventory_2_outlined, '/admin/items', [Perm.itemsManage], scope: AdminScope.shared),
+          _Module(isEn ? 'Inventory Dashboard' : 'የንብረት መከታተያ', Icons.dashboard_outlined, '/admin/inventory', [Perm.itemsManage, Perm.itemsView, Perm.stockView, Perm.borrowingManage], scope: AdminScope.shared),
+          _Module(l.items, Icons.inventory_2_outlined, '/admin/items', [Perm.itemsManage, Perm.itemsView], scope: AdminScope.shared),
+          _Module(isEn ? 'Tracked Assets' : 'የተመዘገቡ ንብረቶች', Icons.qr_code_2_rounded, '/admin/assets', [Perm.itemsManage, Perm.assetsManage], scope: AdminScope.shared),
           _Module(l.borrowing, Icons.swap_horiz_rounded, '/admin/borrowings', [Perm.borrowingManage], scope: AdminScope.shared),
           _Module(l.propRequests, Icons.inventory_outlined, '/admin/property-requests', [Perm.propertyRequest, Perm.propertyReview], scope: AdminScope.shared),
         ],
@@ -150,7 +152,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           _Module(l.elContentTitle, Icons.auto_stories_outlined, '/edu/content', [Perm.educationContent, Perm.educationManage], scope: AdminScope.education),
           _Module(l.regTitle, Icons.how_to_reg_rounded, '/edu/registrations', [Perm.educationRegister, Perm.educationManage], scope: AdminScope.education),
           _Module(
-            isEn ? 'Attendance Dashboard' : 'የተማሪዎች ክትትል ዳሽቦርድ',
+            isEn ? 'Attendance Dashboard' : 'የተማሪዎች ክትትል መከታተያ',
             Icons.fact_check_outlined,
             '/edu/admin/attendance',
             [Perm.educationAttendanceView, Perm.educationManage, Perm.educationView, Perm.educationReports],

@@ -272,7 +272,7 @@ class _SelectionDetailScreenState extends ConsumerState<SelectionDetailScreen> {
                         final res = await runWithProgress(
                           ctx,
                           () => repo.submitSelectionReview(widget.selectionId, {
-                            'department': dept,
+                            'department_name': dept,
                             'decision': decision,
                             'comments': comments ?? '',
                           }),
@@ -682,7 +682,14 @@ class _SelectionDetailScreenState extends ConsumerState<SelectionDetailScreen> {
                     ]),
                   ),
                 const Divider(height: 16),
-                Text('${l.polTotalMinimum}: ${_n(asDouble(cfg['total_minimum']))} · ${componentName(l, 'bonus')}: ${_n(asDouble(asJson(cfg['bonus'])['max']))}', style: context.sans(13)),
+                Builder(builder: (context) {
+                  final bonusCfg = asJson(cfg['bonus']);
+                  final bonusEnabled = bonusCfg['enabled'] != false;
+                  final bonusLabel = bonusEnabled
+                      ? _n(asDouble(bonusCfg['max']))
+                      : (l.isEn ? 'Disabled' : 'ዝግ');
+                  return Text('${l.polTotalMinimum}: ${_n(asDouble(cfg['total_minimum']))} · ${componentName(l, 'bonus')}: $bonusLabel', style: context.sans(13));
+                }),
                 Text(cfg['exams_required'] == true ? l.selExamsRequired : l.selExamsNotRequired, style: context.sans(13)),
                 const SizedBox(height: 6),
                 Text(l.selFormula, style: context.sans(11, color: p.muted)),
@@ -795,6 +802,65 @@ class _SelectionResultScreenState extends ConsumerState<SelectionResultScreen> {
     if (r != null) setState(() => _future = _load());
   }
 
+  Future<void> _enterManualExamScore() async {
+    final l = context.l10n;
+    final scoreCtrl = TextEditingController();
+    final maxCtrl = TextEditingController(text: '100');
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.isEn ? 'Manual Selection Exam Score' : 'በእጅ የሚገባ የምርጫ ፈተና ውጤት'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: scoreCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.isEn ? 'Score' : 'ውጤት'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: maxCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.isEn ? 'Max Score' : 'ከፍተኛ ነጥብ'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: reasonCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: l.reason),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.save)),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final sc = double.tryParse(scoreCtrl.text.trim());
+    final mx = double.tryParse(maxCtrl.text.trim()) ?? 100;
+    final reason = reasonCtrl.text.trim();
+    if (sc == null || reason.length < 3) {
+      showSnack(context, l.isEn ? 'Enter valid score and reason (min 3 chars)' : 'እባክዎ ትክክለኛ ውጤትና ምክንያት ያስገቡ');
+      return;
+    }
+    final r = await runWithProgress(
+      context,
+      () => ref.read(stageRepositoryProvider).setSelectionManualExamScore(
+        asIntOr(widget.selection['id']),
+        widget.userId,
+        score: sc,
+        maxScore: mx,
+        reason: reason,
+      ),
+      success: l.saved,
+    );
+    if (r != null) setState(() => _future = _load());
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -813,6 +879,14 @@ class _SelectionResultScreenState extends ConsumerState<SelectionResultScreen> {
             data: d,
             forMember: false,
             footer: [
+              if (['draft', 'open', 'review'].contains(status) && (me.can(Perm.educationManage) || me.isSuperAdmin)) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: Text(l.isEn ? 'Enter Manual Selection Exam Score' : 'የምርጫ ፈተና ውጤት በእጅ አስገባ'),
+                  onPressed: _enterManualExamScore,
+                ),
+              ],
               if (canOverride) ...[
                 const SizedBox(height: 12),
                 Text(l.selExceptionHint, style: context.sans(12, color: context.palette.muted)),
@@ -881,6 +955,10 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
   DateTime? _to;
   Set<String> _groups = {'youth_adult', 'married'};
   bool _exams = true;
+  Set<String> _assessmentTypes = {};
+  bool _bonusEnabled = true;
+  bool _bonusUseAsEligibility = false;
+  final _bonusMezmurMaxLimit = TextEditingController();
   Set<int> _classes = {};
   Set<int> _courses = {};
   Set<int> _mezCats = {};
@@ -962,7 +1040,11 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
         _contribStartMonth = 1;
         _contribEndMonth = 5;
       }
-      _bonusMax.text = _n(asDouble(bonus['max'], 30));
+      _bonusMax.text = _n(asDouble(bonus['max'], 5));
+      _bonusEnabled = bonus['enabled'] != false;
+      _bonusUseAsEligibility = bonus['use_as_eligibility'] == true;
+      _bonusMezmurMaxLimit.text = bonus['mezmur_max_limit'] == null ? '' : _n(asDouble(bonus['mezmur_max_limit']));
+      _assessmentTypes = asValues(edu['assessment_types'], (x) => '$x').toSet();
       _bonusCats = _ids(bonus['category_ids']);
       _bonusPrograms = _ids(bonus['program_ids']);
       final att = {...asJson(asJson(_options['defaults'])['attendance']), ...asJson(cfg['attendance'])};
@@ -1011,7 +1093,11 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
         'minimums': {for (final k in selectionComponents) k: _min[k]!.text.trim().isEmpty ? null : _v(_min[k]!)},
         'total_minimum': _v(_totalMin),
         'exams_required': _exams,
-        'education': {'class_ids': _classes.toList(), 'course_ids': _courses.toList()},
+        'education': {
+          'class_ids': _classes.toList(),
+          'course_ids': _courses.toList(),
+          if (_assessmentTypes.isNotEmpty) 'assessment_types': _assessmentTypes.toList(),
+        },
         'mezmur': {'category_ids': _mezCats.toList(), 'included_program_ids': _included.toList(), 'excluded_program_ids': _excluded.toList()},
         'contribution': {
           'late_credit': (_v(_lateCredit) / 100).clamp(0, 1),
@@ -1019,7 +1105,14 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
           'start_month': _contribUseRange ? _contribStartMonth : null,
           'end_month': _contribUseRange ? _contribEndMonth : null,
         },
-        'bonus': {'max': _v(_bonusMax).clamp(0, 30), 'category_ids': _bonusCats.toList(), 'program_ids': _bonusPrograms.toList()},
+        'bonus': {
+          'enabled': _bonusEnabled,
+          'max': _bonusEnabled ? _v(_bonusMax).clamp(0, 5) : 0,
+          'category_ids': _bonusEnabled ? _bonusCats.toList() : const <int>[],
+          'program_ids': _bonusEnabled ? _bonusPrograms.toList() : const <int>[],
+          'mezmur_max_limit': _bonusEnabled && _bonusMezmurMaxLimit.text.trim().isNotEmpty ? _v(_bonusMezmurMaxLimit).clamp(0, 100) : null,
+          'use_as_eligibility': _bonusEnabled ? _bonusUseAsEligibility : false,
+        },
         'attendance': {
           'present': _v(_ptPresent).clamp(0, 100),
           // Kept equal to attended (no late status; the server still checks late <= present).
@@ -1291,6 +1384,29 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
                     value: _exams,
                     onChanged: (v) => setState(() => _exams = v),
                   ),
+                  if (_exams) ...[
+                    Text(
+                      l.isEn ? 'Eligible Assessment Types (empty = all)' : 'የሚቆጠሩ የምዘና ዓይነቶች (ባዶ = ሁሉም)',
+                      style: context.sans(13, weight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 4, children: [
+                      for (final t in const [
+                        ('assignment', 'Assignment'),
+                        ('quiz', 'Quiz'),
+                        ('midterm', 'Midterm'),
+                        ('final', 'Final'),
+                        ('project', 'Project'),
+                        ('classwork', 'Classwork'),
+                      ])
+                        FilterChip(
+                          label: Text(t.$2),
+                          selected: _assessmentTypes.contains(t.$1),
+                          onSelected: _full ? (v) => setState(() => v ? _assessmentTypes.add(t.$1) : _assessmentTypes.remove(t.$1)) : null,
+                        ),
+                    ]),
+                    const SizedBox(height: 10),
+                  ],
                   AppCard(
                     padding: const EdgeInsets.all(14),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1468,13 +1584,36 @@ class _SelectionEditorScreenState extends ConsumerState<SelectionEditorScreen> {
                       ),
                   ],
                   SectionHeader(title: componentName(l, 'bonus')),
-                  _num(_bonusMax, l.selBonusMax, helper: l.selBonusHint),
-                  const SizedBox(height: 8),
-                  Text(l.selBonusSources, style: context.sans(13, weight: FontWeight.w600)),
-                  const SizedBox(height: 6),
-                  _chips(cats, _bonusCats, catLabel),
-                  const SizedBox(height: 6),
-                  _chips(asJsonList(_options['programs']), _bonusPrograms, (x) => '${x['title']}'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.isEn ? 'Enable Service Attendance Bonus' : 'የአገልግሎት ክትትል ቦነስ ክፈት'),
+                    value: _bonusEnabled,
+                    onChanged: _full ? (v) => setState(() => _bonusEnabled = v) : null,
+                  ),
+                  if (_bonusEnabled) ...[
+                    _num(_bonusMax, l.selBonusMax, helper: l.selBonusHint),
+                    const SizedBox(height: 8),
+                    _num(
+                      _bonusMezmurMaxLimit,
+                      l.isEn ? 'Max Mezmur Attendance Result Limit (%)' : 'ከፍተኛ የመዝሙር ክትትል ውጤት ገደብ (%)',
+                      helper: l.isEn ? 'Optional cap (defaults to Mezmur weight)' : 'አማራጭ ገደብ (ባዶ ከሆነ የመዝሙር ክብደትን ይጠቀማል)',
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.isEn ? 'Use Bonus as Eligibility Requirement' : 'ቦነስ እንደ ብቁነት መስፈርት ይቆጠር'),
+                      subtitle: Text(l.isEn
+                          ? 'Independent from adding bonus points to Mezmur attendance'
+                          : 'ቦነስ ነጥብ ከመጨመር በተለየ እንደ ግዴታ መስፈርት ለማድረግ'),
+                      value: _bonusUseAsEligibility,
+                      onChanged: _full ? (v) => setState(() => _bonusUseAsEligibility = v) : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(l.selBonusSources, style: context.sans(13, weight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    _chips(cats, _bonusCats, catLabel),
+                    const SizedBox(height: 6),
+                    _chips(asJsonList(_options['programs']), _bonusPrograms, (x) => '${x['title']}'),
+                  ],
                   const SizedBox(height: 16),
                   Text(l.selFormula, style: context.sans(11, color: p.muted)),
                   const SizedBox(height: 16),

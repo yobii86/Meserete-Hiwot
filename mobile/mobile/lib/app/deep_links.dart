@@ -61,7 +61,7 @@ String routeForEntity(
       'program' || 'program_reminder' => '/programs',
       'alarm' || 'program_alarm' => '/programs',
       'attendance' || 'attendance_record' || 'attendance_request' || 'attendance_session' =>
-        '/settings/attendance-calendar',
+        '/settings/attendance',
       'choir' => '/settings/me',
       'payment' || 'receipt' || 'payment_receipt' || 'contribution' => '/settings/payments',
       'contribution_receipt' => (data?['admin_review'] == false || data?['target'] == 'member')
@@ -74,7 +74,7 @@ String routeForEntity(
       'edu_assignment' => '/edu/assignments',
       'edu_announcement' => '/edu/announcements',
       'edu_score' || 'edu_grading' => '/edu/progress',
-      'edu_certificate' => '/edu/more',
+      'edu_certificate' => '/edu/progress',
       'chat' || 'message' || 'department' => '/settings',
       'project' || 'task' || 'project_task' || 'project_expense' || 'project_suggestion' => '/projects',
       'borrowing' || 'borrowing_due' || 'borrowing_overdue' => '/settings/me',
@@ -135,7 +135,7 @@ String routeForEntity(
     'edu_course' => '/edu/course/$id?tab=assessments',
     'edu_assessment' => '/edu/review/assessment/$id',
     'edu_grading' || 'edu_score' => '/edu/progress',
-    'edu_certificate' => '/edu/more',
+    'edu_certificate' => '/edu/progress',
 
     // Sinksar & Holy Days
     'sinksar' || 'holy_day' => extra != null && extra.isNotEmpty ? '/sinksar/$extra' : '/sinksar',

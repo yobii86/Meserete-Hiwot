@@ -14,7 +14,7 @@ final class EduScores
 {
     private static function checkPermission(AuthContext $auth): void
     {
-        if (! $auth->can('education.reports') && ! $auth->can('education.manage') && ! $auth->isAdmin) {
+        if (! $auth->isSystem && ! $auth->can('education.reports') && ! $auth->can('education.manage')) {
             throw ApiError::forbidden('FORBIDDEN', 'Permission education.reports required');
         }
     }
@@ -257,7 +257,7 @@ final class EduScores
         $classIds = $classes->keys()->all();
 
         $courses = DB::table('edu_courses as co')
-            ->when(! empty($classIds), fn ($q) => $q->whereIn('co.class_id', $classIds))
+            ->whereIn('co.class_id', $classIds ?: [0])
             ->get(['co.id', 'co.class_id', 'co.subject_id']);
         $coursesByClass = $courses->groupBy('class_id');
 
@@ -354,22 +354,17 @@ final class EduScores
     public static function forStudent(AuthContext $auth, int $studentId): array
     {
         $isSelf = (int) $auth->id === $studentId;
-        if (! $isSelf && ! $auth->can('education.reports') && ! $auth->can('education.manage') && ! $auth->isAdmin) {
+        $canSeeAll = $auth->isSystem || $auth->can('education.reports') || $auth->can('education.manage');
+        $teacherCourseIds = null;
+        if (! $isSelf && ! $canSeeAll) {
             $enrolledClasses = DB::table('edu_enrollments')->where('user_id', $studentId)->pluck('class_id')->all();
             $teachesStudent = false;
             if ($enrolledClasses) {
-                $hasTeacherCol = Schema::hasColumn('edu_courses', 'teacher_user_id');
-                if (Schema::hasTable('edu_course_teachers')) {
-                    $teachesStudent = DB::table('edu_courses as c')
-                        ->leftJoin('edu_course_teachers as ct', 'ct.course_id', '=', 'c.id')
-                        ->whereIn('c.class_id', $enrolledClasses)
-                        ->where(fn ($q) => ($hasTeacherCol ? $q->where('c.teacher_user_id', $auth->id) : $q)
-                            ->orWhere(fn ($q2) => $q2->where('ct.user_id', $auth->id)->where('ct.status', 'active')))
-                        ->exists();
-                } elseif ($hasTeacherCol) {
-                    $teachesStudent = DB::table('edu_courses as c')
-                        ->whereIn('c.class_id', $enrolledClasses)
-                        ->where('c.teacher_user_id', $auth->id)
+                $teacherCourseIds = Edu::myTeachingCourseIds($auth->id);
+                if (! empty($teacherCourseIds)) {
+                    $teachesStudent = DB::table('edu_courses')
+                        ->whereIn('id', $teacherCourseIds)
+                        ->whereIn('class_id', $enrolledClasses)
                         ->exists();
                 }
 
@@ -401,12 +396,14 @@ final class EduScores
         // 2. Finalized subject / course marks
         $courseNameCol = Schema::hasColumn('edu_courses', 'name') ? 'c.name' : 'c.title';
         $outcomeCol = Schema::hasColumn('edu_course_outcomes', 'percent') ? 'percent' : 'score_percent';
-        $courseOutcomes = DB::table('edu_course_outcomes as co')
+        $courseOutcomesQ = DB::table('edu_course_outcomes as co')
             ->join('edu_courses as c', 'c.id', '=', 'co.course_id')
             ->where('co.user_id', $studentId)
+            ->when(! $canSeeAll, fn ($q) => $q->where('co.status', 'finalized'))
+            ->when($teacherCourseIds !== null && ! empty($teacherCourseIds), fn ($q) => $q->whereIn('co.course_id', $teacherCourseIds))
             ->select('co.*', DB::raw("{$courseNameCol} as course_title"), 'co.' . $outcomeCol . ' as final_percent')
-            ->orderBy(DB::raw($courseNameCol))
-            ->get();
+            ->orderBy(DB::raw($courseNameCol));
+        $courseOutcomes = $courseOutcomesQ->get();
 
         // 3. Quiz & Exam attempts with strict pending manual grading masking
         $now = Dates::sql(Dates::now());
@@ -447,8 +444,9 @@ final class EduScores
             $qids = ! empty($att->question_ids) ? (is_array($att->question_ids) ? $att->question_ids : json_decode($att->question_ids, true)) : [];
             $totalQuestions = is_array($qids) && ! empty($qids) ? count($qids) : (int) DB::table('edu_quiz_questions')->where('quiz_id', $att->quiz_id)->count();
 
-            // Maximum score: if attempt or quiz specifies a max_score, use it; otherwise use the total questions count
-            $maxScore = (float) ($att->quiz_max_score ?: ($att->attempt_max_score ?: ($totalQuestions > 0 ? $totalQuestions : 100)));
+            // Maximum score: raw auto_score + manual_score are in attempt_max_score units (sum of question points).
+            // Prioritize attempt_max_score over quiz_max_score so scores like 1/1 or 3/6 compute 100% or 50% accurately.
+            $maxScore = (float) ($att->attempt_max_score ?: ($totalQuestions > 0 ? $totalQuestions : ($att->quiz_max_score ?: 100)));
             $rawTotal = (float) ($att->auto_score ?? 0) + (float) ($att->manual_score ?? 0);
             $calculatedPercent = $maxScore > 0 ? round(($rawTotal / $maxScore) * 100, 2) : 0.0;
 

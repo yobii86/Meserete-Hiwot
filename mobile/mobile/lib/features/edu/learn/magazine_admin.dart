@@ -153,11 +153,11 @@ class _EduMagazinesAdminScreenState extends ConsumerState<EduMagazinesAdminScree
 
     final confirm = await showConfirm(
       context,
-      title: isPublished ? (l.isEn ? 'Unpublish Issue' : 'እትሙን ከህትመት አንሳ') : (l.isEn ? 'Publish Issue' : 'እትሙን አትም'),
+      title: isPublished ? (l.isEn ? 'Unpublish Issue' : 'እትሙን ከተማሪዎች ሰውር') : (l.isEn ? 'Publish Issue' : 'እትሙን ይፋ አድርግ'),
        isPublished
-          ? (l.isEn ? 'Unpublishing "$title" will hide it from students.' : '«$title» ከህትመት ሲነሳ ከተማሪዎች ይሰወራል። እርግጠኛ ነዎት?')
+          ? (l.isEn ? 'Unpublishing "$title" will hide it from students.' : '«$title» ይፋ መሆኑ ሲነሳ ከተማሪዎች ይሰወራል። እርግጠኛ ነዎት?')
           : (l.isEn ? 'Publishing "$title" will make it available to all students.' : '«$title» ሲታተም ለሁሉም ተማሪዎች ወዲያውኑ ይታያል። እርግጠኛ ነዎት?'),
-      confirmLabel: isPublished ? (l.isEn ? 'Unpublish' : 'አንሳ') : (l.isEn ? 'Publish' : 'አትም'),
+      confirmLabel: isPublished ? (l.isEn ? 'Unpublish' : 'አንሳ') : (l.isEn ? 'Publish' : 'ይፋ አድርግ'),
     );
     if (confirm != true) return;
 
@@ -168,7 +168,7 @@ class _EduMagazinesAdminScreenState extends ConsumerState<EduMagazinesAdminScree
           context,
           isPublished
               ? (l.isEn ? 'Issue moved to draft' : 'እትሙ ወደ ረቂቅ ተቀይሯል')
-              : (l.isEn ? 'Issue published successfully' : 'እትሙ በተሳካ ሁኔታ ታትሟል'),
+              : (l.isEn ? 'Issue published successfully' : 'እትሙ በተሳካ ሁኔታ ይፋ ሆኗል'),
         );
       }
       _loadMagazines();
@@ -515,7 +515,7 @@ class _EduMagazinesAdminScreenState extends ConsumerState<EduMagazinesAdminScree
               ),
               OutlinedButton.icon(
                 icon: Icon(status == 'published' ? Icons.unpublished_outlined : Icons.publish_rounded, size: 16),
-                label: Text(status == 'published' ? (isEn ? 'Unpublish' : 'አንሳ') : (isEn ? 'Publish' : 'አትም'),
+                label: Text(status == 'published' ? (isEn ? 'Unpublish' : 'አንሳ') : (isEn ? 'Publish' : 'ይፋ አድርግ'),
                     style: const TextStyle(fontSize: 12)),
                 onPressed: () => _togglePublish(m),
               ),
@@ -692,7 +692,7 @@ class _EduMagazineEditorSheetState extends ConsumerState<EduMagazineEditorSheet>
         context,
         isEn
             ? 'A published magazine issue must have a PDF file uploaded.'
-            : 'የታተመ እትም ፒዲኤፍ ፋይል ሊኖረው ይገባል፤ እባክዎ ፒዲኤፍ ይምረጡ።',
+            : 'ይፋ የሚሆን እትም PDF ፋይል ሊኖረው ይገባል፤ እባክዎ ፒዲኤፍ ይምረጡ።',
       );
       return;
     }

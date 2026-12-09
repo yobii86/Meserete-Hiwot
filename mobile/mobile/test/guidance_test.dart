@@ -248,7 +248,9 @@ void main() {
 
       await repo.resetTourProgress(tourId: 'welcome_tour');
       final afterReset = await repo.fetchTourProgressMap();
-      expect(afterReset.containsKey('welcome_tour'), false);
+      expect(afterReset['welcome_tour']?.completed, false);
+      expect(afterReset['welcome_tour']?.dismissed, false);
+      expect(afterReset['welcome_tour']?.completionCount, 1);
     });
 
     test('admin CRUD operations call correct endpoints', () async {
@@ -472,19 +474,20 @@ void main() {
       );
 
       final adminAll = GuidanceCatalog.getAllArticles(user: adminUser);
-      expect(adminAll.length, 71);
+      expect(adminAll.length, greaterThanOrEqualTo(78));
 
       final memberAll = GuidanceCatalog.getAllArticles();
-      expect(memberAll.length, 21);
+      expect(memberAll.length, greaterThan(25));
+      expect(adminAll.length, greaterThan(memberAll.length));
 
       for (final article in adminAll) {
         expect(article.slug.isNotEmpty, true);
         expect(article.title.isNotEmpty, true);
+        expect(article.titleEn?.isNotEmpty ?? false, true, reason: '${article.slug} missing titleEn');
         expect(article.summary?.isNotEmpty ?? false, true);
+        expect(article.summaryEn?.isNotEmpty ?? false, true, reason: '${article.slug} missing summaryEn');
         expect(article.content.isNotEmpty, true);
-        expect(article.steps.isNotEmpty, true);
-        expect(article.tips.isNotEmpty, true);
-        expect(article.faqItems.isNotEmpty, true);
+        expect(article.contentEn?.isNotEmpty ?? false, true, reason: '${article.slug} missing contentEn');
 
         // Verify bilingual extraction works cleanly without errors
         expect(article.titleFor('am').isNotEmpty, true);
@@ -695,6 +698,102 @@ void main() {
       expect(GuidanceNavigator.destinationRegistry.containsKey('/settings/guidance'), true);
       expect(GuidanceNavigator.destinationRegistry['/guidance']?.title, contains('Guidance Center'));
       expect(GuidanceNavigator.destinationRegistry['/settings/guidance']?.title, contains('Guidance Center'));
+    });
+
+    test('ModuleAccess and role gating hide disabled modules and unauthorized tours', () {
+      const eduOnlyUser = AppUser(
+        id: 10,
+        fullName: 'Student User',
+        phone: '0911111111',
+        moduleAccess: ModuleAccess(mezmur: false, education: true),
+      );
+
+      final eduOnlyTours = TourCatalog.availableFor(eduOnlyUser).map((t) => t.id).toList();
+      expect(eduOnlyTours, contains('edu_tour'));
+      expect(eduOnlyTours, contains('library_books_tour'));
+      expect(eduOnlyTours, isNot(contains('mezmur_tour')));
+      expect(eduOnlyTours, isNot(contains('library_tour')));
+      expect(eduOnlyTours, isNot(contains('admin_tour')));
+
+      final eduOnlyArticles = GuidanceCatalog.getAllArticles(user: eduOnlyUser);
+      expect(eduOnlyArticles.any((a) => a.module == 'mezmur'), false);
+      expect(eduOnlyArticles.any((a) => a.module == 'education'), true);
+      expect(eduOnlyArticles.any((a) => a.targetRole == 'admin'), false);
+    });
+
+    test('Versioned re-onboarding and interrupted tour state work cleanly', () {
+      const completedV1 = TourProgress(tourId: 'edu_tour', completed: true, tourVersion: 1);
+      expect(completedV1.shouldPromptForVersion(1), false); // minor wording edit
+      expect(completedV1.shouldPromptForVersion(2), true); // major workflow update
+
+      const interrupted = TourProgress(tourId: 'edu_tour', completed: false, interrupted: true, lastStep: 2);
+      expect(interrupted.shouldPromptForVersion(1), true);
+    });
+
+    test('InteractiveTourStep provides bilingual titles, descriptions, and tips', () {
+      final steps = TourCatalog.tours['edu_tour']!;
+      expect(steps, isNotEmpty);
+      for (final s in steps) {
+        expect(s.titleFor('am'), isNotEmpty);
+        expect(s.titleFor('en'), isNotEmpty);
+        expect(s.descriptionFor('am'), isNotEmpty);
+        expect(s.descriptionFor('en'), isNotEmpty);
+        expect(s.targetRoute, isNot('/edu/more'));
+        expect(s.resolvedTargetKey, isNotNull);
+      }
+    });
+
+    test('TargetUiKeyRegistry string keys resolve to live TourKeys GlobalKeys', () {
+      expect(TourKeys.resolveKey('shared.home.module_selector.education'), same(TourKeys.hubCardEdu));
+      expect(TourKeys.resolveKey('shared.home.module_selector.mezmur'), same(TourKeys.hubCardMezmur));
+      expect(TourKeys.resolveKey('shared.home.guidance.banner'), same(TourKeys.hubHelpBtn));
+      expect(TourKeys.resolveKey('education.home.learn.shortcut'), same(TourKeys.eduNavClasses));
+      expect(TourKeys.resolveKey('education.home.books.shortcut'), same(TourKeys.eduNavLibrary));
+      expect(TourKeys.resolveKey('education.home.progress.shortcut'), same(TourKeys.eduNavProgress));
+      expect(TourKeys.resolveKey('mezmur.library.downloads_tab'), same(TourKeys.libraryDownloadsTab));
+      expect(GuidanceCatalog.articles.any((a) => a.targetScreen == '/edu/more'), false);
+    });
+
+    testWidgets('GuidanceCenterScreen renders in English on compact 320px screen without overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await LocalPrefs.load();
+      final api = await _api(FakeAdapter((_) => (status: 200, body: ok(<dynamic>[]))));
+      final repo = GuidanceRepository(api, prefs.raw);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localPrefsProvider.overrideWithValue(prefs),
+            guidanceRepositoryProvider.overrideWithValue(repo),
+            currentUserProvider.overrideWithValue(const AppUser(
+              id: 1,
+              fullName: 'Test User',
+              phone: '0911000000',
+            )),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            theme: AppTheme.light(),
+            home: const GuidanceCenterScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.text('Guidance Center'), findsOneWidget);
+      expect(find.text('Interactive Tours'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

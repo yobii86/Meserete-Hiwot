@@ -16,6 +16,7 @@ import '../../admin/edit_mode.dart' show EditModeToggle, EditModeBanner, EditOve
 import 'content_admin.dart' show showEduCategoryEditor;
 import '../../auth/session.dart';
 import '../../guidance/contextual_help_sheet.dart';
+import '../../guidance/tour_engine.dart';
 import '../../library/book_cover.dart';
 import '../../library/book_detail_screen.dart';
 import '../edu_screens.dart' show eduOverviewProvider;
@@ -177,6 +178,7 @@ class _Header extends StatelessWidget {
     final headingColor = isDark ? Colors.white : const Color(0xFF650D20);
 
     return Padding(
+      key: TourKeys.eduHeader,
       padding: const EdgeInsets.only(top: 2, bottom: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -389,7 +391,7 @@ class _AdminCurriculumExplorerCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: InkWell(
-                      onTap: () => context.push('/edu/subject/1/grade/$g'),
+                      onTap: () => context.push('/edu/learn?grade=$g'),
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -578,9 +580,16 @@ class _OverallProgressCard extends StatelessWidget {
     final p = context.palette;
 
     final overall = student?['overall_progress'] is Map ? asJson(student!['overall_progress']) : null;
-    final pct = asIntOr(overall?['percent']);
+    final completedLessons = asInt(overall?['completed_lessons']);
+    final totalLessons = asInt(overall?['total_lessons']);
     final completedCourses = asIntOr(overall?['completed_courses']);
     final totalCourses = asInt(overall?['total_courses']) ?? (classes.isNotEmpty ? classes.length : 0);
+    final rawPct = asIntOr(overall?['percent']);
+    final pct = (completedLessons != null && totalLessons != null && totalLessons > 0)
+        ? ((completedLessons / totalLessons) * 100).round()
+        : (totalCourses > 0 ? ((completedCourses / totalCourses) * 100).round() : rawPct);
+    final displayDone = (completedLessons != null && totalLessons != null && totalLessons > 0) ? completedLessons : completedCourses;
+    final displayTotal = (completedLessons != null && totalLessons != null && totalLessons > 0) ? totalLessons : totalCourses;
 
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -635,7 +644,7 @@ class _OverallProgressCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '$completedCourses / $totalCourses',
+                  '$displayDone / $displayTotal',
                   style: context.serif(15, weight: FontWeight.w800, color: const Color(0xFF650D20)),
                 ),
               ],

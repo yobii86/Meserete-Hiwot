@@ -8,7 +8,7 @@ import 'projects_home.dart';
 import 'reports_screen.dart';
 import 'task_detail.dart';
 
-int _id(GoRouterState s, [String name = 'id']) => int.parse(s.pathParameters[name]!);
+int _id(GoRouterState s, [String name = 'id']) => int.tryParse(s.pathParameters[name] ?? '') ?? 0;
 
 /// Department Project Management screens (full-screen, above the tab bar).
 List<RouteBase> projectRoutes(GlobalKey<NavigatorState> root) => [

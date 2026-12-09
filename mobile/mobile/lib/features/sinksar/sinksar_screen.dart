@@ -16,6 +16,19 @@ import '../../widgets/dialogs.dart';
 import '../../widgets/ethiopian_date_picker.dart';
 import '../../widgets/states.dart';
 import '../auth/session.dart' show currentUserProvider;
+import '../guidance/contextual_help_sheet.dart';
+import '../guidance/tour_engine.dart';
+
+String cleanSinksarText(String text) {
+  if (text.isEmpty) return '';
+  var t = text
+      .replaceAll('dit*', '')
+      .replaceAll('d*', '')
+      .replaceAll('n***', '')
+      .replaceAll('n*', '');
+  t = t.replaceAll(RegExp(r'(?<![A-Za-z0-9])(?:dit|d)(?![A-Za-z0-9])'), '');
+  return t.replaceAll(RegExp(r'[ \t]{2,}'), ' ').trim();
+}
 
 /// Complete Sinksar Reading Experience Screen — Phase 4 & Phase 7
 /// Features date navigation, annual feasts, monthly feasts, full narratives, fasting info,
@@ -413,6 +426,7 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
 
     return PatternScaffold(
       appBar: AppBar(
+        key: TourKeys.sinksarHeader,
         title: Text(isEn ? 'Synaxarium (Sinksar)' : 'መጽሐፈ ስንክሳር'),
         actions: [
           IconButton(
@@ -427,6 +441,7 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
               onPressed: () => _confirmAndSendTestNotification(isEn),
             ),
           IconButton(
+            key: TourKeys.sinksarTodayBtn,
             icon: const Icon(Icons.today_rounded, color: AppColors.gold),
             tooltip: isEn ? 'Today' : 'ዛሬ',
             onPressed: _jumpToToday,
@@ -439,6 +454,7 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
             ),
             orElse: () => const SizedBox.shrink(),
           ),
+          const ContextualHelpButton(screenRoute: '/sinksar'),
         ],
       ),
       body: SafeArea(
@@ -578,7 +594,7 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                day.featuredTitle,
+                cleanSinksarText(day.featuredTitle),
                 style: context.serif(20, weight: FontWeight.bold),
               ),
             ],
@@ -642,11 +658,13 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
           ),
         ],
 
-        // Section 1: Annual Feasts (ዓመታዊ በዓላት)
+        // Section 1: Annual Feasts (ዓመታዊ በዓላት) — titles only in list; full details remain in narratives
         if (day.annualFeasts.isNotEmpty) ...[
           _buildSectionHeader(
             context,
-            title: isEn ? 'Annual Commemorations' : 'ዓመታዊ የቅዱሳን በዓላት',
+            title: isEn
+                ? 'Annual Commemoration (${day.monthNameAm} ${_toGeez(day.ethiopianDay)})'
+                : 'ዓመታዊ በዓላት (${day.monthNameAm} ${_toGeez(day.ethiopianDay)} ቀን)',
             icon: Icons.celebration_rounded,
           ),
           const SizedBox(height: 8),
@@ -663,15 +681,12 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
               separatorBuilder: (context, index) => Divider(height: 1, color: AppColors.gold.withValues(alpha: 0.15)),
               itemBuilder: (context, i) {
                 final feast = day.annualFeasts[i];
-                final hasDesc = feast.sourceText.isNotEmpty &&
-                    feast.sourceText != feast.title &&
-                    !feast.sourceText.startsWith('፩. ${feast.title}');
                 return ListTile(
                   leading: CircleAvatar(
                     radius: 14,
                     backgroundColor: AppColors.gold.withValues(alpha: 0.15),
                     child: Text(
-                      '${i + 1}',
+                      _toGeez(i + 1),
                       style: context.sans(12, weight: FontWeight.bold, color: AppColors.goldDark),
                     ),
                   ),
@@ -679,12 +694,6 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
                     feast.title,
                     style: context.sans(15, weight: FontWeight.w600),
                   ),
-                  subtitle: hasDesc
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(feast.sourceText, style: context.sans(13, color: context.palette.muted)),
-                        )
-                      : null,
                 );
               },
             ),
@@ -696,7 +705,9 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
         if (day.monthlyFeasts.isNotEmpty) ...[
           _buildSectionHeader(
             context,
-            title: isEn ? 'Monthly Commemorations' : 'ወርኀዊ የቅዱሳን በዓላት',
+            title: isEn
+                ? 'Monthly Commemorations (Day ${_toGeez(day.ethiopianDay)})'
+                : 'በየወሩ በ${_toGeez(day.ethiopianDay)} ቀን የሚከበሩ ወርኀዊ በዓላት',
             icon: Icons.event_note_rounded,
           ),
           const SizedBox(height: 8),
@@ -713,15 +724,12 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
               separatorBuilder: (context, index) => Divider(height: 1, color: AppColors.gold.withValues(alpha: 0.15)),
               itemBuilder: (context, i) {
                 final feast = day.monthlyFeasts[i];
-                final hasDesc = feast.sourceText.isNotEmpty &&
-                    feast.sourceText != feast.title &&
-                    !feast.sourceText.startsWith('፩. ${feast.title}');
                 return ListTile(
                   leading: CircleAvatar(
                     radius: 14,
                     backgroundColor: AppColors.maroon.withValues(alpha: 0.12),
                     child: Text(
-                      '${i + 1}',
+                      _toGeez(i + 1),
                       style: context.sans(12, weight: FontWeight.bold, color: AppColors.maroon),
                     ),
                   ),
@@ -729,12 +737,6 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
                     feast.title,
                     style: context.sans(15, weight: FontWeight.w600),
                   ),
-                  subtitle: hasDesc
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(feast.sourceText, style: context.sans(13, color: context.palette.muted)),
-                        )
-                      : null,
                 );
               },
             ),
@@ -762,14 +764,14 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(n.title.replaceAll('dit*', '').replaceAll('d*', ''), style: context.serif(18, weight: FontWeight.bold, color: AppColors.goldDark)),
+                  Text(cleanSinksarText(n.title), style: context.serif(18, weight: FontWeight.bold, color: AppColors.goldDark)),
                   if (n.source != null) ...[
                     const SizedBox(height: 4),
                     Text('ምንጭ፦ ${n.source}', style: context.sans(12, color: AppColors.faint)),
                   ],
                   const Divider(height: 16),
                   Text(
-                    n.body.replaceAll('dit*', '').replaceAll('d*', ''),
+                    cleanSinksarText(n.body),
                     style: context.serif(15, height: 1.8),
                   ),
                 ],
@@ -809,6 +811,15 @@ class _SinksarScreenState extends ConsumerState<SinksarScreen> {
         const SizedBox(height: 30),
       ],
     );
+  }
+
+  String _toGeez(int number) {
+    if (number <= 0) return '$number';
+    const ones = ['', '፩', '፪', '፫', '፬', '፭', '፮', '፯', '፰', '፱'];
+    const tens = ['', '፲', '፳', '፴', '፵', '፶', '፷', '፸', '፹', '፺'];
+    if (number < 10) return ones[number];
+    if (number < 100) return '${tens[number ~/ 10]}${ones[number % 10]}';
+    return '$number';
   }
 
   Widget _buildSectionHeader(BuildContext context, {required String title, required IconData icon}) {

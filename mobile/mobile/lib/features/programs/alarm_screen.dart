@@ -547,7 +547,7 @@ class _AlarmScreenState extends ConsumerState<AlarmScreen> with SingleTickerProv
           Text(
             isEn
                 ? 'This scheduled alarm was triggered, but the program details are currently unavailable offline or may have been modified.'
-                : 'ይህ ማንቂያ በሰዓቱ ደርሷል፤ ነገር ግን የመርሐ ግብሩ ዝርዝር ከመስመር ውጭ አልተገኘም ወይም ተቀይሯል።',
+                : 'ይህ ማንቂያ በሰዓቱ ደርሷል፤ ነገር ግን የመርሐ ግብሩ ዝርዝር ያለ ኢንተርኔት አልተገኘም ወይም ተቀይሯል።',
             textAlign: TextAlign.center,
             style: context.sans(14, color: AppColors.faint),
           ),

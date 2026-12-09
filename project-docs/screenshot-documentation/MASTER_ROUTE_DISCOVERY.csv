@@ -1,0 +1,149 @@
+Route ID,Module,Route Path,Widget / Screen Class,Source File,Required Role / Perm,Status,Screenshot IDs,Notes
+RT-001,App Entry,/splash,SplashScreen,features/auth/auth_screens.dart,Guest / Any,Not captured (active session preserved),-,Preserved existing session
+RT-002,App Entry,/update,ForceUpdateScreen,features/update/force_update_screen.dart,Any (forced update),Not triggered,-,Requires force_update flag from backend
+RT-003,Auth,/login,LoginScreen,features/auth/auth_screens.dart,Guest,Not captured (active session preserved),-,Preserved existing session
+RT-004,Auth,/register,RegisterScreen,features/auth/auth_screens.dart,Guest,Not captured (active session preserved),-,Preserved existing session
+RT-005,Auth,/forgot,ForgotPasswordScreen,features/auth/auth_screens.dart,Guest,Not captured (active session preserved),-,Preserved existing session
+RT-006,Auth,/system-login,SystemLoginScreen,features/auth/system_login_screen.dart,System Authority,Not captured (active session preserved),-,Preserved existing session
+RT-007,Auth,/change-password,ChangePasswordScreen(forced: true),features/auth/auth_screens.dart,SignedIn (mustChangePassword),Not triggered,-,Also accessible via /settings/password (ACC-003)
+RT-008,Hub,/hub,HubScreen,features/hub/hub_screen.dart,Member / Any SignedIn,Captured and verified,HUB-001; HUB-002; HUB-003; HUB-004,Captured in both Member (Amharic) and Super Admin (English)
+RT-009,Notifications,/notifications,NotificationsScreen,features/notifications/notifications_screen.dart,Member / Any SignedIn,Captured and verified,NTF-001,Unread filter & mark-all-read
+RT-010,Sinksar,/sinksar,SinksarScreen,features/sinksar/sinksar_screen.dart,Member / Any SignedIn,Captured and verified,SNK-001; SNK-002,Daily Synaxarium reader
+RT-011,Sinksar,/sinksar/:date,SinksarScreen,features/sinksar/sinksar_screen.dart,Member / Any SignedIn,Captured via /sinksar,SNK-001,Parameterized date view
+RT-012,Support,/support/report-problem,ReportProblemScreen,features/support/report_problem_screen.dart,Member / Any SignedIn,Captured and verified,HLP-003,Diagnostics attachment supported
+RT-013,Guidance,/guidance,GuidanceCenterScreen,features/guidance/guidance_center_screen.dart,Member / Any SignedIn,Captured and verified,HLP-002,Alias /settings/guidance
+RT-014,Player,/player,NowPlayingScreen,features/player/now_playing_screen.dart,Member (mezmur),Captured and verified,PLY-001,Full-screen audio player
+RT-015,Programs,/alarm/:id,AlarmScreen,features/programs/alarm_screen.dart,Member,Requires alarm trigger,-,Triggered by local alarm notification
+RT-016,Mezmur,/home,HomeScreen,features/home/home_screen.dart,Member (mezmur),Captured and verified,MEZ-001; MEZ-001b,Top fold & scrolled
+RT-017,Mezmur,/home/search,SearchScreen,features/mezmurs/search_screen.dart,Member (mezmur),Captured and verified,MEZ-002,Search mezmurs & categories
+RT-018,Mezmur,/home/categories,MezmurCategoriesScreen,features/mezmurs/categories_screen.dart,Member (mezmur),Captured and verified,MEZ-003,Category grid/list
+RT-019,Mezmur,/home/category/:id,CategoryScreen,features/mezmurs/category_screen.dart,Member (mezmur),Captured and verified,MEZ-004,Subcategories & track list
+RT-020,Mezmur,/home/mezmur/:id,MezmurScreen,features/mezmurs/mezmur_screen.dart,Member (mezmur),Captured and verified,MEZ-005; MEZ-005b,Tap artwork to reveal lyrics
+RT-021,Mezmur,/home/mezmurs,MezmurListScreen,features/mezmurs/widgets.dart,Member (mezmur),Not captured separately,-,Recent/popular list
+RT-022,Mezmur,/home/page/:id,InternalPageScreen,features/pages/internal_page_screen.dart,Member (mezmur),Requires CMS page link,-,Dynamic internal CMS page
+RT-023,Mezmur,/library,LibraryScreen,features/library/library_screen.dart,Member (mezmur),Captured and verified,MEZ-006; MEZ-007,Favorites & Downloads tabs
+RT-024,Programs,/programs,ProgramsScreen,features/programs/programs_screen.dart,Member,Captured and verified,PRG-001,Upcoming/Past/Mine tabs
+RT-025,Programs,/programs/calendar,UnifiedCalendarScreen,features/programs/calendar/unified_calendar_screen.dart,Member,Captured and verified,PRG-002,Ethiopian calendar views
+RT-026,Programs,/programs/:id,ProgramDetailScreen,features/programs/program_detail_screen.dart,Member,Not captured separately,-,Program detail & attendance/permission actions
+RT-027,Education,/edu,EduHomeScreen,features/edu/learn/edu_home.dart,Student (education),Captured and verified,EDU-001; EDU-001b,Dashboard & 7 categories
+RT-028,Education,/edu/search,EduSearchScreen,features/edu/learn/learn_screens.dart,Student (education),Captured and verified,EDU-002,Lesson/subject search
+RT-029,Education,/edu/learn,EduLearnScreen,features/edu/learn/learn_screens.dart,Student (education),Captured and verified,EDU-016,Curriculum catalog
+RT-030,Education,/edu/learn/category/:id,EduCategoryScreen,features/edu/learn/learn_screens.dart,Student (education),Not captured separately,-,Category subjects
+RT-031,Education,/edu/learn/subject/:id,EduSubjectScreen,features/edu/learn/learn_screens.dart,Student (education),Not captured separately,-,Subject units/lessons
+RT-032,Education,/edu/learn/lesson/:id,EduLessonScreen,features/edu/learn/learn_screens.dart,Student (education),Not captured separately,-,Lesson reader/audio/video
+RT-033,Education,/edu/subject/:id/grades,EduSubjectGradesScreen,features/edu/learn/subject_grades_screen.dart,Student (education),Not captured separately,-,Grades for subject
+RT-034,Education,/edu/subject/:id/grade/:grade,EduGradeContentScreen,features/edu/learn/grade_content_screen.dart,Student (education),Not captured separately,-,Grade lessons
+RT-035,Education,/edu/classes,EduClassesScreen,features/edu/edu_screens.dart,Student / Teacher,Captured and verified,EDU-003,Student classes & Teacher courses
+RT-036,Education,/edu/class/:id,EduClassScreen,features/edu/edu_screens.dart,Student / Teacher,Requires enrolled class,-,Ayele awaiting assignment
+RT-037,Education,/edu/course/:id,EduCourseScreen,features/edu/edu_screens.dart,Teacher / Student,Captured and verified,EDU-015,Teacher course workspace
+RT-038,Education,/edu/library,LibraryBooksScreen,features/library/books_screen.dart,Student (education),Captured and verified,EDU-004,Digital & physical book catalog
+RT-039,Education,/edu/my-books,MyBorrowedBooksScreen,features/library/my_borrowed_books_screen.dart,Student (education),Captured and verified,EDU-005,Physical book loans
+RT-040,Education,/edu/borrowings,MyBorrowingsScreen,features/settings/account_screens.dart,Student (education),Captured via /settings/borrowings,FIN-002,Domain-scoped borrowings
+RT-041,Education,/edu/progress,EduProgressScreen,features/edu/learn/progress_more.dart,Student (education),Captured and verified,EDU-006,KPIs & quick links
+RT-042,Education,/edu/magazines,EduMagazinesListScreen,features/edu/learn/magazine_screens.dart,Student (education),Captured and verified,EDU-007,Seleda magazine issues
+RT-043,Education,/edu/magazine/:id,EduMagazineDetailScreen,features/edu/learn/magazine_screens.dart,Student (education),Not captured separately,-,Magazine detail & PDF reader
+RT-044,Education,/edu/assignments,EduAssignmentsScreen,features/edu/assignments/assignments_screens.dart,Student / Teacher,Captured and verified,EDU-008,Student & Teacher tabs
+RT-045,Education,/edu/assignment/:id,EduAssignmentDetailScreen,features/edu/assignments/assignments_screens.dart,Student / Teacher,Requires assignment record,-,Empty on current accounts
+RT-046,Education,/edu/announcements,EduAnnouncementsScreen,features/edu/announcements/announcements_screens.dart,Student / Teacher,Captured and verified,EDU-009,Class announcements
+RT-047,Education,/edu/report-card,EduReportCardScreen,features/edu/edu_results_screens.dart,Student (education),Captured and verified,EDU-010,Empty state (no approved card)
+RT-048,Education,/edu/certificates,EduCertificatesScreen,features/edu/edu_results_screens.dart,Student (education),Captured and verified,EDU-011,Earned certificates
+RT-049,Education,/edu/retakes,EduRetakesScreen,features/edu/edu_results_screens.dart,Student (education),Captured and verified,EDU-012,Retake eligibility
+RT-050,Education,/edu/my-scores,EduStudentScoresView,features/edu/edu_scores_screen.dart,Student (education),Captured and verified,EDU-013,Exams/Journey/Activity
+RT-051,Education,/edu/services,EduSelfServiceScreen,features/edu/edu_academics.dart,Student (education),Captured and verified,EDU-014,Requests/Complaints/Journey
+RT-052,Education,/edu/register,EduRegisterScreen,features/edu/edu_screens.dart,Student (education),Captured and verified,EDU-017,Class registration form
+RT-053,Education,/edu/quiz/:id,EduQuizScreen,features/edu/learn/quiz_screens.dart,Student,Requires quiz ID,-,Quiz overview
+RT-054,Education,/edu/attempt/:id,EduAttemptScreen,features/edu/learn/quiz_screens.dart,Student,Requires attempt ID,-,Quiz attempt player
+RT-055,Education,/edu/quiz-edit/:id,EduQuizEditorScreen,features/edu/learn/quiz_screens.dart,Teacher / Edu Admin,Requires quiz ID,-,Quiz editor
+RT-056,Education,/edu/quiz-results/:id,EduQuizResultsScreen,features/edu/learn/quiz_screens.dart,Teacher / Edu Admin,Requires quiz ID,-,Quiz results
+RT-057,Education,/edu/quiz-attempt/:id,EduTeacherAttemptScreen,features/edu/learn/quiz_screens.dart,Teacher / Edu Admin,Requires attempt ID,-,Manual grading
+RT-058,Education,/edu/journey/:id,EduStudentJourneyScreen,features/edu/edu_academics.dart,Student / Edu Admin,Requires user ID,-,Academic journey
+RT-059,Education,/edu/attendance/:id,EduAttendanceScreen,features/edu/edu_screens.dart,Teacher / Edu Admin,Requires class ID,-,Class attendance marking
+RT-060,Edu Admin,/edu/admin,EduAdminPanelScreen,features/edu/edu_admin_panel.dart,Education Admin / Super Admin,Captured and verified,EADM-001,Hub for all Edu Admin tools
+RT-061,Edu Admin,/edu/courses,EduCoursesScreen,features/edu/edu_registration.dart,Education Admin / Super Admin,Captured and verified,EADM-002,Courses management
+RT-062,Edu Admin,/edu/manage,EduManageScreen,features/edu/edu_manage.dart,Education Admin / Super Admin,Captured and verified,EADM-003,Classes & academic years
+RT-063,Edu Admin,/edu/content,EduContentScreen,features/edu/learn/content_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-004,Subjects & featured banner
+RT-064,Edu Admin,/edu/content/materials,EduMaterialsAdminScreen,features/edu/learn/materials_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-005,Learning materials
+RT-065,Edu Admin,/edu/content/subject/new,SubjectFormScreen,features/edu/learn/content_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-018,Create subject form
+RT-066,Edu Admin,/edu/content/unit/new,EduUnitEditorScreen,features/edu/learn/content_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-019,Create unit form
+RT-067,Edu Admin,/edu/content/lesson/new,EduLessonEditorScreen,features/edu/learn/content_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-020,Create lesson form
+RT-068,Edu Admin,/edu/registrations,EduRegistrationScreen,features/edu/edu_registration.dart,Education Admin / Super Admin,Captured and verified,EADM-006,Registration desk
+RT-069,Edu Admin,/edu/admin/attendance,EduAttendanceDashboardScreen,features/edu/admin/edu_attendance_dashboard_screen.dart,Education Admin / Super Admin,Captured and verified,EADM-007,Student attendance analytics
+RT-070,Edu Admin,/edu/admin/scores,EduScoresScreen,features/edu/edu_scores_screen.dart,Education Admin / Super Admin,Captured and verified,EADM-008,Scores & activity
+RT-071,Edu Admin,/edu/admin/grades,EduAdminGradesScreen,features/edu/admin/admin_grades_screen.dart,Education Admin / Super Admin,Captured and verified,EADM-009,Canonical grades 1-12
+RT-072,Edu Admin,/edu/admin/catalog,EduBookCatalogScreen,features/edu/admin/edu_book_catalog_screen.dart,Education Admin / Super Admin,Captured and verified,EADM-010,Digital & physical book catalog
+RT-073,Edu Admin,/edu/admin/quizzes,EduQuizzesAdminScreen,features/edu/learn/quizzes_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-011,Quizzes & question banks
+RT-074,Edu Admin,/edu/admin/magazines,EduMagazinesAdminScreen,features/edu/learn/magazine_admin.dart,Education Admin / Super Admin,Captured and verified,EADM-012,Seleda magazine admin
+RT-075,Edu Admin,/edu/admin/progression-settings,EduProgressionSettingsScreen,features/edu/learn/progression_settings.dart,Education Admin / Super Admin,Captured and verified,EADM-013,Progression rules
+RT-076,Edu Admin,/edu/admin/calendar,EduAcademicCalendarScreen,features/edu/edu_academic_calendar.dart,Education Admin / Super Admin,Captured and verified,EADM-014,Academic calendar
+RT-077,Edu Admin,/edu/review,EduReviewScreen,features/edu/edu_academics.dart,Education Admin / Super Admin,Captured and verified,EADM-015,Marks & complaint review queue
+RT-078,Edu Admin,/admin/library-requests,LibraryRequestsAdminScreen,features/admin/library_requests_admin.dart,Librarian / Super Admin,Captured and verified,EADM-016,Book borrow requests
+RT-079,Edu Admin,/admin/library/circulation,LibraryCirculationScreen,features/library/circulation_screen.dart,Librarian / Super Admin,Captured and verified,EADM-017,Check out/Active/Copies/Overdue
+RT-080,Settings,/settings,SettingsScreen,features/settings/settings_screen.dart,Member / Any SignedIn,Captured and verified,SET-001; SET-001b,Top & bottom folds
+RT-081,Account,/settings/me,MyDataScreen (SecureScreen),features/settings/my_data_screen.dart,Member,Blocked by security protection,-,FLAG_SECURE blocks adb screencap
+RT-082,Account,/settings/profile,ProfileScreen (SecureScreen),features/settings/account_screens.dart,Member,Blocked by security protection,-,FLAG_SECURE blocks adb screencap
+RT-083,Finance,/settings/payments,MyPaymentsScreen,features/hub/hub_screen.dart,Member,Captured and verified,FIN-001,Monthly contributions & receipts
+RT-084,Account,/settings/password,ChangePasswordScreen,features/auth/auth_screens.dart,Member,Captured and verified,ACC-003,Change PIN form
+RT-085,Account,/settings/sessions,SessionsScreen,features/settings/sessions_screen.dart,Member,Captured and verified,ACC-004,Active device sessions
+RT-086,Settings,/settings/notifications,NotificationSettingsScreen,features/settings/notification_settings_screen.dart,Member,Captured and verified,SET-002,Notification preferences
+RT-087,Settings,/settings/downloads,DownloadSettingsScreen,features/settings/settings_screen.dart,Member,Captured and verified,SET-003,Offline downloads
+RT-088,Settings,/settings/categories,PreferredCategoriesScreen,features/settings/account_screens.dart,Member,Captured and verified,SET-004,Preferred categories
+RT-089,Attendance,/settings/attendance,AttendanceCalendarScreen,features/settings/attendance_calendar.dart,Member,Captured and verified,ATT-001,Ethiopian calendar attendance
+RT-090,Chat,/settings/chat,ChatListScreen,features/chat/chat_screens.dart,Member,Captured and verified,COM-001,Department chat list
+RT-091,Chat,/settings/chat/:id,DepartmentChatScreen,features/chat/chat_screens.dart,Member,Captured and verified,COM-002,Department chat room
+RT-092,Settings,/settings/reminders,RemindersManagementScreen,features/settings/reminders_screen.dart,Member,Captured and verified,SET-005,Program & daily reminders
+RT-093,Settings,/settings/about,AboutScreen,features/settings/account_screens.dart,Member,Captured and verified,SET-006,About application
+RT-094,Finance,/settings/borrowings,MyBorrowingsScreen,features/settings/account_screens.dart,Member,Captured and verified,FIN-002,Borrowed items list
+RT-095,Projects,/projects,ProjectsHomeScreen,features/projects/projects_home.dart,Member / Dept Staff,Captured and verified,OTH-001,Projects overview
+RT-096,Projects,/projects/my-tasks,MyTasksScreen,features/projects/projects_home.dart,Member / Dept Staff,Captured and verified,OTH-002,Personal project tasks
+RT-097,Projects,/projects/approvals,ProjectApprovalsScreen,features/projects/budget_screens.dart,projects.expenses.approve,Captured and verified,OTH-003,Expense approvals
+RT-098,Admin,/admin,AdminHomeScreen,features/admin/admin_home.dart,Admin / Super Admin,Captured and verified,ADM-001; ADM-001b; ADM-001c,Dashboard & grouped admin modules
+RT-099,Members Admin,/admin/users,UsersAdminScreen,features/admin/users_admin.dart,users.view,Captured and verified,MEM-001,User directory & filters
+RT-100,Members Admin,/admin/users/:id,UserDetailAdminScreen (SecureScreen),features/admin/users_admin.dart,users.view,Blocked by security protection,-,Wrapped in SecureScreen
+RT-101,Members Admin,/admin/member-ids,MemberIdFormatScreen,features/admin/member_id_admin.dart,member_id.configure,Captured and verified,MEM-002,ID prefix & sequence config
+RT-102,Members Admin,/admin/member-groups,MemberGroupsScreen,features/admin/member_id_admin.dart,member_groups.manage,Captured and verified,MEM-003,Member groups config
+RT-103,Members Admin,/admin/change-requests,ChangeRequestsScreen,features/admin/extra_admin.dart,users.update,Captured and verified,MEM-004,Profile change review queue
+RT-104,Departments,/admin/departments,DepartmentsScreen,features/admin/org_admin.dart,departments.manage,Captured and verified,DEP-001,7 church departments
+RT-105,Chat Admin,/admin/chat,ChatListScreen,features/chat/chat_screens.dart,chat.supervise,Captured and verified,COM-003,Admin chat supervision
+RT-106,Finance Admin,/admin/payments,ContributionDetailsAdminScreen,features/admin/contribution_details_screen.dart,payments.manage,Captured and verified,FIN-003,Annual & monthly collection analytics
+RT-107,Finance Admin,/admin/receipt-review,ReceiptReviewAdminScreen,features/admin/receipt_review_screen.dart,payments.manage,Captured and verified,FIN-004,Receipt approval queue
+RT-108,Finance Admin,/admin/fines,FinesAdminScreen,features/admin/library_admin.dart,fines.manage,Captured and verified,FIN-005,Fines ledger
+RT-109,Attendance Admin,/admin/attendance,AttendanceManagementScreen,features/admin/attendance_management_screen.dart,attendance.manage,Captured and verified,ATT-002,Analytics & Take Attendance
+RT-110,Attendance Admin,/admin/permissions,PermissionRequestsScreen,features/admin/extra_admin.dart,attendance.manage,Captured and verified,ATT-003,Absence permission requests
+RT-111,Attendance Admin,/admin/attendance/corrections,AttendanceCorrectionsScreen,features/admin/stage_admin.dart,attendance.correction.approve,Captured and verified,ATT-004,Correction requests
+RT-112,Attendance Admin,/admin/attendance/rules,AttendanceSignaturePolicyScreen,features/admin/stage_admin.dart,attendance.configure,Captured and verified,ATT-005,Signature policy
+RT-113,Attendance Admin,/admin/attendance/conflicts,AttendanceConflictsScreen,features/admin/stage_admin.dart,attendance.manage,Captured and verified,ATT-006,Conflict resolution
+RT-114,Notify Admin,/admin/notify,SendNotificationScreen,features/admin/programs_admin.dart,notifications.send,Captured and verified,NTF-002,Broadcast composer & history
+RT-115,Notify Admin,/admin/notification-health,NotificationHealthScreen,features/admin/notification_admin.dart,notifications.send,Captured and verified,NTF-003,Push/email delivery health
+RT-116,Inventory,/admin/inventory,InventoryDashboardScreen,features/admin/inventory_dashboard_screen.dart,items.view / stock.view,Captured and verified,INV-001,KPIs & quick actions
+RT-117,Inventory,/admin/items,ItemsAdminScreen,features/admin/library_admin.dart,items.manage,Captured and verified,INV-002,General property catalog
+RT-118,Inventory,/admin/assets,InventoryAssetsScreen,features/admin/inventory_dashboard_screen.dart,assets.manage,Captured and verified,INV-003,Tracked assets with QR
+RT-119,Inventory,/admin/stock-movements,StockMovementsScreen,features/admin/inventory_dashboard_screen.dart,stock.view,Captured and verified,INV-004,Stock ledger
+RT-120,Inventory,/admin/borrowings,BorrowingsAdminScreen,features/admin/library_admin.dart,borrowing.manage,Captured and verified,INV-005,Borrowing queue
+RT-121,Inventory,/admin/borrowings/new,IssueBorrowingScreen,features/admin/library_admin.dart,borrowing.manage,Captured and verified,INV-006,Issue single borrowing
+RT-122,Inventory,/admin/borrowings/bulk,BulkBorrowingScreen,features/admin/library_admin.dart,borrowing.manage,Captured and verified,INV-007,Bulk item lending
+RT-123,Inventory,/admin/property-requests,PropertyRequestsScreen,features/admin/stage_admin.dart,property.review,Captured and verified,INV-008,Property requests
+RT-124,Inventory,/admin/borrowings/direct-policy,DirectBorrowingPolicyScreen,features/admin/stage_admin.dart,borrowing.configure,Captured and verified,INV-009,Direct borrowing rules
+RT-125,Mezmur Admin,/admin/selections,SelectionsScreen,features/admin/selections_admin.dart,selection.*,Captured and verified,ADM-002,Holiday service selections
+RT-126,Wedding Admin,/admin/weddings,WeddingsScreen,features/admin/wedding_admin.dart,choir.manage,Captured and verified,WED-001,Wedding mezmur services
+RT-127,Mezmur Admin,/admin/categories,CategoriesAdminScreen,features/admin/content_admin.dart,categories.manage,Captured and verified,MEZ-008,Mezmur categories admin
+RT-128,Mezmur Admin,/admin/mezmurs,MezmursAdminScreen,features/admin/content_admin.dart,mezmurs.view,Captured and verified,MEZ-009,Mezmurs catalog admin
+RT-129,Mezmur Admin,/admin/mezmurs/edit/:id,MezmurEditorScreen,features/admin/content_admin.dart,mezmurs.create,Captured and verified,MEZ-011,New/Edit Mezmur form
+RT-130,Mezmur Admin,/admin/import,ImportScreen,features/admin/import_admin.dart,mezmurs.create / users.create,Captured and verified,MEZ-010,Bulk CSV/Excel import
+RT-131,Programs Admin,/admin/program-categories,ProgramCategoriesAdminScreen,features/admin/choir_admin.dart,program_categories.manage,Captured and verified,PRG-003,Program categories
+RT-132,Programs Admin,/admin/programs,ProgramsAdminScreen,features/admin/programs_admin.dart,programs.manage,Captured and verified,PRG-004,Programs management
+RT-133,Programs Admin,/admin/programs/edit/:id,ProgramEditorScreen,features/admin/programs_admin.dart,programs.manage,Captured and verified,PRG-005,New/Edit Program form
+RT-134,Promotion Admin,/admin/ads,AdsAdminScreen,features/admin/content_admin.dart,ads.manage,Captured and verified,ADM-003,Featured banners / ads
+RT-135,Promotion Admin,/admin/pages,PagesAdminScreen,features/admin/content_admin.dart,pages.manage,Captured and verified,ADM-004,Internal CMS pages
+RT-136,Promotion Admin,/admin/pages/edit/:id,PageEditorScreen,features/admin/content_admin.dart,pages.manage,Captured and verified,ADM-006,New/Edit CMS page
+RT-137,Roles Admin,/admin/admins,AdminsScreen,features/admin/supervision_admin.dart,admins.view,Captured and verified,ROL-001,Administrator accounts
+RT-138,Roles Admin,/admin/admins/:id,AdminEditorScreen,features/admin/supervision_admin.dart,admins.manage,Captured and verified,ROL-003,New/Edit Admin account
+RT-139,Roles Admin,/admin/roles,RolesScreen,features/admin/supervision_admin.dart,admins.view,Captured and verified,ROL-002,Role & permission matrix
+RT-140,System Admin,/admin/settings,SystemSettingsScreen,features/admin/supervision_admin.dart,settings.manage,Captured and verified,SYS-001,System-wide configuration
+RT-141,System Admin,/admin/releases,ReleasesScreen,features/admin/extra_admin.dart,releases.manage,Captured and verified,SYS-002,APK releases & force update
+RT-142,Guidance Admin,/admin/guidance,AdminGuidanceScreen,features/guidance/admin_guidance_screen.dart,guidance.manage,Captured and verified,ADM-005,Tours & help articles admin
+RT-143,Reports,/admin/reports,ReportsScreen,features/admin/supervision_admin.dart,reports.view,Captured and verified,RPT-001,Users/Mezmur/Attendance/Borrowing reports
+RT-144,Reports,/admin/audit,AuditLogScreen,features/admin/supervision_admin.dart,audit_logs.view,Captured and verified,RPT-002,Security audit trail
+RT-145,Reports,/admin/activity,ActivityLogScreen,features/admin/supervision_admin.dart,activity_logs.view,Captured and verified,RPT-003,System activity stream
+RT-146,System Admin,/admin/diagnostics,DiagnosticsAdminScreen,features/admin/diagnostics_admin_screen.dart,admins.view / settings.manage,Captured (initial loading state),SYS-003,USB disconnected before 5s re-capture
+RT-147,System Admin,/admin/media-migration,MediaMigrationAdminScreen,features/admin/media_migration_screen.dart,admins.view / settings.manage,Captured and verified,SYS-004,Media storage migration
+RT-148,System Console,/system,SystemConsoleScreen,features/admin/system_console.dart,isSystem (System Authority),Inaccessible due to permissions,-,Requires System Authority login (/system-login)

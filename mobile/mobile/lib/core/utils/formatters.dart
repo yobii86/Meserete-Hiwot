@@ -99,11 +99,19 @@ class Formatters {
   String weekday(DateTime d) =>
       [l.weekday1, l.weekday2, l.weekday3, l.weekday4, l.weekday5, l.weekday6, l.weekday7][d.weekday - 1];
 
+  /// Converts a UTC API timestamp to Africa/Addis_Ababa (UTC+03:00) wall-clock components.
+  /// Local date-only DateTimes (isUtc == false) are preserved without shifting.
+  static DateTime toAddisAbaba(DateTime value) {
+    if (!value.isUtc) return value;
+    final shifted = value.add(const Duration(hours: 3));
+    return DateTime(shifted.year, shifted.month, shifted.day, shifted.hour, shifted.minute, shifted.second, shifted.millisecond);
+  }
+
   /// Every date is shown in the Ethiopian calendar, in both languages (storage stays Gregorian):
   /// "መስከረም 14፣ 2019 ዓ.ም" / "Meskerem 14, 2019 E.C.".
   String date(DateTime? value, {bool withWeekday = false}) {
     if (value == null) return '—';
-    final d = value.toLocal();
+    final d = toAddisAbaba(value);
     final e = EthiopianDate.fromGregorian(d);
     final sep = _amharic ? '፣' : ',';
     final s = '${monthName(e.month)} ${e.day}$sep ${e.year} ${l.calendarEthiopian}';
@@ -111,23 +119,55 @@ class Formatters {
   }
 
   /// The Gregorian date, for the rare place that must show it next to the Ethiopian one.
-  String gregorianDate(DateTime? value) => value == null ? '—' : DateFormat('MMM d, y', 'en').format(value.toLocal());
+  String gregorianDate(DateTime? value) => value == null ? '—' : DateFormat('MMM d, y', 'en').format(toAddisAbaba(value));
 
   /// Short Ethiopian date without year: "መስከረም 14" / "Meskerem 14".
   String shortDate(DateTime? value) {
     if (value == null) return '—';
-    final e = EthiopianDate.fromGregorian(value.toLocal());
+    final e = EthiopianDate.fromGregorian(toAddisAbaba(value));
     return '${monthName(e.month)} ${e.day}';
   }
 
-  /// 12-hour clock with ጠዋት/ከሰዓት in Amharic.
-  String time(DateTime? value) {
+  /// Format date as DD/MM/YYYY in Ethiopian calendar (e.g. "02/01/2019").
+  String ddmmyyyy(DateTime? value) {
     if (value == null) return '—';
-    final d = value.toLocal();
-    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-    final m = d.minute.toString().padLeft(2, '0');
-    return '$h:$m ${d.hour < 12 ? l.timeMorning : l.timeAfternoon}';
+    final e = EthiopianDate.fromGregorian(toAddisAbaba(value));
+    final dd = e.day.toString().padLeft(2, '0');
+    final mm = e.month.toString().padLeft(2, '0');
+    return '$dd/$mm/${e.year}';
   }
+
+  /// Format date + Ethiopian 12-hour clock (e.g. "02/01/2019 · 5:00 morning").
+  String ddmmyyyyTime(DateTime? value) => value == null ? '—' : '${ddmmyyyy(value)} · ${ethiopianTime(value)}';
+
+  /// Format Ethiopian date range as "DD/MM/YYYY – DD/MM/YYYY".
+  String ddmmyyyyRange(DateTime? start, DateTime? end) => '${ddmmyyyy(start)} – ${ddmmyyyy(end)}';
+
+  /// Ethiopian 12-hour clock (6 hours behind Western 12-hour clock: 6:00 AM = 12:00, 11:00 AM = 5:00, 3:00 PM = 9:00).
+  String ethiopianTime(DateTime? value, {bool withPeriod = true}) {
+    if (value == null) return '—';
+    final d = toAddisAbaba(value);
+    final wHour = d.hour;
+    var ethHour = (wHour - 6 + 12) % 12;
+    if (ethHour == 0) ethHour = 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    final clock = '$ethHour:$m';
+    if (!withPeriod) return clock;
+    final String period;
+    if (wHour >= 6 && wHour < 12) {
+      period = _amharic ? 'ጠዋት' : 'morning';
+    } else if (wHour >= 12 && wHour < 18) {
+      period = _amharic ? 'ከሰዓት' : 'afternoon';
+    } else if (wHour >= 18) {
+      period = _amharic ? 'ምሽት' : 'evening';
+    } else {
+      period = _amharic ? 'ሌሊት' : 'night';
+    }
+    return '$clock $period';
+  }
+
+  /// 12-hour Ethiopian clock with period.
+  String time(DateTime? value) => ethiopianTime(value);
 
   String dateTime(DateTime? value) => value == null ? '—' : '${date(value)} · ${time(value)}';
 
@@ -196,7 +236,7 @@ class Formatters {
 
   /// An Ethiopian month and year — "መስከረም 2019" / "Meskerem 2019".
   String monthYear(DateTime d) {
-    final e = EthiopianDate.fromGregorian(d.toLocal());
+    final e = EthiopianDate.fromGregorian(toAddisAbaba(d));
     return '${monthName(e.month)} ${e.year}';
   }
 }

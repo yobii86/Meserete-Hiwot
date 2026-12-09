@@ -11,6 +11,7 @@ import '../../widgets/brand.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
 import '../members/department_participation.dart' show periodLabel;
+import '../guidance/contextual_help_sheet.dart';
 import 'admin_widgets.dart';
 
 /// Admin screen for authorized financial officers to review member contribution receipts.
@@ -158,6 +159,7 @@ class _ReceiptReviewAdminScreenState extends ConsumerState<ReceiptReviewAdminScr
 
     return AdminScaffold(
       title: l.isEn ? 'Contribution Receipts' : 'የመዋጮ ደረሰኞች ግምገማ',
+      actions: const [ContextualHelpButton(screenRoute: '/admin/receipt-review')],
       body: Column(
         children: [
           Padding(

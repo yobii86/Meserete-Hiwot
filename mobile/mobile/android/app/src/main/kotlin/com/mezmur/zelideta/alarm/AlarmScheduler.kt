@@ -5,13 +5,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.os.Build
 import org.json.JSONObject
+import java.util.Calendar
 
 /**
- * Handles scheduling, cancellation, and persistence of real native alarms via AlarmManager.
- * Alarms survive device reboots, time-zone shifts, and application updates.
+ * Canonical native Android alarm scheduler backed by AlarmManager + SharedPreferences.
+ * Handles exact/inexact fallback, repeat occurrence advancement (daily/weekly/monthly),
+ * and reconciliation across reboot, app update, time change, and timezone change.
  */
 object AlarmScheduler {
 
@@ -27,7 +28,7 @@ object AlarmScheduler {
     }
 
     fun canUseFullScreenIntent(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // Android 14 (API 34)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             nm?.canUseFullScreenIntent() ?: true
         } else {
@@ -42,7 +43,8 @@ object AlarmScheduler {
         programId: Int,
         title: String,
         body: String,
-        payload: String
+        payload: String,
+        repeat: String = "none"
     ): Boolean {
         if (timestampMs <= System.currentTimeMillis()) return false
 
@@ -55,19 +57,79 @@ object AlarmScheduler {
             putExtra("title", title)
             putExtra("body", body)
             putExtra("payload", payload)
+            putExtra("repeat", repeat)
         }
 
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent = PendingIntent.getBroadcast(context, alarmId, intent, flags)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
-        } else {
-            am.setExact(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+        try {
+            val exactAllowed = canScheduleExactAlarms(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (exactAllowed) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+                }
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+            }
+        } catch (_: SecurityException) {
+            // Fallback if exact-alarm permission is revoked at runtime
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, timestampMs, pendingIntent)
+            }
         }
 
-        saveAlarm(context, alarmId, timestampMs, programId, title, body, payload)
+        saveAlarm(context, alarmId, timestampMs, programId, title, body, payload, repeat)
         return true
+    }
+
+    /**
+     * Called when an alarm fires: removes one-shot alarms from registry so they cannot re-fire
+     * after reboot/time-change, or schedules the next occurrence for repeating alarms.
+     */
+    fun onAlarmFired(context: Context, alarmId: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val jsonStr = prefs.getString(alarmId.toString(), null) ?: return
+        try {
+            val obj = JSONObject(jsonStr)
+            val repeat = obj.optString("repeat", "none")
+            val prevTime = obj.optLong("time", 0L)
+            if (repeat == "none" || prevTime <= 0L) {
+                removeAlarm(context, alarmId)
+                return
+            }
+
+            val cal = Calendar.getInstance().apply { timeInMillis = prevTime }
+            val now = System.currentTimeMillis()
+            do {
+                when (repeat) {
+                    "daily" -> cal.add(Calendar.DAY_OF_YEAR, 1)
+                    "weekly" -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                    "monthly" -> cal.add(Calendar.MONTH, 1)
+                    else -> {
+                        removeAlarm(context, alarmId)
+                        return
+                    }
+                }
+            } while (cal.timeInMillis <= now)
+
+            schedule(
+                context = context,
+                alarmId = alarmId,
+                timestampMs = cal.timeInMillis,
+                programId = obj.optInt("program_id", 0),
+                title = obj.optString("title", "መርሐ ግብር"),
+                body = obj.optString("body", ""),
+                payload = obj.optString("payload", "alarm:0"),
+                repeat = repeat
+            )
+        } catch (_: Exception) {
+            removeAlarm(context, alarmId)
+        }
     }
 
     fun cancel(context: Context, alarmId: Int) {
@@ -85,35 +147,61 @@ object AlarmScheduler {
 
     fun cancelAll(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val all = prefs.all
-        for ((key, _) in all) {
+        val keys = prefs.all.keys.toList()
+        for (key in keys) {
             val id = key.toIntOrNull() ?: continue
             cancel(context, id)
         }
         prefs.edit().clear().apply()
     }
 
-    fun rescheduleAll(context: Context) {
+    fun rescheduleAll(context: Context, timezoneChanged: Boolean = false) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val all = prefs.all
+        val entries = prefs.all.toMap()
 
-        for ((key, value) in all) {
+        for ((key, value) in entries) {
             val id = key.toIntOrNull() ?: continue
             val jsonStr = value as? String ?: continue
             try {
                 val obj = JSONObject(jsonStr)
-                val time = obj.optLong("time", 0L)
+                var time = obj.optLong("time", 0L)
+                val repeat = obj.optString("repeat", "none")
+
+                if (timezoneChanged && obj.has("wall_hour") && obj.has("wall_minute")) {
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = time
+                        set(Calendar.HOUR_OF_DAY, obj.optInt("wall_hour", get(Calendar.HOUR_OF_DAY)))
+                        set(Calendar.MINUTE, obj.optInt("wall_minute", get(Calendar.MINUTE)))
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    time = cal.timeInMillis
+                }
+
+                if (time <= now && repeat != "none") {
+                    val cal = Calendar.getInstance().apply { timeInMillis = time }
+                    while (cal.timeInMillis <= now) {
+                        when (repeat) {
+                            "daily" -> cal.add(Calendar.DAY_OF_YEAR, 1)
+                            "weekly" -> cal.add(Calendar.WEEK_OF_YEAR, 1)
+                            "monthly" -> cal.add(Calendar.MONTH, 1)
+                            else -> break
+                        }
+                    }
+                    time = cal.timeInMillis
+                }
+
                 if (time > now) {
                     val programId = obj.optInt("program_id", 0)
                     val title = obj.optString("title", "መርሐ ግብር")
                     val body = obj.optString("body", "")
                     val payload = obj.optString("payload", "alarm:$programId")
-                    schedule(context, id, time, programId, title, body, payload)
+                    schedule(context, id, time, programId, title, body, payload, repeat)
                 } else {
                     prefs.edit().remove(key).apply()
                 }
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
         }
     }
 
@@ -124,8 +212,10 @@ object AlarmScheduler {
         programId: Int,
         title: String,
         body: String,
-        payload: String
+        payload: String,
+        repeat: String
     ) {
+        val cal = Calendar.getInstance().apply { timeInMillis = timestampMs }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val obj = JSONObject().apply {
             put("id", alarmId)
@@ -134,6 +224,9 @@ object AlarmScheduler {
             put("title", title)
             put("body", body)
             put("payload", payload)
+            put("repeat", repeat)
+            put("wall_hour", cal.get(Calendar.HOUR_OF_DAY))
+            put("wall_minute", cal.get(Calendar.MINUTE))
         }
         prefs.edit().putString(alarmId.toString(), obj.toString()).apply()
     }
@@ -161,13 +254,13 @@ object AlarmScheduler {
                             "program_id" to obj.optInt("program_id"),
                             "title" to obj.optString("title"),
                             "body" to obj.optString("body"),
-                            "payload" to obj.optString("payload")
+                            "payload" to obj.optString("payload"),
+                            "repeat" to obj.optString("repeat", "none")
                         )
                     )
                 }
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
         }
         return list
     }
 }
-

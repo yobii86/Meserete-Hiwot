@@ -1,4 +1,7 @@
 # DATABASE STRUCTURE & SCHEMA AUDIT
+
+> [!NOTE]
+> **Historical Schema Notice (Reconciled 2026-11-26):** This audit reflects the **November 11, 2026** snapshot (`45` migrations). The current source tree contains **51** migrations (including 3 uncommitted `2026_11_25_*` migrations) and SQLite client offline schema **v6**. See [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md).
 **Project:** Mezmur Zemseretee Hiwot  
 **Target:** `C:\Users\HP\Documents\MH-app-1.5.3\laravel\database`  
 **Investigation Date:** November 11, 2026  

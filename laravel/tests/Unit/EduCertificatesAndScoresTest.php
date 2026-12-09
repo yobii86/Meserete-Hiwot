@@ -737,7 +737,7 @@ class EduCertificatesAndScoresTest extends TestCase
         $code = $issued[0]['verify_code'];
 
         // Test PDF generation
-        $pdf = EduCertificates::renderPdf($certId);
+        $pdf = EduCertificates::renderPdf($this->adminAuth, $certId);
         $this->assertNotEmpty($pdf);
         $this->assertStringStartsWith('%PDF', $pdf);
 

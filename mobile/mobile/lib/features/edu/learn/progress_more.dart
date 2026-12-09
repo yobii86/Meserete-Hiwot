@@ -6,13 +6,13 @@ import '../../../app/chrome.dart' show EduIcon;
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../models/admin.dart' show Perm;
 import '../../../models/json.dart';
 import '../../../repositories/providers.dart';
 import '../../../widgets/brand.dart';
 import '../../../widgets/states.dart';
-import '../../auth/session.dart' show currentUserProvider, sessionProvider, SignedIn;
+import '../../auth/session.dart' show sessionProvider, SignedIn;
 import '../../guidance/contextual_help_sheet.dart';
+import '../../guidance/tour_engine.dart';
 import '../edu_formatters.dart';
 import 'edu_widgets.dart';
 
@@ -236,6 +236,32 @@ class _ProgressBody extends StatelessWidget {
           overallPercent: overallPercent,
         ),
 
+        // Quick links to Report Card, Certificates & Retakes
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.assignment_outlined, size: 16),
+                label: Text(l.isEn ? 'Report Card' : 'የውጤት ካርድ'),
+                onPressed: () => context.push('/edu/report-card'),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.workspace_premium_outlined, size: 16),
+                label: Text(l.isEn ? 'Certificates' : 'የምስክር ወረቀቶች'),
+                onPressed: () => context.push('/edu/certificates'),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.replay_rounded, size: 16),
+                label: Text(l.isEn ? 'Retakes' : 'ድጋሚ ፈተና'),
+                onPressed: () => context.push('/edu/retakes'),
+              ),
+            ],
+          ),
+        ),
+
         // 5. Recommended Next Action Banner (if available)
         if (recommendedNext != null && recommendedNext.isNotEmpty)
           _RecommendedNextBanner(data: recommendedNext),
@@ -318,6 +344,7 @@ class _ProgressHeader extends StatelessWidget {
           const EduIcon(size: 38),
           const SizedBox(width: 8),
           Expanded(
+            key: TourKeys.eduProgressHeader,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -343,11 +370,12 @@ class _ProgressHeader extends StatelessWidget {
             ),
           ),
           IconButton(
+            key: TourKeys.eduJourneyBtn,
             tooltip: l.eaJourney,
             icon: const Icon(Icons.timeline_rounded, color: _burgundy),
             onPressed: () => context.push('/edu/services?tab=journey'),
           ),
-          const ContextualHelpButton(screenRoute: '/edu/progress'),
+          const ContextualHelpButton(key: ValueKey('edu_progress_help'), screenRoute: '/edu/progress'),
         ],
       ),
     );
@@ -1418,50 +1446,6 @@ class _ProgressErrorView extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// =============================================================================
-// More: the rest of ትምህርት and the way to the other sections
-// =============================================================================
-class EduMoreScreen extends ConsumerWidget {
-  const EduMoreScreen({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    final user = ref.watch(currentUserProvider);
-    final access = user?.moduleAccess;
-    return PatternScaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: Text(l.elTabMore), actions: const [ContextualHelpButton(screenRoute: '/edu/more')]),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
-        children: [
-          SettingsGroup(title: l.hubEducation, children: [
-            SettingsTile(key: const ValueKey('edu-more-library'), icon: Icons.local_library_rounded, label: l.libTitle, onTap: () => context.go('/edu/library')),
-            SettingsTile(key: const ValueKey('edu-more-services'), icon: Icons.assignment_ind_outlined, label: l.eaSelfService, onTap: () => context.push('/edu/services')),
-            SettingsTile(icon: Icons.timeline_rounded, label: l.eaJourney, onTap: () => context.push('/edu/services?tab=journey')),
-            SettingsTile(icon: Icons.how_to_reg_rounded, label: l.eduRegister, onTap: () => context.push('/edu/register')),
-            SettingsTile(icon: Icons.search_rounded, label: l.search, onTap: () => context.push('/edu/search')),
-          ]),
-          if (user != null && (user.isSuperAdmin || user.canAny([Perm.educationManage, Perm.educationRegister, Perm.educationContent, Perm.educationReports, Perm.educationCertify])))
-            SettingsGroup(title: l.courseManagement, children: [
-              SettingsTile(
-                key: const ValueKey('edu-course-management'),
-                icon: Icons.tune_rounded,
-                label: l.courseManagement,
-                onTap: () => context.push('/edu/manage'),
-              ),
-            ]),
-          SettingsGroup(title: l.elOtherSections, children: [
-            SettingsTile(key: const ValueKey('edu-more-programs'), icon: Icons.event_note_rounded, label: l.navPrograms, onTap: () => context.go('/programs')),
-            if (access?.mezmur ?? true) SettingsTile(icon: Icons.music_note_rounded, label: l.hubMezmur, onTap: () => context.go('/home')),
-            SettingsTile(key: const ValueKey('edu-more-settings'), icon: Icons.settings_rounded, label: l.navSettings, onTap: () => context.go('/settings?from=edu')),
-            SettingsTile(icon: Icons.help_outline_rounded, label: l.elGuidanceCenter, onTap: () => context.push('/guidance')),
-          ]),
-        ],
-      ),
     );
   }
 }

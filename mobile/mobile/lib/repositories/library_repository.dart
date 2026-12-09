@@ -129,10 +129,17 @@ class LibraryRepository {
     return _api.downloadBytes(url, onProgress: onProgress);
   }
 
-  Future<BookRequest> request(int bookId, {String? note, String? neededOn}) =>
-      _api.post('/library/books/$bookId/request', body: {'note': ?note, 'needed_on': ?neededOn}, parse: (d) => BookRequest.fromJson(asJson(d)));
+  Future<BookRequest> request(int bookId, {int? copyId, String? note, String? neededOn}) =>
+      _api.post('/library/books/$bookId/request', body: {'copy_id': ?copyId, 'note': ?note, 'needed_on': ?neededOn}, parse: (d) => BookRequest.fromJson(asJson(d)));
   Future<Paged<BookRequest>> myRequests({int page = 1}) => _api.getPage('/library/requests/me', BookRequest.fromJson, page: page);
   Future<BookRequest> cancel(int id) => _api.delete('/library/requests/$id', parse: (d) => BookRequest.fromJson(asJson(d)));
+
+  // ---- Member Physical Book Loans (My Borrowed Books) ----
+  Future<Paged<LibraryLoan>> myLoans({String? status, int page = 1}) =>
+      _api.getPage('/library/loans/me', LibraryLoan.fromJson, page: page, query: {'status': ?status});
+  Future<LibraryLoan> myLoanDetail(int id) =>
+      _api.get('/library/loans/me/$id', parse: (d) => LibraryLoan.fromJson(asJson(d)));
+  Future<List<int>> myLoanSignature(int id) => _api.bytes('/library/loans/me/$id/signature');
 
   // ---- Physical circulation (F17) ----
   Future<Paged<LibraryCopy>> copies({String? q, String? status, int? itemId, int page = 1}) =>
@@ -144,7 +151,7 @@ class LibraryRepository {
       );
 
   Future<LibraryCopy> findCopyByCode(String code) =>
-      _api.get('/library/circulation/copies/by-code/$code', parse: (d) => LibraryCopy.fromJson(asJson(d)));
+      _api.get('/library/circulation/copies/find', query: {'code': code}, parse: (d) => LibraryCopy.fromJson(asJson(d)));
 
   Future<Paged<LibraryLoan>> loans({String? status, String? q, int page = 1}) =>
       _api.getPage(
@@ -210,13 +217,16 @@ class LibraryRepository {
   // Dedicated Digital Book management
   Future<Book> createDigitalBook(Json body) => _api.post('/library/digital-books', body: body, parse: (d) => Book.fromJson(asJson(d)));
   Future<Book> updateDigitalBook(int id, Json body) => _api.put('/library/digital-books/$id', body: body, parse: (d) => Book.fromJson(asJson(d)));
-  Future<Book> uploadDigitalBookPdf(int id, String path) => _api.upload('/library/digital-books/$id/file', filePath: path, parse: (d) => Book.fromJson(asJson(d)));
-  Future<Book> uploadDigitalBookCover(int id, String path) => _api.upload('/library/digital-books/$id/image', filePath: path, parse: (d) => Book.fromJson(asJson(d)));
+  Future<Book> uploadDigitalBookPdf(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/library/digital-books/$id/file', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: (d) => Book.fromJson(asJson(d)));
+  Future<Book> uploadDigitalBookCover(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/library/digital-books/$id/image', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: (d) => Book.fromJson(asJson(d)));
 
   // Dedicated Physical Book management
   Future<Book> createPhysicalBook(Json body) => _api.post('/library/physical-books', body: body, parse: (d) => Book.fromJson(asJson(d)));
   Future<Book> updatePhysicalBook(int id, Json body) => _api.put('/library/physical-books/$id', body: body, parse: (d) => Book.fromJson(asJson(d)));
-  Future<Book> uploadPhysicalBookCover(int id, String path) => _api.upload('/library/physical-books/$id/image', filePath: path, parse: (d) => Book.fromJson(asJson(d)));
+  Future<Book> uploadPhysicalBookCover(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/library/physical-books/$id/image', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: (d) => Book.fromJson(asJson(d)));
   Future<void> deleteBook(int id) => _api.delete<void>('/library/books/$id');
 
   // Dedicated Physical Copies management

@@ -38,14 +38,19 @@ String profileFieldLabel(AppLocalizations l, String field) => switch (field) {
       'baptism_church' => l.baptismChurch,
       'baptism_date' => l.baptismDate,
       'address_woreda' => '${l.addressSection} · ${l.woreda}',
+      'sub_city' => 'ክፍለ ከተማ',
+      'neighborhood' => 'ሰፈር',
       'house_number' => l.houseNumber,
       'phone_home' => '${l.addressSection} · ${l.phoneHome}',
       'emergency_name' => '${l.emergencySection} · ${l.mfFullName}',
       'emergency_phone_home' => '${l.emergencySection} · ${l.phoneHome}',
       'emergency_phone_mobile' => '${l.emergencySection} · ${l.phoneMobile}',
       'abinet_education' => l.abinetSection,
+      'abinet_detail' => 'የአብነት ትምህርት ዝርዝር',
+      'priesthood_ranks' => 'የክህነት ደረጃ',
       'abinet_other' => '${l.abinetSection} · ${l.other}',
       'theology_education' => l.theology,
+      'spiritual_institution' => 'መንፈሳዊ ትምህርት ተቋም',
       'secular_education' => l.secularSection,
       'institution_name' => l.institutionName,
       'field_of_study' => l.fieldOfStudy,
@@ -59,6 +64,7 @@ String profileFieldLabel(AppLocalizations l, String field) => switch (field) {
       'marital_status' => l.maritalSection,
       'marriage_type' => l.marriageSection,
       'marriage_other' => '${l.marriageSection} · ${l.other}',
+      'pledge_confirmed' => 'የአባልነት ቃል ኪዳን',
       _ => field,
     };
 
@@ -73,6 +79,15 @@ String profileValueLabel(AppLocalizations l, String field, String? v) {
     ('member_type', 'worker') => l.memberWorker,
     ('marital_status', 'married') => l.married,
     ('marital_status', 'single') => l.single,
+    ('marriage_type', 'teklil') => 'ተክሊል',
+    ('marriage_type', 'kurban') => 'ቁርባን',
+    ('marriage_type', 'other') => l.other,
+    ('employer_type', 'private') => 'ሠራተኛ / የግል',
+    ('employer_type', 'government') => 'ሠራተኛ / የመንግሥት',
+    ('employer_type', 'student') => l.memberStudent,
+    ('employer_type', 'other') => l.other,
+    ('pledge_confirmed', '1') || ('pledge_confirmed', 'true') => 'ተረጋግጧል',
+    ('pledge_confirmed', '0') || ('pledge_confirmed', 'false') => l.no,
     ('can_login', '1') => l.yes,
     ('can_login', '0') => l.no,
     _ => v,
@@ -145,7 +160,12 @@ class _ProfileChangeRequestScreenState extends ConsumerState<ProfileChangeReques
       'profile': _data.profileJson(),
       if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
     };
-    final r = await runWithProgress(context, () => ref.read(accountRepositoryProvider).requestProfileChange(body), success: l.changeRequestSent);
+    final r = await runWithProgress(context, () async {
+      if (_data.photoPath != null && _data.photoPath!.isNotEmpty) {
+        await ref.read(accountRepositoryProvider).uploadAvatar(_data.photoPath!);
+      }
+      return ref.read(accountRepositoryProvider).requestProfileChange(body);
+    }, success: l.changeRequestSent);
     if (r != null && mounted) {
       ref.invalidate(_myChangeRequestsProvider);
       Navigator.of(context).pop(true);

@@ -147,6 +147,7 @@ class GuidanceArticle {
     required this.slug,
     required this.category,
     required this.title,
+    this.module = 'shared',
     this.summary,
     this.content = '',
     this.targetRole = 'all',
@@ -159,6 +160,8 @@ class GuidanceArticle {
     this.icon,
     this.sortOrder = 0,
     this.status = 'published',
+    this.version = 1,
+    this.tourVersion = 1,
     this.createdAt,
     this.updatedAt,
     this.titleEn,
@@ -170,6 +173,7 @@ class GuidanceArticle {
   final int id;
   final String slug;
   final String category;
+  final String module;
   final String title;
   final String? summary;
   final String content;
@@ -183,6 +187,8 @@ class GuidanceArticle {
   final String? icon;
   final int sortOrder;
   final String status;
+  final int version;
+  final int tourVersion;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? titleEn;
@@ -249,6 +255,7 @@ class GuidanceArticle {
       id: asIntOr(j['id']),
       slug: asStr(j['slug']) ?? '',
       category: asStr(j['category']) ?? 'general',
+      module: asStr(j['module']) ?? 'shared',
       title: asStr(j['title']) ?? '',
       summary: sum,
       content: asStr(j['content']) ?? sum ?? '',
@@ -262,6 +269,8 @@ class GuidanceArticle {
       icon: asStr(j['icon']),
       sortOrder: asIntOr(j['sort_order']),
       status: asStr(j['status']) ?? 'published',
+      version: asIntOr(j['version'], 1),
+      tourVersion: asIntOr(j['tour_version'], 1),
       createdAt: j['created_at'] != null ? DateTime.tryParse('${j['created_at']}') : null,
       updatedAt: j['updated_at'] != null ? DateTime.tryParse('${j['updated_at']}') : null,
       titleEn: asStr(j['title_en']),
@@ -275,6 +284,7 @@ class GuidanceArticle {
         'id': id,
         'slug': slug,
         'category': category,
+        'module': module,
         'title': title,
         if (summary != null) 'summary': summary,
         if (summary != null) 'overview': summary,
@@ -291,6 +301,8 @@ class GuidanceArticle {
         if (icon != null) 'icon': icon,
         'sort_order': sortOrder,
         'status': status,
+        'version': version,
+        'tour_version': tourVersion,
         if (titleEn != null) 'title_en': titleEn,
         if (summaryEn != null) 'summary_en': summaryEn,
         if (contentEn != null) 'content_en': contentEn,
@@ -304,18 +316,42 @@ class TourProgress {
     required this.completed,
     this.dismissed = false,
     this.completedAt,
+    this.tourVersion = 1,
+    this.currentTourVersion = 1,
+    this.needsReOnboarding = false,
+    this.lastStep = 0,
+    this.interrupted = false,
+    this.completionCount = 0,
   });
 
   final String tourId;
   final bool completed;
   final bool dismissed;
   final DateTime? completedAt;
+  final int tourVersion;
+  final int currentTourVersion;
+  final bool needsReOnboarding;
+  final int lastStep;
+  final bool interrupted;
+  final int completionCount;
+
+  bool shouldPromptForVersion(int activeVersion) {
+    if (!completed && !dismissed) return true;
+    if (completed && tourVersion < activeVersion) return true;
+    return needsReOnboarding;
+  }
 
   factory TourProgress.fromJson(Json j) => TourProgress(
         tourId: asStr(j['tour_id']) ?? '',
         completed: asBool(j['completed']),
         dismissed: asBool(j['dismissed']),
         completedAt: j['completed_at'] != null ? DateTime.tryParse('${j['completed_at']}') : null,
+        tourVersion: asIntOr(j['tour_version'], 1),
+        currentTourVersion: asIntOr(j['current_tour_version'], 1),
+        needsReOnboarding: asBool(j['needs_re_onboarding']),
+        lastStep: asIntOr(j['last_step']),
+        interrupted: asBool(j['interrupted']),
+        completionCount: asIntOr(j['completion_count']),
       );
 
   Json toJson() => {
@@ -323,5 +359,11 @@ class TourProgress {
         'completed': completed,
         'dismissed': dismissed,
         if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+        'tour_version': tourVersion,
+        'current_tour_version': currentTourVersion,
+        'needs_re_onboarding': needsReOnboarding,
+        'last_step': lastStep,
+        'interrupted': interrupted,
+        'completion_count': completionCount,
       };
 }

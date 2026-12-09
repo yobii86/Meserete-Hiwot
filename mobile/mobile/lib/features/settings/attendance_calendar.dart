@@ -577,11 +577,117 @@ class _AttendanceCalendarViewState extends ConsumerState<AttendanceCalendarView>
               ],
             ),
           ],
+          if (e.permissionStatus != null || e.canRequestPermission) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (e.permissionStatus != null)
+                  Pill(
+                    switch (e.permissionStatus) {
+                      'pending' => isEn ? 'Permission: Pending' : 'ፈቃድ፦ በመጠባበቅ ላይ',
+                      'approved' => isEn ? 'Permission: Approved' : 'ፈቃድ፦ ጸድቋል',
+                      'rejected' => isEn ? 'Permission: Rejected' : 'ፈቃድ፦ ውድቅ ተደርጓል',
+                      'cancelled' => isEn ? 'Permission: Cancelled' : 'ፈቃድ፦ ተሰርዟል',
+                      _ => e.permissionStatus!,
+                    },
+                    color: switch (e.permissionStatus) {
+                      'approved' => const Color(0xFF2E7D32),
+                      'rejected' => const Color(0xFFC62828),
+                      'pending' => const Color(0xFF8E601C),
+                      _ => const Color(0xFF757575),
+                    },
+                  ),
+                const Spacer(),
+                if (e.permissionStatus == 'pending')
+                  TextButton.icon(
+                    onPressed: () => _cancelPermission(e),
+                    icon: const Icon(Icons.cancel_outlined, size: 16),
+                    label: Text(isEn ? 'Cancel Request' : 'ጥያቄ ሰርዝ', style: const TextStyle(fontSize: 12)),
+                  )
+                else if (e.canRequestPermission)
+                  OutlinedButton.icon(
+                    onPressed: () => _requestPermission(e),
+                    icon: const Icon(Icons.event_available_rounded, size: 16),
+                    label: Text(isEn ? 'Request Permission' : 'ፈቃድ ጠይቅ', style: const TextStyle(fontSize: 12)),
+                  ),
+              ],
+            ),
+            if (e.permissionReviewNote != null && e.permissionReviewNote!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  e.permissionReviewNote!,
+                  style: context.sans(11.5, color: p.muted),
+                ),
+              ),
+          ],
         ],
       ),
         ),
       ),
     );
+  }
+
+  Future<void> _requestPermission(CalendarEntry e) async {
+    final l = context.l10n;
+    final isEn = l.isEn;
+    final ctrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isEn ? 'Request Permission' : 'ፈቃድ መጠየቂያ'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(e.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                labelText: isEn ? 'Reason / Note (optional)' : 'ምክንያት / ማስታወሻ (አማራጭ)',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(isEn ? 'Submit' : 'ላክ')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (reason == null || !mounted) return;
+    try {
+      await ref.read(programRepositoryProvider).requestPermission(e.programId, reason: reason, date: e.date);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isEn ? 'Permission request submitted' : 'የፈቃድ ጥያቄው ተልኳል')),
+      );
+      await _load();
+    } catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$err')));
+      }
+    }
+  }
+
+  Future<void> _cancelPermission(CalendarEntry e) async {
+    final isEn = context.l10n.isEn;
+    try {
+      await ref.read(programRepositoryProvider).cancelPermission(e.programId, date: e.date);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(isEn ? 'Permission request cancelled' : 'የፈቃድ ጥያቄው ተሰርዟል')),
+      );
+      await _load();
+    } catch (err) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$err')));
+      }
+    }
   }
 
   void _showDay(BuildContext context, DateTime day, List<CalendarEntry> entries) {

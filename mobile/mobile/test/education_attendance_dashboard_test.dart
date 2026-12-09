@@ -187,7 +187,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Verify AppBar and Title
-      expect(find.text('የትምህርት ክትትል ዳሽቦርድ'), findsOneWidget);
+      expect(find.text('የትምህርት ክትትል መከታተያ'), findsOneWidget);
 
       // 2. Verify Ethiopian Calendar Month Navigation Chips
       expect(find.text('ሁሉም ወራት'), findsAtLeastNWidgets(1));

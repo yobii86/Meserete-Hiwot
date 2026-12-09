@@ -279,6 +279,11 @@ final class Payments
         if ($status === 'paid') $qb->whereNotNull('p.id');
         if ($status === 'unpaid') $qb->whereNull('p.id');
         if (! empty($f['member_type'])) $qb->where('u.member_type', $f['member_type']);
+        if (! empty($f['user_id'])) $qb->where('u.id', (int) $f['user_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+        }
         MemberIds::search($qb, $f['q'] ?? null);
         $res = Page::paginate($qb, $page);
         $covering = fn () => DB::table('payments')->where('period', '<=', $period)->where('coverage_end', '>=', $period);
@@ -587,6 +592,11 @@ final class Payments
 
         if (! empty($f['member_group'])) $qb->where('u.member_group', $f['member_group']);
         if (! empty($f['member_type'])) $qb->where('u.member_type', $f['member_type']);
+        if (! empty($f['user_id'])) $qb->where('u.id', (int) $f['user_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+        }
         MemberIds::search($qb, $f['q'] ?? null);
 
         $users = $qb->orderBy('u.full_name')->get();
@@ -784,10 +794,6 @@ final class Payments
             $months = $input['months'] ?? 1;
             $start = $input['period'];
             $end = Ethiopian::addMonths($start, $months - 1);
-            $periodList = Ethiopian::monthsBetween($start, $end);
-            if ($start === '2019-01' || in_array('2019-01', $periodList, true)) {
-                throw ApiError::badRequest('MESKEREM_2019_NOT_PAYABLE', 'Meskerem 2019 is not payable');
-            }
             self::assertNoOverlap($user->id, $start, $end);
             $rate = self::rateFor($user, $start);
             $row = [

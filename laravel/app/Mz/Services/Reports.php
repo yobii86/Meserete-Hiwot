@@ -73,12 +73,61 @@ final class Reports
     {
         $r = self::range($f);
         [$from, $to] = self::sqlRange($r);
-        $perDay = DB::table('users')->where('account_type', 'user')->whereBetween('created_at', [$from, $to])->groupByRaw('DATE(created_at)')
-            ->selectRaw('DATE(created_at) as day, COUNT(*) as c')->orderBy('day')->get();
+        $base = function () use ($f) {
+            $q = DB::table('users as u')
+                ->leftJoin('roles as r', 'r.id', '=', 'u.role_id')
+                ->whereNull('u.deleted_at')
+                ->where('u.account_type', 'user');
+            if (! empty($f['status'])) $q->where('u.status', $f['status']);
+            if (! empty($f['membership_status'])) $q->where('u.membership_status', $f['membership_status']);
+            if (! empty($f['member_group'])) $q->where('u.member_group', $f['member_group']);
+            if (! empty($f['member_type'])) $q->where('u.member_type', $f['member_type']);
+            if (! empty($f['role_id'])) $q->where('u.role_id', (int) $f['role_id']);
+            if (! empty($f['user_id'])) $q->where('u.id', (int) $f['user_id']);
+            if (! empty($f['department_id'])) {
+                $depId = (int) $f['department_id'];
+                $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+            }
+            if (! empty($f['gender'])) {
+                $gender = $f['gender'];
+                $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('member_profiles as mp')->whereColumn('mp.user_id', 'u.id')->where('mp.gender', $gender));
+            }
+            if (! empty($f['q'])) {
+                MemberIds::search($q, (string) $f['q'], 'u');
+            }
+            return $q;
+        };
+
+        $perDay = $base()->whereBetween('u.created_at', [$from, $to])->groupByRaw('DATE(u.created_at)')
+            ->selectRaw('DATE(u.created_at) as day, COUNT(*) as c')->orderBy('day')->get();
+        $byStatusQ = $base()->groupBy('u.status')->selectRaw('u.status, COUNT(*) as c');
+        if (! empty($f['from']) || ! empty($f['to'])) {
+            $byStatusQ->whereBetween('u.created_at', [$from, $to]);
+        }
         $byStatus = [];
-        foreach (DB::table('users')->where('account_type', 'user')->whereNull('deleted_at')->groupBy('status')->selectRaw('status, COUNT(*) as c')->get() as $s) $byStatus[$s->status] = (int) $s->c;
-        $logins = (int) DB::table('activity_logs')->where('action', 'login')->whereBetween('occurred_at', [$from, $to])->selectRaw('COUNT(DISTINCT user_id) as c')->value('c');
-        return ['range' => ['from' => $r[0], 'to' => $r[1]], 'registrations_per_day' => self::perDay($perDay), 'by_status' => (object) $byStatus, 'distinct_logins' => $logins];
+        foreach ($byStatusQ->get() as $s) $byStatus[$s->status] = (int) $s->c;
+        $loginsQ = DB::table('activity_logs as l')->join('users as u', 'u.id', '=', 'l.user_id')
+            ->where('l.action', 'login')->whereBetween('l.occurred_at', [$from, $to])->whereNull('u.deleted_at');
+        if (! empty($f['status'])) $loginsQ->where('u.status', $f['status']);
+        if (! empty($f['role_id'])) $loginsQ->where('u.role_id', (int) $f['role_id']);
+        if (! empty($f['user_id'])) $loginsQ->where('u.id', (int) $f['user_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $loginsQ->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'u.id')->where('ud.department_id', $depId));
+        }
+        $logins = (int) $loginsQ->selectRaw('COUNT(DISTINCT l.user_id) as c')->value('c');
+
+        $membersQ = $base()
+            ->leftJoin('member_profiles as mp', 'mp.user_id', '=', 'u.id')
+            ->select('u.id', 'u.full_name', 'u.member_no', 'u.member_group', 'u.phone', 'u.email', 'u.status', 'u.membership_status', 'u.member_type', 'u.created_at', 'r.name as role_name', 'mp.gender')
+            ->orderBy('u.full_name')
+            ->limit(5000);
+        if (! empty($f['from']) || ! empty($f['to'])) {
+            $membersQ->whereBetween('u.created_at', [$from, $to]);
+        }
+        $members = $membersQ->get()->all();
+
+        return ['range' => ['from' => $r[0], 'to' => $r[1]], 'registrations_per_day' => self::perDay($perDay), 'by_status' => (object) $byStatus, 'distinct_logins' => $logins, 'members' => $members];
     }
 
     public static function mezmurs(array $f): array
@@ -90,10 +139,27 @@ final class Reports
                 ->whereBetween('l.occurred_at', [$from, $to])->groupBy('m.id', 'm.title')->selectRaw('m.id, m.title, COUNT(*) as c')->orderByDesc('c')->limit(20);
             if (! empty($f['category_id'])) $q->where('m.category_id', $f['category_id']);
             if (! empty($f['user_id'])) $q->where('l.user_id', $f['user_id']);
+            if (! empty($f['department_id'])) {
+                $depId = (int) $f['department_id'];
+                $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'l.user_id')->where('ud.department_id', $depId));
+            }
+            if (! empty($f['q'])) {
+                $term = '%' . trim((string) $f['q']) . '%';
+                $q->where('m.title', 'like', $term);
+            }
             return $q->get()->map(fn ($x) => ['id' => $x->id, 'title' => $x->title, 'count' => (int) $x->c])->all();
         };
-        $searches = DB::table('activity_logs')->where('action', 'mezmur_search')->whereBetween('occurred_at', [$from, $to])
-            ->groupByRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.q'))")->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.q')) as q, COUNT(*) as c")->orderByDesc('c')->limit(20)->get();
+        $searchesQ = DB::table('activity_logs as l')->where('l.action', 'mezmur_search')->whereBetween('l.occurred_at', [$from, $to]);
+        if (! empty($f['user_id'])) $searchesQ->where('l.user_id', $f['user_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $searchesQ->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'l.user_id')->where('ud.department_id', $depId));
+        }
+        if (! empty($f['q'])) {
+            $term = '%' . trim((string) $f['q']) . '%';
+            $searchesQ->where('l.metadata', 'like', $term);
+        }
+        $searches = $searchesQ->groupByRaw("JSON_UNQUOTE(JSON_EXTRACT(l.metadata, '$.q'))")->selectRaw("JSON_UNQUOTE(JSON_EXTRACT(l.metadata, '$.q')) as q, COUNT(*) as c")->orderByDesc('c')->limit(20)->get();
         return [
             'range' => ['from' => $r[0], 'to' => $r[1]],
             'top_viewed' => $top('mezmur_view'),
@@ -159,17 +225,36 @@ final class Reports
         $r = self::range($f);
         [$from, $to] = self::sqlRange($r);
         $today = Dates::todayLocal();
-        $base = function () use ($f, $from, $to) {
-            $q = DB::table('borrowings as b')->whereBetween('b.created_at', [$from, $to]);
-            if (! empty($f['item_id'])) $q->where('b.item_id', $f['item_id']);
-            if (! empty($f['user_id'])) $q->where('b.user_id', $f['user_id']);
+        $base = function () use ($f, $from, $to, $today) {
+            $q = DB::table('borrowings as b')
+                ->join('items as i', 'i.id', '=', 'b.item_id')
+                ->join('users as u', 'u.id', '=', 'b.user_id')
+                ->whereBetween('b.created_at', [$from, $to]);
+            if (! empty($f['item_id'])) $q->where('b.item_id', (int) $f['item_id']);
+            if (! empty($f['user_id'])) $q->where('b.user_id', (int) $f['user_id']);
+            if (! empty($f['status'])) $q->where('b.status', $f['status']);
+            if (! empty($f['department_id'])) $q->where('i.department_id', (int) $f['department_id']);
+            if (! empty($f['overdue'])) $q->whereIn('b.status', ['active', 'partially_returned'])->where('b.due_on', '<', $today);
+            if (! empty($f['q'])) {
+                $term = '%' . trim((string) $f['q']) . '%';
+                $q->where(fn ($w) => $w->where('u.full_name', 'like', $term)->orWhere('i.name', 'like', $term)->orWhere('i.code', 'like', $term));
+            }
             return $q;
         };
         $byStatus = [];
         foreach ($base()->groupBy('b.status')->selectRaw('b.status, COUNT(*) as c')->get() as $x) $byStatus[$x->status] = (int) $x->c;
-        $byItem = $base()->join('items as i', 'i.id', '=', 'b.item_id')->groupBy('i.id', 'i.name', 'i.code')->selectRaw('i.id, i.name, i.code, SUM(b.quantity) as qty, COUNT(*) as c')->orderByDesc('c')->limit(20)->get();
-        $overdue = DB::table('borrowings as b')->join('users as u', 'u.id', '=', 'b.user_id')->join('items as i', 'i.id', '=', 'b.item_id')
-            ->whereIn('b.status', ['active', 'partially_returned'])->where('b.due_on', '<', $today)->orderBy('b.due_on')->limit(100)
+        $byItem = $base()->groupBy('i.id', 'i.name', 'i.code')->selectRaw('i.id, i.name, i.code, SUM(b.quantity) as qty, COUNT(*) as c')->orderByDesc('c')->limit(20)->get();
+        $overdueQ = DB::table('borrowings as b')->join('users as u', 'u.id', '=', 'b.user_id')->join('items as i', 'i.id', '=', 'b.item_id')
+            ->whereIn('b.status', ['active', 'partially_returned'])->where('b.due_on', '<', $today)
+            ->whereBetween('b.created_at', [$from, $to]);
+        if (! empty($f['item_id'])) $overdueQ->where('b.item_id', (int) $f['item_id']);
+        if (! empty($f['user_id'])) $overdueQ->where('b.user_id', (int) $f['user_id']);
+        if (! empty($f['department_id'])) $overdueQ->where('i.department_id', (int) $f['department_id']);
+        if (! empty($f['q'])) {
+            $term = '%' . trim((string) $f['q']) . '%';
+            $overdueQ->where(fn ($w) => $w->where('u.full_name', 'like', $term)->orWhere('i.name', 'like', $term)->orWhere('i.code', 'like', $term));
+        }
+        $overdue = $overdueQ->orderBy('b.due_on')->limit(100)
             ->select('b.id', 'u.full_name', 'u.phone', 'i.name as item_name', 'b.quantity', 'b.due_on', 'b.fine_amount')->get()->all();
         $fines = [];
         foreach ($base()->where('b.fine_amount', '>', 0)->groupBy('b.fine_status')->selectRaw('b.fine_status, SUM(b.fine_amount) as total, COUNT(*) as c')->get() as $x) {
@@ -188,7 +273,11 @@ final class Reports
     {
         $r = self::range($f);
         [$from, $to] = self::sqlRange($r);
-        $byType = DB::table('notifications')->whereBetween('created_at', [$from, $to])->groupBy('type', 'delivery_status')
+        $byTypeQ = DB::table('notifications')->whereBetween('created_at', [$from, $to]);
+        if (! empty($f['type'])) $byTypeQ->where('type', $f['type']);
+        if (! empty($f['delivery_status'])) $byTypeQ->where('delivery_status', $f['delivery_status']);
+        if (! empty($f['user_id'])) $byTypeQ->where('user_id', (int) $f['user_id']);
+        $byType = $byTypeQ->groupBy('type', 'delivery_status')
             ->selectRaw('type, delivery_status, COUNT(*) as c, SUM(read_at IS NOT NULL) as read_count')->get();
         $q = DB::table('notification_broadcasts as b')->leftJoin('users as s', 's.id', '=', 'b.sender_id')->leftJoin('roles as r', 'r.id', '=', 's.role_id')->whereBetween('b.created_at', [$from, $to]);
         if (! $auth->isSystem) self::visibleRole($q);
@@ -210,6 +299,8 @@ final class Reports
             ->groupBy('l.actor_id', 'a.full_name', 'r.is_hidden', 'l.action')->select('l.action', Actor::hiddenName('a', 'r', 'actor_name'))->selectRaw('COUNT(*) as c')->orderByDesc('c');
         if (! $auth->isSystem) self::visibleRole($q->where('l.is_hidden', false));
         if (! empty($f['admin_id'])) $q->where('l.actor_id', $f['admin_id']);
+        if (! empty($f['action'])) $q->where('l.action', 'like', "{$f['action']}%");
+        if (! empty($f['module'])) $q->where('l.entity_type', 'like', "{$f['module']}%");
         return ['range' => ['from' => $r[0], 'to' => $r[1]], 'actions' => $q->get()->map(fn ($x) => ['actor_name' => $x->actor_name, 'action' => $x->action, 'count' => (int) $x->c])->all()];
     }
 
@@ -357,5 +448,150 @@ final class Reports
             $x->metadata = self::meta($x->metadata);
             return $x;
         }, $res['items']), 'meta' => $res['meta']];
+    }
+
+    // ------------------------------------------------------------------ General Items & Inventory Dashboard & Reports
+    public static function inventoryDashboard(): array
+    {
+        $today = Dates::todayLocal();
+        $nonBooks = fn ($q) => $q->whereNull('deleted_at')->where('kind', '<>', 'digital')
+            ->where(fn ($w) => $w->whereNull('category')->orWhereNotIn('category', ['books', 'book', 'መጻሕፍት']));
+
+        $totalItems = $nonBooks(DB::table('items'))->count();
+        $qtyItems = \Illuminate\Support\Facades\Schema::hasColumn('items', 'tracking_mode')
+            ? $nonBooks(DB::table('items'))->where('tracking_mode', 'quantity')->count()
+            : $totalItems;
+        $assetItems = \Illuminate\Support\Facades\Schema::hasColumn('items', 'tracking_mode')
+            ? $nonBooks(DB::table('items'))->where('tracking_mode', 'asset')->count()
+            : 0;
+        $totalAssets = \Illuminate\Support\Facades\Schema::hasTable('inventory_assets')
+            ? DB::table('inventory_assets')->whereNull('deleted_at')->where('status', '!=', 'retired')->count()
+            : 0;
+        $activeAssignments = \Illuminate\Support\Facades\Schema::hasTable('inventory_assets')
+            ? DB::table('inventory_assets')->whereNull('deleted_at')->where('status', 'assigned')->count()
+            : 0;
+
+        // Available stock grouped by unit (never combining incompatible units)
+        $availableByUnit = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('item_units')) {
+            $availableByUnit = DB::table('items as i')
+                ->leftJoin('item_units as u', 'u.id', '=', 'i.unit_id')
+                ->whereNull('i.deleted_at')->where('i.kind', '<>', 'digital')
+                ->where(fn ($w) => $w->whereNull('i.category')->orWhereNotIn('i.category', ['books', 'book', 'መጻሕፍት']))
+                ->groupBy('u.id', 'u.name', 'u.name_en', 'u.abbreviation')
+                ->selectRaw('COALESCE(u.name_en, u.name, "Units") as unit_name, COALESCE(u.abbreviation, "pcs") as unit_abbr, SUM(i.available_quantity) as available_total, SUM(i.quantity) as total_qty')
+                ->get()->all();
+        }
+
+        $activeBorrowings = DB::table('borrowings as b')->join('items as i', 'i.id', '=', 'b.item_id')
+            ->where(fn ($w) => $w->whereNull('i.category')->orWhereNotIn('i.category', ['books', 'book', 'መጻሕፍት']))
+            ->whereIn('b.status', ['active', 'partially_returned'])->count();
+        $pendingBorrowings = DB::table('borrowings as b')->join('items as i', 'i.id', '=', 'b.item_id')
+            ->where(fn ($w) => $w->whereNull('i.category')->orWhereNotIn('i.category', ['books', 'book', 'መጻሕፍት']))
+            ->where('b.status', 'pending_approval')->count();
+        $pendingProperty = DB::table('property_requests')->whereIn('status', ['submitted', 'under_review'])->count();
+        $overdueReturns = DB::table('borrowings as b')->join('items as i', 'i.id', '=', 'b.item_id')
+            ->where(fn ($w) => $w->whereNull('i.category')->orWhereNotIn('i.category', ['books', 'book', 'መጻሕፍት']))
+            ->whereIn('b.status', ['active', 'partially_returned'])->where('b.due_on', '<', $today)->count();
+
+        $fineSummary = Borrowings::fineSummary();
+        $damagedItems = \Illuminate\Support\Facades\Schema::hasColumn('items', 'damaged_quantity')
+            ? (int) $nonBooks(DB::table('items'))->sum('damaged_quantity') : 0;
+        $lostItems = \Illuminate\Support\Facades\Schema::hasColumn('items', 'lost_quantity')
+            ? (int) $nonBooks(DB::table('items'))->sum('lost_quantity') : 0;
+        $lowStockItems = \Illuminate\Support\Facades\Schema::hasColumn('items', 'min_stock_level')
+            ? $nonBooks(DB::table('items'))->where('min_stock_level', '>', 0)->whereColumn('available_quantity', '<=', 'min_stock_level')->count() : 0;
+
+        $recentMovements = \Illuminate\Support\Facades\Schema::hasTable('stock_movements')
+            ? DB::table('stock_movements as sm')->join('items as i', 'i.id', '=', 'sm.item_id')
+                ->leftJoin('users as u', 'u.id', '=', 'sm.performed_by')
+                ->orderByDesc('sm.id')->limit(10)
+                ->get(['sm.id', 'sm.reference', 'sm.movement_type', 'sm.quantity_delta', 'sm.balance_after', 'sm.reason', 'sm.created_at', 'i.name as item_name', 'i.code as item_code', 'u.full_name as actor_name'])->all()
+            : [];
+
+        return [
+            'totals' => [
+                'total_items' => $totalItems,
+                'quantity_items' => $qtyItems,
+                'asset_items' => $assetItems,
+                'total_assets' => $totalAssets,
+                'active_borrowings' => $activeBorrowings,
+                'active_assignments' => $activeAssignments,
+                'pending_requests' => $pendingBorrowings + $pendingProperty,
+                'overdue_returns' => $overdueReturns,
+                'outstanding_fines' => $fineSummary->outstanding_total ?? 0,
+                'paid_fines' => $fineSummary->paid_total ?? 0,
+                'waived_fines' => $fineSummary->waived_total ?? 0,
+                'damaged_items' => $damagedItems,
+                'lost_items' => $lostItems,
+                'low_stock_items' => $lowStockItems,
+            ],
+            'available_by_unit' => $availableByUnit,
+            'recent_movements' => $recentMovements,
+        ];
+    }
+
+    public static function inventory(array $f): array
+    {
+        $itemFilter = $f;
+        if (($f['stock_status'] ?? null) === 'low_stock') $itemFilter['low_stock'] = true;
+        if (($f['stock_status'] ?? null) === 'available') $itemFilter['available'] = true;
+        $items = Items::list($itemFilter, ['page' => 1, 'limit' => 500, 'offset' => 0])['items'];
+        $assets = \Illuminate\Support\Facades\Schema::hasTable('inventory_assets')
+            ? Items::assets($f, ['page' => 1, 'limit' => 500, 'offset' => 0])['items'] : [];
+        $valuation = 0.0;
+        foreach ($items as $it) {
+            if (! empty($it['purchase_cost'])) {
+                $valuation += (float) $it['purchase_cost'] * (int) $it['quantity'];
+            }
+        }
+        return [
+            'items' => $items,
+            'assets' => $assets,
+            'valuation_total' => Num::round2($valuation),
+            'low_stock' => array_values(array_filter($items, fn ($i) => ! empty($i['is_low_stock']))),
+        ];
+    }
+
+    public static function inventoryTransactions(array $f): array
+    {
+        $r = self::range($f);
+        [$from, $to] = self::sqlRange($r);
+        $movements = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('stock_movements')) {
+            $mq = DB::table('stock_movements as sm')->join('items as i', 'i.id', '=', 'sm.item_id')
+                ->leftJoin('users as u', 'u.id', '=', 'sm.performed_by')
+                ->whereBetween('sm.created_at', [$from, $to]);
+            if (! empty($f['item_id'])) $mq->where('sm.item_id', (int) $f['item_id']);
+            if (! empty($f['department_id'])) $mq->where('i.department_id', (int) $f['department_id']);
+            if (! empty($f['movement_type'])) $mq->where('sm.movement_type', $f['movement_type']);
+            $actor = $f['actor_id'] ?? $f['user_id'] ?? null;
+            if (! empty($actor)) $mq->where('sm.performed_by', (int) $actor);
+            if (! empty($f['q'])) {
+                $term = '%' . trim((string) $f['q']) . '%';
+                $mq->where(fn ($w) => $w->where('i.name', 'like', $term)->orWhere('i.code', 'like', $term)->orWhere('sm.reference', 'like', $term)->orWhere('sm.reason', 'like', $term));
+            }
+            $movements = $mq->orderByDesc('sm.id')->limit(500)
+                ->get(['sm.*', 'i.name as item_name', 'i.code as item_code', 'u.full_name as actor_name'])->all();
+        }
+        return ['range' => ['from' => $r[0], 'to' => $r[1]], 'movements' => $movements, 'borrowings' => self::borrowings($f)];
+    }
+
+    public static function inventoryFines(array $f): array
+    {
+        $r = self::range($f);
+        $assessments = Fines::listAssessments($f, ['page' => 1, 'limit' => 500, 'offset' => 0])['items'];
+        $outstanding = 0.0;
+        $paid = 0.0;
+        $waived = 0.0;
+        foreach ($assessments as $a) {
+            $paid += (float) ($a['paid_amount'] ?? 0);
+            $waived += (float) ($a['waived_amount'] ?? 0);
+            if (in_array($a['status'] ?? '', ['assessed', 'awaiting_approval', 'approved', 'partially_paid', 'disputed'], true)) {
+                $outstanding += (float) ($a['remaining_balance'] ?? 0);
+            }
+        }
+        $summary = ! empty($f) ? ['outstanding_total' => Num::round2($outstanding), 'paid_total' => Num::round2($paid), 'waived_total' => Num::round2($waived)] : Fines::summary();
+        return ['range' => ['from' => $r[0], 'to' => $r[1]], 'summary' => $summary, 'assessments' => $assessments];
     }
 }

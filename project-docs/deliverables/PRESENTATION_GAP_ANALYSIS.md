@@ -1,9 +1,9 @@
 # Mezmur Zemseretee Hiwot — Presentation Gap Analysis
 
 **Document:** Presentation Gap Analysis  
-**Reference Existing PPTX:** `Mezmur_Zemseretee_Hiwot_System_Presentation_EN.pptx` / `_AM.pptx` (Version 1.5.3+16, 32 slides)  
-**Target Updated PPTX:** `Mezmur_Zemseretee_Hiwot_Complete_Updated_Presentation.pptx` (Version 1.5.3+27, Complete Comprehensive Edition)  
-**Date:** November 2026  
+**Reference Existing PPTX:** `Mezmur_Zemseretee_Hiwot_System_Presentation_EN.pptx` / `_AM.pptx` (Updated from 1.5.3+16 to `1.5.3+38`, 32 slides)  
+**Target Updated PPTX:** `Mezmur_Zemseretee_Hiwot_Complete_Updated_Presentation.pptx` (Synchronized to `1.5.3+38`, 39 slides)  
+**Date:** November 26, 2026  
 
 ---
 
@@ -19,7 +19,7 @@ This document details the exact discrepancies between the legacy presentation an
 
 | Functional Domain | Existing Presentation (Build 16) | Actual Current Implementation (Build 27+) | Action Taken in Updated Presentation |
 |---|---|---|---|
-| **System Version & Status** | Documents Build 16 as current; lists +17 to +19 as future proposals. | Build 27 deployed to production (`https://app.hersolan.pro`); Builds +17 through +27 fully completed. | **Updated**: Accurately present Version 1.5.3+27 with verified engineering timeline and live production metrics. |
+| **System Version & Status** | Originally documented Build 16 as current; listed +17 to +19 as future proposals. | Source tree `1.5.3+38` (`767` routes, `165` tables, `78` permissions, `51` migrations); 4 Unit test failures & Stage 1 Education UX alignment tracked. | **Updated**: Synchronized to `1.5.3+38` (2026-11-26) across all presentations without claiming unverified live prod checks. |
 | **Education: Assignments & Classwork** | Completely missing. Only basic lesson reading mentioned. | Google Classroom-style assignment system (`assignments_screens.dart`, 991 lines): deadlines, submissions, teacher grading, feedback. | **Added**: Dedicated slide on Google Classroom-style Assignments and Submissions. |
 | **Education: Announcements Stream** | Missing. | Teacher-to-class announcements stream with file attachments, push notifications, and deep linking. | **Added**: Integrated into Teacher & Student Workflows. |
 | **Education: Course Materials** | Only attached to individual lessons. | Direct course materials without requiring lessons (Feature B, nullable `lesson_id`). | **Added**: Documented under Curriculum & Learning Management. |
@@ -28,7 +28,7 @@ This document details the exact discrepancies between the legacy presentation an
 | **Daily Sinksar & Feasts** | Completely missing. | EOTC Sinksar daily commemoration engine, holy-day banners, and native Android home-screen widgets (2x1 and 4x2). | **Added**: Dedicated slide on Daily Sinksar, Holy-Day Commemorations & Android Widgets. |
 | **Finance: Receipts & Verification** | Slide 17 only showed monthly dues ledger. | Full digital receipt upload dialog (`submit_receipt_dialog.dart`) and Finance admin 2-tab review queue with approve/reject workflows. | **Added**: Dedicated slide on Monthly Contributions & Digital Receipt Verification. |
 | **Library vs. Property Separation** | Slide 18 combined property inventory and library books into one mixed concept. | Strict separation: Digital Book Vault (encrypted PDFs, reader) vs. Physical Library Circulation (barcode copies `LIB-xxx`, loans, fines). | **Redesigned**: Two distinct slides: Digital Book Vault and Physical Library Circulation. |
-| **In-App Help & Guidance Center** | Slide 20 briefly noted guidance articles. | 54 bilingual articles, auto-scrolling spotlight tour engine measuring live UI elements, context-aware help buttons on every screen. | **Expanded**: Dedicated slide on In-App Guidance, Interactive Tours & Contextual Help. |
+| **In-App Help & Guidance Center** | Slide 20 briefly noted guidance articles. | **71** bilingual articles (`guidance_catalog.dart`), auto-scrolling spotlight tour engine measuring live UI elements, context-aware help buttons on every screen. | **Expanded**: Dedicated slide on In-App Guidance, Interactive Tours & Contextual Help. |
 | **Navigation & User Interface** | Slide 4 showed persistent 4-tab bottom navigation bar. | Bottom bar removed; clean Super-App Hub with Mezmur and Education cards, top-bar module return pill, contextual shortcuts. | **Updated**: Modernized architecture slide reflecting true Hub navigation. |
 | **Program Alarms & Reminders** | Basic notification bullet point. | Foreground full-screen wake-lock intent alarms (`alarm_screen.dart`), insistent church chimes, 10-minute snooze, offline reliability. | **Added**: Full-Screen Program Alarms integrated into Programs & Attendance section. |
 | **Holiday Selection Scoring** | Vague mention of criteria. | Reverted from withdrawn department split (50/30/10/10) back to the robust, classic 5-component configurable model with service bonuses. | **Corrected**: Accurate explanation of 5-component formula, service bonuses (capped at 100%), and department review. |
@@ -55,7 +55,7 @@ This document details the exact discrepancies between the legacy presentation an
 2. **Teacher Announcements Stream** (class-scoped broadcast, push notifications, attachments).
 3. **Daily Sinksar & Native Android Home Widgets** (EOTC liturgical calendar, holy day banners, Kotlin AppWidgets).
 4. **Monthly Contribution Receipts & Finance Review Portal** (member bank slip uploads, finance verification queue).
-5. **Interactive Guidance Center & Spotlight Tour Engine** (54 articles, spotlight highlights, target UI key registry).
+5. **Interactive Guidance Center & Spotlight Tour Engine** (71 articles, spotlight highlights, target UI key registry).
 6. **Separated Digital Book Vault vs. Physical Library Barcode Circulation**.
 7. **Full-Screen Program Alarms** (Android lock-screen wake-up intent, snooze, church chime).
 8. **Autonomous Imunify360 WAF Challenge Interceptor** (mobile network reliability).

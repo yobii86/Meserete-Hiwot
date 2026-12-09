@@ -173,12 +173,15 @@ class EducationUnifiedAttendanceTest extends TestCase
             program_id INTEGER NOT NULL,
             user_id INTEGER NOT NULL,
             occurrence_date DATE NULL,
-            date DATE NOT NULL,
+            date DATE NULL,
             status VARCHAR(20) NOT NULL DEFAULT "present",
             punctuality VARCHAR(20) NOT NULL DEFAULT "on_time",
             channel VARCHAR(20) NOT NULL DEFAULT "manual",
+            via VARCHAR(20) NOT NULL DEFAULT "manual",
             recorded_by INTEGER NOT NULL,
+            updated_by INTEGER NULL,
             note TEXT NULL,
+            notes TEXT NULL,
             created_at DATETIME NULL,
             updated_at DATETIME NULL,
             UNIQUE(program_id, user_id, date)
@@ -379,7 +382,7 @@ class EducationUnifiedAttendanceTest extends TestCase
         ]);
 
         $this->assertSame('late', $duplicateRecord['status']);
-        $count = DB::table('attendance')->where(['program_id' => $program['id'], 'user_id' => $studentA, 'date' => '2026-10-31'])->count();
+        $count = DB::table('attendance')->where(['program_id' => $program['id'], 'user_id' => $studentA, 'occurrence_date' => '2026-10-31'])->count();
         $this->assertSame(1, $count);
 
         // 8. Non-education program uses standard membership

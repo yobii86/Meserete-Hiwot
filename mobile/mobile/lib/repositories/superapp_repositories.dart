@@ -19,9 +19,9 @@ class EduRepository {
   Future<Json> myAttendance(int classId) => _api.get('/edu/classes/$classId/my-attendance', parse: asJson);
   Future<List<Json>> myAssignments(int classId) => _api.get('/edu/classes/$classId/my-assignments', parse: asJsonList);
   Future<Json> myResults(int classId) => _api.get('/edu/classes/$classId/my-results', parse: asJson);
-  Future<Json> submit(int assignmentId, {String? text, String? filePath}) => filePath == null
+  Future<Json> submit(int assignmentId, {String? text, String? filePath, Uint8List? fileBytes, String? fileName}) => (filePath == null && fileBytes == null)
       ? _api.post('/edu/assignments/$assignmentId/submit', body: {'text': text}, parse: asJson)
-      : _api.upload('/edu/assignments/$assignmentId/submit', filePath: filePath, fields: {'text': ?text}, parse: asJson);
+      : _api.upload('/edu/assignments/$assignmentId/submit', filePath: filePath ?? '', fileBytes: fileBytes, filename: fileName, fields: {'text': ?text}, parse: asJson);
   Future<Paged<Json>> students(int classId, {String? q, int page = 1}) =>
       _api.getPage('/edu/classes/$classId/students', (j) => j, page: page, query: {'q': q});
 
@@ -42,7 +42,8 @@ class EduRepository {
   Future<Json> createAssignment(int courseId, Json body) => _api.post('/edu/courses/$courseId/assignments', body: body, parse: asJson);
   Future<Json> updateAssignment(int id, Json body) => _api.patch('/edu/assignments/$id', body: body, parse: asJson);
   Future<void> deleteAssignment(int id) => _api.delete<void>('/edu/assignments/$id');
-  Future<Json> uploadAssignmentFile(int id, String path) => _api.upload('/edu/assignments/$id/file', filePath: path, parse: asJson);
+  Future<Json> uploadAssignmentFile(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/edu/assignments/$id/file', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: asJson);
   Future<Json> submissions(int assignmentId) => _api.get('/edu/assignments/$assignmentId/submissions', parse: asJson);
   Future<Json> grade(int submissionId, {double? score, String? feedback}) =>
       _api.put('/edu/submissions/$submissionId/grade', body: {'score': score, 'feedback': feedback}, parse: asJson);
@@ -170,10 +171,11 @@ class EduRepository {
   Future<Json> reorderUnits(int subjectId, List<int> ids) => _api.put('/edu/subjects/$subjectId/units/order', body: {'ids': ids}, parse: asJson);
   Future<Json> createLesson(int subjectId, Json body) => _api.post('/edu/subjects/$subjectId/lessons', body: body, parse: asJson);
   Future<Json> updateLesson(int id, Json body) => _api.patch('/edu/lessons/$id', body: body, parse: asJson);
+  Future<Json> setLessonLock(int id, bool locked) => _api.post('/edu/lessons/$id/lock', body: {'locked': locked}, parse: asJson);
   Future<void> deleteLesson(int id) => _api.delete<void>('/edu/lessons/$id');
   Future<Json> reorderLessons(int subjectId, List<int> ids) => _api.put('/edu/subjects/$subjectId/lessons/order', body: {'ids': ids}, parse: asJson);
-  Future<Json> uploadMaterial(int lessonId, String path, {String? title, void Function(double)? onProgress}) =>
-      _api.upload('/edu/lessons/$lessonId/materials', filePath: path, fields: {'title': ?title}, onProgress: onProgress, parse: asJson);
+  Future<Json> uploadMaterial(int lessonId, String? path, {Uint8List? fileBytes, String? fileName, String? title, void Function(double)? onProgress}) =>
+      _api.upload('/edu/lessons/$lessonId/materials', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, fields: {'title': ?title}, onProgress: onProgress, parse: asJson);
   Future<Json> addLink(int lessonId, {required String kind, required String title, required String url}) =>
       _api.post('/edu/lessons/$lessonId/links', body: {'kind': kind, 'title': title, 'url': url}, parse: asJson);
   Future<Json> updateMaterial(int id, Json body) => _api.patch('/edu/materials/$id', body: body, parse: asJson);
@@ -183,17 +185,20 @@ class EduRepository {
   Future<Json> createCategory(Json body) => _api.post('/edu/content/categories', body: body, parse: asJson);
   Future<Json> updateCategory(int id, Json body) => _api.patch('/edu/content/categories/$id', body: body, parse: asJson);
   Future<List<Json>> reorderCategories(List<int> ids) => _api.put('/edu/content/categories/order', body: {'ids': ids}, parse: asJsonList);
-  Future<Json> setCategoryImage(int id, String path) => _api.upload('/edu/content/categories/$id/image', filePath: path, parse: asJson);
+  Future<Json> setCategoryImage(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/edu/content/categories/$id/image', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: asJson);
   Future<Json> removeCategoryImage(int id) => _api.delete('/edu/content/categories/$id/image', parse: asJson);
   Future<void> deleteCategory(int id) => _api.delete<void>('/edu/content/categories/$id');
   Future<Json> createSubject(Json body) => _api.post('/edu/content/subjects', body: body, parse: asJson);
   Future<Json> updateSubject(int id, Json body) => _api.patch('/edu/content/subjects/$id', body: body, parse: asJson);
-  Future<Json> setSubjectCover(int id, String path) => _api.upload('/edu/content/subjects/$id/cover', filePath: path, parse: asJson);
+  Future<Json> setSubjectCover(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/edu/content/subjects/$id/cover', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: asJson);
   Future<Json> removeSubjectCover(int id) => _api.delete('/edu/content/subjects/$id/cover', parse: asJson);
   Future<void> deleteSubject(int id) => _api.delete<void>('/edu/content/subjects/$id');
   Future<List<Json>> createFeatured(Json body) => _api.post('/edu/content/featured', body: body, parse: asJsonList);
   Future<List<Json>> updateFeatured(int id, Json body) => _api.patch('/edu/content/featured/$id', body: body, parse: asJsonList);
-  Future<List<Json>> setFeaturedImage(int id, String path) => _api.upload('/edu/content/featured/$id/image', filePath: path, parse: asJsonList);
+  Future<List<Json>> setFeaturedImage(int id, String? path, {Uint8List? fileBytes, String? fileName}) =>
+      _api.upload('/edu/content/featured/$id/image', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, parse: asJsonList);
   Future<List<Json>> deleteFeatured(int id) => _api.delete('/edu/content/featured/$id', parse: asJsonList);
 
   // ---- quizzes: students ----
@@ -373,10 +378,14 @@ class EduRepository {
 
   Future<List<Json>> directMaterials(int categoryId, int grade) =>
       _api.get('/edu/categories/$categoryId/grades/$grade/materials', parse: asJsonList);
-  Future<Json> addDirectMaterialFile(int categoryId, int grade, String path, {String? title, void Function(double)? onProgress}) =>
-      _api.upload('/edu/categories/$categoryId/grades/$grade/materials', filePath: path, fields: {'title': ?title}, onProgress: onProgress, parse: asJson);
+  Future<Json> addDirectMaterialFile(int categoryId, int grade, String? path, {Uint8List? fileBytes, String? fileName, String? title, void Function(double)? onProgress}) =>
+      _api.upload('/edu/categories/$categoryId/grades/$grade/materials', filePath: path ?? '', fileBytes: fileBytes, filename: fileName, fields: {'title': ?title}, onProgress: onProgress, parse: asJson);
   Future<Json> addDirectMaterialLink(int categoryId, int grade, {required String kind, required String title, required String url}) =>
       _api.post('/edu/categories/$categoryId/grades/$grade/materials/link', body: {'kind': kind, 'title': title, 'url': url}, parse: asJson);
+
+  // ---- Report Cards ----
+  Future<Json> myReportCard() => _api.get('/edu/me/report-card', parse: asJson);
+  Future<Json> studentReportCard(int studentId) => _api.get('/edu/students/$studentId/report-card', parse: asJson);
 
   // ---- Feature C: Canonical Admin Grades CRUD ----
   Future<List<Json>> adminGrades() => _api.get('/edu/admin/grades', parse: asJsonList);
@@ -388,9 +397,9 @@ class EduRepository {
       _api.get('/edu/me/assignments', query: {'course_id': ?courseId}, parse: asJsonList);
   Future<Json> classroomAssignmentDetail(int id) =>
       _api.get('/edu/me/assignments/$id', parse: asJson);
-  Future<Json> submitClassroomAssignment(int id, {String? text, String? filePath}) => filePath == null
+  Future<Json> submitClassroomAssignment(int id, {String? text, String? filePath, Uint8List? fileBytes, String? fileName}) => (filePath == null && fileBytes == null)
       ? _api.post('/edu/me/assignments/$id/submit', body: {'text_response': ?text}, parse: asJson)
-      : _api.upload('/edu/me/assignments/$id/submit', filePath: filePath, fields: {'text_response': ?text}, parse: asJson);
+      : _api.upload('/edu/me/assignments/$id/submit', filePath: filePath ?? '', fileBytes: fileBytes, filename: fileName, fields: {'text_response': ?text}, parse: asJson);
   Future<List<Json>> teacherClassroomAssignments({int? courseId}) =>
       _api.get('/edu/teacher/assignments', query: {'course_id': ?courseId}, parse: asJsonList);
   Future<List<Json>> classroomSubmissions(int id) =>
@@ -504,12 +513,15 @@ class OrgRepository {
       );
 
   // ---- Monthly Contribution Receipts ----
-  Future<Json> calculateContributionReceipt({required String period, required int months}) =>
-      _api.get('/me/contribution-receipts/calculate', query: {'period': period, 'months': '$months'}, parse: asJson);
+  Future<Json> calculateContributionReceipt({String? period, required int months}) =>
+      _api.get('/me/contribution-receipts/calculate', query: {
+        if (period != null && period.isNotEmpty) 'period': period,
+        'months': '$months',
+      }, parse: asJson);
 
   Future<Json> submitContributionReceipt({
     required String filePath,
-    required String period,
+    String? period,
     required int months,
     double? submittedAmount,
     required String method,

@@ -312,12 +312,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _error = null;
     });
     try {
+      final memberType = _data.memberType ??
+          (_data.choices['employer_type'] == 'student'
+              ? 'student'
+              : (_data.choices['employer_type'] != null ? 'worker' : null));
       await ref.read(sessionProvider.notifier).register(
             fullName: _data.name.text,
             phone: _data.phone.text,
             email: _data.email.text,
             password: _data.password.text,
-            extra: {'member_group': _data.group, 'member_type': _data.memberType, 'profile': _data.profileJson()},
+            extra: {'member_group': _data.group, 'member_type': memberType, 'profile': _data.profileJson()},
+            photoPath: _data.photoPath,
+            photoBytes: _data.photoBytes,
+            photoName: _data.photoName,
           );
       if (!mounted) return;
       await showInfo(context, context.l10n.registerPendingBody, title: context.l10n.registerPendingTitle);

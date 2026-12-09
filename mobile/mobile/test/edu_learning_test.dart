@@ -336,11 +336,6 @@ void main() {
       expect(find.text('82.5%'), findsOneWidget);
       expect(find.text('Pending'), findsOneWidget, reason: 'no published marks = pending, never 0');
     });
-
-    testWidgets('more', (tester) async {
-      await pump(tester, const EduMoreScreen());
-      expect(find.text('Programs'), findsOneWidget);
-    });
   });
 
   testWidgets('a locked lesson shows the lock and no number', (tester) async {

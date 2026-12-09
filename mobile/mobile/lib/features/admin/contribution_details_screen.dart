@@ -10,6 +10,7 @@ import '../../repositories/providers.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
 import '../members/department_participation.dart' show ethPeriod, periodLabel;
+import '../guidance/contextual_help_sheet.dart';
 import 'receipt_review_screen.dart';
 import 'report_export.dart';
 
@@ -149,6 +150,7 @@ class _ContributionDetailsAdminScreenState extends ConsumerState<ContributionDet
           style: context.serif(18, weight: FontWeight.w700),
         ),
         actions: [
+          const ContextualHelpButton(screenRoute: '/admin/payments'),
           ReportExportButton(
             kind: 'contributions',
             filters: () => {'period': _period},

@@ -37,17 +37,17 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
     Route::get('classes/{id}/my-results', fn () => Http::ok(Edu::myResults(Ctx::auth(), Ctx::id())));
     Route::get('my-outcomes', fn () => Http::ok(EduOutcomes::forStudent(Ctx::auth())));
     Route::get('my-certificates', fn () => Http::ok(EduCertificates::myCertificates(Ctx::auth()->id)));
-    Route::get('me/report-card', fn () => Http::ok(\App\Mz\Services\EduReportCard::generateData(Ctx::auth(), Ctx::auth()->id)));
-    Route::get('students/{id}/report-card', fn () => Http::ok(\App\Mz\Services\EduReportCard::generateData(Ctx::auth(), Ctx::id())));
+    Route::get('me/report-card', fn () => Http::ok(\App\Mz\Services\EduReportCard::generateData(Ctx::auth(), Ctx::auth()->id, Ctx::q())));
+    Route::get('students/{id}/report-card', fn () => Http::ok(\App\Mz\Services\EduReportCard::generateData(Ctx::auth(), Ctx::id(), Ctx::q())));
     Route::get('me/report-card/pdf', function () {
-        $pdf = \App\Mz\Services\EduReportCard::generatePdf(Ctx::auth(), Ctx::auth()->id);
+        $pdf = \App\Mz\Services\EduReportCard::generatePdf(Ctx::auth(), Ctx::auth()->id, Ctx::q());
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="report_card.pdf"',
         ]);
     });
     Route::get('students/{id}/report-card/pdf', function () {
-        $pdf = \App\Mz\Services\EduReportCard::generatePdf(Ctx::auth(), Ctx::id());
+        $pdf = \App\Mz\Services\EduReportCard::generatePdf(Ctx::auth(), Ctx::id(), Ctx::q());
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="student_' . Ctx::id() . '_report_card.pdf"',
@@ -122,6 +122,18 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
         $id = Ctx::id();
         return Http::ok(Edu::grade(Ctx::auth(), $id, Ctx::body(Z::object(['score' => EduSchemas::score()->nullable(), 'feedback' => V::optionalText(2000)]))));
     });
+    Route::put('submissions/{id}/grade', function () {
+        $id = Ctx::id();
+        $b = Ctx::body(Z::object([
+            'score' => Z::number()->min(0)->max(1000)->nullable()->optional(),
+            'feedback' => V::optionalText(2000),
+            'release' => Z::boolean()->optional(),
+        ]));
+        if (DB::table('edu_assignment_submissions')->where('id', $id)->exists()) {
+            return Http::ok(\App\Mz\Services\EduAssignments::gradeSubmission(Ctx::auth(), $id, $b['score'] ?? null, $b['feedback'] ?? null, (bool) ($b['release'] ?? true)));
+        }
+        return Http::ok(Edu::grade(Ctx::auth(), $id, $b));
+    });
     Route::get('submissions/{id}/versions', fn () => Http::ok(Edu::submissionVersions(Ctx::auth(), Ctx::id())));
     Route::get('courses/{id}/assessments', fn () => Http::ok(Edu::assessments(Ctx::auth(), Ctx::id())));
     Route::post('courses/{id}/assessments', function () {
@@ -136,6 +148,7 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
         Edu::deleteAssessment(Ctx::auth(), Ctx::id());
         return Http::ok(null);
     });
+    Route::post('courses/{id}/assessments/publish', fn () => Http::ok(Edu::publishAssessmentConfig(Ctx::auth(), Ctx::id())));
     Route::get('assessments/{id}/scores', fn () => Http::ok(Edu::scoreSheet(Ctx::auth(), Ctx::id())));
     Route::put('assessments/{id}/scores', function () {
         $id = Ctx::id();
@@ -145,7 +158,11 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
 
     // ---- outcomes (F10) & retakes (F11) ----
     Route::get('courses/{id}/outcomes', fn () => Http::ok(EduOutcomes::forCourse(Ctx::auth(), Ctx::id())));
-    Route::post('courses/{id}/outcomes/compute', fn () => Http::ok(EduOutcomes::compute(Ctx::id())));
+    Route::post('courses/{id}/outcomes/compute', function () {
+        $id = Ctx::id();
+        Edu::assertTeaches(Ctx::auth(), $id);
+        return Http::ok(EduOutcomes::compute($id));
+    });
     Route::post('courses/{id}/outcomes/finalize', function () {
         $id = Ctx::id();
         $b = Ctx::input();
@@ -194,7 +211,7 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
         return Http::created(EduCertificates::reissue(Ctx::auth(), $id, $b['reason']));
     });
     Route::get('certificates/{id}/pdf', function () {
-        $pdf = EduCertificates::renderPdf(Ctx::id());
+        $pdf = EduCertificates::renderPdf(Ctx::auth(), Ctx::id());
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="certificate.pdf"',
@@ -251,7 +268,7 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
     });
 
     // Level route aliases so /edu/levels/$id resolves seamlessly
-    Route::middleware('mz:all,education.manage')->group(function () {
+    Route::middleware('mz:any,education.manage,education.curriculum')->group(function () {
         Route::get('levels', fn () => Http::ok(\App\Mz\Services\EduAcademicYears::listLevels()));
         Route::patch('levels/{id}', function () {
             $id = Ctx::id();
@@ -280,7 +297,7 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
             Route::get('record/{id}', fn () => Http::ok(\App\Mz\Services\EduAttendance::recordDetail(Ctx::auth(), Ctx::id())));
         });
 
-    Route::middleware('mz:all,education.manage')->prefix('admin')->group(function () {
+    Route::middleware('mz:any,education.manage,education.classes')->prefix('admin')->group(function () {
         Route::get('classes', fn () => Http::ok(Edu::adminClasses(is_string(Ctx::q()['status'] ?? null) ? Ctx::q()['status'] : null, isset(Ctx::q()['academic_year_id']) ? (int) Ctx::q()['academic_year_id'] : null)));
         Route::post('classes', fn () => Http::created(Edu::createClass(Ctx::actx(), Ctx::body(EduSchemas::klass()))));
         Route::patch('classes/{id}', function () {
@@ -291,9 +308,6 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
             Edu::deleteClass(Ctx::actx(), Ctx::id());
             return Http::ok(null);
         });
-        Route::get('curriculum/preview/{levelId}', fn () => Http::ok(Edu::curriculumPreview(Ctx::id('levelId'))));
-        Route::post('curriculum/sync', fn () => Http::ok(Edu::syncCurriculum(Ctx::actx())));
-        Route::post('classes/{id}/sync-curriculum', fn () => Http::ok(Edu::syncClassCurriculum(Ctx::actx(), Ctx::id())));
         Route::post('classes/sync-grades', function () {
             $b = Ctx::input();
             $yearId = isset($b['academic_year_id']) ? (int) $b['academic_year_id'] : null;
@@ -311,6 +325,48 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
             $b = Ctx::body(EduSchemas::transfer());
             return Http::ok(\App\Mz\Services\EduRegistration::promote(Ctx::actx(), $id, (int) $b['target_class_id'], $b['reason']));
         });
+
+        Route::get('schedules', function () {
+            $q = Ctx::query(Z::object([
+                'academic_year_id' => V::id()->optional(),
+                'class_id' => V::id()->optional(),
+            ]));
+            return Http::ok(Edu::allSchedules($q['academic_year_id'] ?? null, $q['class_id'] ?? null));
+        });
+        Route::get('classes/{id}/schedule', fn () => Http::ok(Edu::schedule(Ctx::id())));
+        Route::put('classes/{id}/schedule', function () {
+            $id = Ctx::id();
+            $b = Ctx::body(Z::object(['items' => Z::array(Z::object([
+                'course_id' => V::id()->nullable()->optional(),
+                'weekday' => Z::number()->int()->min(1)->max(7),
+                // weekly (2 / 4 days a week = 2 / 4 rows) or monthly (1st–4th / 5 = last such weekday of the Ethiopian month)
+                'frequency' => Z::enum(['weekly', 'monthly'])->optional(),
+                'week_of_month' => Z::number()->int()->min(1)->max(5)->nullable()->optional(),
+                'program' => Z::enum(['all', 'regular', 'distance'])->optional(),
+                'mode' => Z::enum(['in_person', 'online'])->optional(),
+                'starts' => EduSchemas::time(),
+                'ends' => EduSchemas::time(),
+                'location' => V::optionalText(150),
+            ]))->max(100)]));
+            return Http::ok(Edu::setSchedule(Ctx::actx(), $id, $b['items']));
+        });
+        Route::get('classes/{id}/staff', fn () => Http::ok(Edu::staff(Ctx::id())));
+        Route::post('classes/{id}/staff', function () {
+            $id = Ctx::id();
+            $b = Ctx::body(Z::object(['user_id' => V::id()]));
+            return Http::ok(Edu::addStaff(Ctx::actx(), $id, $b['user_id']));
+        });
+        Route::delete('classes/{id}/staff/{userId}', fn () => Http::ok(Edu::removeStaff(Ctx::actx(), Ctx::id(), Ctx::id('userId'))));
+        Route::delete('classes/{id}/students/{userId}', function () {
+            Edu::removeEnrollment(Ctx::actx(), Ctx::id(), Ctx::id('userId'));
+            return Http::ok(null);
+        });
+    });
+
+    Route::middleware('mz:any,education.manage,education.curriculum')->prefix('admin')->group(function () {
+        Route::get('curriculum/preview/{levelId}', fn () => Http::ok(Edu::curriculumPreview(Ctx::id('levelId'))));
+        Route::post('curriculum/sync', fn () => Http::ok(Edu::syncCurriculum(Ctx::actx())));
+        Route::post('classes/{id}/sync-curriculum', fn () => Http::ok(Edu::syncClassCurriculum(Ctx::actx(), Ctx::id())));
 
         // Academic Calendar: Years, Terms, Levels (F1)
         Route::get('academic-years', fn () => Http::ok(\App\Mz\Services\EduAcademicYears::listYears(Ctx::q())));
@@ -364,41 +420,6 @@ Route::prefix('edu')->middleware(['mz', 'mz.module:education'])->group(function 
         });
         Route::delete('courses/{id}', function () {
             Edu::deleteCourse(Ctx::actx(), Ctx::id());
-            return Http::ok(null);
-        });
-        Route::get('schedules', function () {
-            $q = Ctx::query(Z::object([
-                'academic_year_id' => V::id()->optional(),
-                'class_id' => V::id()->optional(),
-            ]));
-            return Http::ok(Edu::allSchedules($q['academic_year_id'] ?? null, $q['class_id'] ?? null));
-        });
-        Route::get('classes/{id}/schedule', fn () => Http::ok(Edu::schedule(Ctx::id())));
-        Route::put('classes/{id}/schedule', function () {
-            $id = Ctx::id();
-            $b = Ctx::body(Z::object(['items' => Z::array(Z::object([
-                'course_id' => V::id()->nullable()->optional(),
-                'weekday' => Z::number()->int()->min(1)->max(7),
-                // weekly (2 / 4 days a week = 2 / 4 rows) or monthly (1st–4th / 5 = last such weekday of the Ethiopian month)
-                'frequency' => Z::enum(['weekly', 'monthly'])->optional(),
-                'week_of_month' => Z::number()->int()->min(1)->max(5)->nullable()->optional(),
-                'program' => Z::enum(['all', 'regular', 'distance'])->optional(),
-                'mode' => Z::enum(['in_person', 'online'])->optional(),
-                'starts' => EduSchemas::time(),
-                'ends' => EduSchemas::time(),
-                'location' => V::optionalText(150),
-            ]))->max(100)]));
-            return Http::ok(Edu::setSchedule(Ctx::actx(), $id, $b['items']));
-        });
-        Route::get('classes/{id}/staff', fn () => Http::ok(Edu::staff(Ctx::id())));
-        Route::post('classes/{id}/staff', function () {
-            $id = Ctx::id();
-            $b = Ctx::body(Z::object(['user_id' => V::id()]));
-            return Http::ok(Edu::addStaff(Ctx::actx(), $id, $b['user_id']));
-        });
-        Route::delete('classes/{id}/staff/{userId}', fn () => Http::ok(Edu::removeStaff(Ctx::actx(), Ctx::id(), Ctx::id('userId'))));
-        Route::delete('classes/{id}/students/{userId}', function () {
-            Edu::removeEnrollment(Ctx::actx(), Ctx::id(), Ctx::id('userId'));
             return Http::ok(null);
         });
     });

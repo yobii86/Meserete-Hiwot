@@ -398,6 +398,7 @@ class EduResultsPipelineTest extends TestCase
                 $table->string('scoring')->default('best');
                 $table->boolean('shuffle')->default(false);
                 $table->string('review_policy')->default('after_submission');
+                $table->boolean('counts_toward_result')->default(false);
                 $table->string('status')->default('published');
                 $table->unsignedBigInteger('created_by')->nullable();
                 $table->timestamps();

@@ -23,24 +23,76 @@ import com.mezmur.zelideta.widget.SinksarWidgetManager
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
 
 class MainActivity : AudioServiceFragmentActivity() {
+
+    companion object {
+        private var activeRef: WeakReference<MainActivity>? = null
+        @Volatile
+        private var isActivityResumed: Boolean = false
+
+        fun notifyAlarmIfForeground(alarmId: Int, payload: String, title: String, body: String): Boolean {
+            val activity = activeRef?.get() ?: return false
+            if (!isActivityResumed) return false
+            val args = mapOf(
+                "payload" to payload,
+                "alarm_id" to alarmId,
+                "title" to title,
+                "body" to body
+            )
+            activity.runOnUiThread {
+                val chan = activity.alarmChannel
+                if (chan != null) {
+                    chan.invokeMethod("onAlarmTriggered", args)
+                } else {
+                    activity.pendingAlarmArgs = args
+                }
+            }
+            return true
+        }
+    }
 
     private var sinksChannel: MethodChannel? = null
     private var alarmChannel: MethodChannel? = null
     private var pendingLaunchPayload: String? = null
+    private var pendingAlarmArgs: Map<String, Any?>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        wakeAndUnlock(intent)
+        activeRef = WeakReference(this)
+        if (intent?.action == "com.mezmur.zelideta.OPEN_ALARM" || AlarmService.isRinging()) {
+            wakeAndUnlock(intent)
+        }
         handleWidgetIntent(intent)
         handleAlarmIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activeRef = WeakReference(this)
+        isActivityResumed = true
+    }
+
+    override fun onPause() {
+        isActivityResumed = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        isActivityResumed = false
+        if (activeRef?.get() === this) {
+            activeRef = null
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        wakeAndUnlock(intent)
+        if (intent.action == "com.mezmur.zelideta.OPEN_ALARM" || AlarmService.isRinging()) {
+            wakeAndUnlock(intent)
+        }
         handleWidgetIntent(intent)
         handleAlarmIntent(intent)
     }
@@ -49,13 +101,17 @@ class MainActivity : AudioServiceFragmentActivity() {
         if (intent == null) return
         if (intent.action == "com.mezmur.zelideta.OPEN_ALARM") {
             val payload = intent.getStringExtra("payload") ?: "alarm:${intent.getIntExtra("program_id", 0)}"
-            pendingLaunchPayload = payload
-            alarmChannel?.invokeMethod("onAlarmTriggered", mapOf(
+            val args = mapOf(
                 "payload" to payload,
                 "alarm_id" to intent.getIntExtra("alarm_id", 0),
                 "title" to intent.getStringExtra("title"),
                 "body" to intent.getStringExtra("body")
-            ))
+            )
+            if (alarmChannel != null) {
+                alarmChannel?.invokeMethod("onAlarmTriggered", args)
+            } else {
+                pendingAlarmArgs = args
+            }
         }
     }
 
@@ -63,8 +119,6 @@ class MainActivity : AudioServiceFragmentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            km?.requestDismissKeyguard(this, null)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
@@ -193,9 +247,15 @@ class MainActivity : AudioServiceFragmentActivity() {
                     val title = call.argument<String>("title") ?: "የመርሐ ግብር ማንቂያ"
                     val body = call.argument<String>("body") ?: ""
                     val payload = call.argument<String>("payload") ?: "alarm:$programId"
+                    val repeat = call.argument<String>("repeat") ?: "none"
 
-                    val ok = AlarmScheduler.schedule(this, id, time, programId, title, body, payload)
+                    val ok = AlarmScheduler.schedule(this, id, time, programId, title, body, payload, repeat)
                     result.success(ok)
+                }
+                "consumePendingAlarm" -> {
+                    val args = pendingAlarmArgs
+                    pendingAlarmArgs = null
+                    result.success(args)
                 }
                 "cancelAlarm" -> {
                     val id = call.argument<Int>("id") ?: 0
@@ -226,6 +286,30 @@ class MainActivity : AudioServiceFragmentActivity() {
                 }
                 "canUseFullScreenIntent" -> {
                     result.success(AlarmScheduler.canUseFullScreenIntent(this))
+                }
+                "canDrawOverlays" -> {
+                    val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        Settings.canDrawOverlays(this)
+                    } else {
+                        true
+                    }
+                    result.success(allowed)
+                }
+                "openOverlaySettings" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).apply {
+                            data = Uri.parse("package:$packageName")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    } else {
+                        result.success(false)
+                    }
                 }
                 "openExactAlarmSettings" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

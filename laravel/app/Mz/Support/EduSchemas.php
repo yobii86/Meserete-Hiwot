@@ -248,6 +248,7 @@ final class EduSchemas
             'sort_order' => Z::number()->int()->min(0)->max(100000)->optional(),
             'is_mandatory' => Z::boolean()->optional(),
             'requires_quiz' => Z::boolean()->optional(),
+            'is_locked' => Z::boolean()->optional(),
         ])->strict();
     }
 
@@ -304,6 +305,9 @@ final class EduSchemas
             'shuffle' => Z::boolean()->optional(),
             'review_policy' => Z::enum(\App\Mz\Services\EduQuizzes::POLICIES)->optional(),
             'status' => Z::enum(['draft', 'published', 'closed'])->optional(),
+            'counts_toward_result' => Z::boolean()->optional(),
+            'max_score' => self::score()->nullable()->optional(),
+            'weight' => Z::number()->min(0)->max(100)->nullable()->optional(),
         ])->strict();
     }
 
@@ -350,7 +354,22 @@ final class EduSchemas
 
     public static function assessment()
     {
-        return Z::object(['title' => V::text(1, 150), 'max_score' => self::score()->optional(), 'weight' => Z::number()->min(0)->max(100)->optional(), 'held_on' => V::dateOnly()->nullable()->optional()]);
+        return Z::object([
+            'title' => V::text(1, 150),
+            'assessment_type' => Z::enum(['assignment', 'quiz', 'midterm', 'final', 'project', 'classwork', 'other'])->optional(),
+            'academic_year_id' => V::id()->nullable()->optional(),
+            'term_id' => V::id()->nullable()->optional(),
+            'grade_level' => Z::number()->int()->min(1)->max(12)->nullable()->optional(),
+            'subject_id' => V::id()->nullable()->optional(),
+            'teacher_user_id' => V::id()->nullable()->optional(),
+            'max_score' => self::score()->optional(),
+            'weight' => Z::number()->min(0)->max(100)->optional(),
+            'held_on' => V::dateOnly()->nullable()->optional(),
+            'start_date' => V::dateOnly()->nullable()->optional(),
+            'end_date' => V::dateOnly()->nullable()->optional(),
+            'instructions' => V::optionalText(4000),
+            'status' => Z::enum(['draft', 'published', 'archived'])->optional(),
+        ]);
     }
 
     public static function magazine()

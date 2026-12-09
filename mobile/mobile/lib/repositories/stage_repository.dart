@@ -96,6 +96,8 @@ class StageRepository {
   Future<Json> selectionResult(int id, int userId) => _api.get('/selections/$id/results/$userId', parse: asJson);
   Future<Json> overrideResult(int id, int userId, {required String decision, required String reason}) =>
       _api.put('/selections/$id/results/$userId/override', body: {'decision': decision, 'reason': reason}, parse: asJson);
+  Future<Json> setSelectionManualExamScore(int id, int userId, {required double score, double maxScore = 100, required String reason}) =>
+      _api.put('/selections/$id/results/$userId/exam-score', body: {'score': score, 'max_score': maxScore, 'reason': reason}, parse: asJson);
   Future<List<Json>> selectionReviews(int id) => _api.get('/selections/$id/reviews', parse: asJsonList);
   Future<List<Json>> submitSelectionReview(int id, Json body) => _api.post('/selections/$id/reviews', body: body, parse: asJsonList);
   Future<Json> setRequiredReviewers(int id, List<String> departments) => _api.put('/selections/$id/required-reviewers', body: {'departments': departments}, parse: asJson);

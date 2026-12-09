@@ -61,6 +61,26 @@ class ItemModel {
     this.kind = 'physical',
     this.hasFile = false,
     this.downloads = 0,
+    this.trackingMode = 'quantity',
+    this.unitId,
+    this.unitName,
+    this.unitAbbr,
+    this.storageLocationId,
+    this.locationName,
+    this.minStockLevel = 0,
+    this.isLowStock = false,
+    this.reservedQuantity = 0,
+    this.issuedQuantity = 0,
+    this.consumedQuantity = 0,
+    this.damagedQuantity = 0,
+    this.lostQuantity = 0,
+    this.purchaseCost,
+    this.replacementCost,
+    this.isConsumable = false,
+    this.requiresReturn = true,
+    this.requiresInspection = false,
+    this.requiresApproval = false,
+    this.fineApplicable = true,
   });
 
   final int id;
@@ -78,6 +98,26 @@ class ItemModel {
   final String kind;
   final bool hasFile;
   final int downloads;
+  final String trackingMode;
+  final int? unitId;
+  final String? unitName;
+  final String? unitAbbr;
+  final int? storageLocationId;
+  final String? locationName;
+  final int minStockLevel;
+  final bool isLowStock;
+  final int reservedQuantity;
+  final int issuedQuantity;
+  final int consumedQuantity;
+  final int damagedQuantity;
+  final int lostQuantity;
+  final double? purchaseCost;
+  final double? replacementCost;
+  final bool isConsumable;
+  final bool requiresReturn;
+  final bool requiresInspection;
+  final bool requiresApproval;
+  final bool fineApplicable;
 
   /// Owning / responsible department; direct-borrowing settings of the item.
   final int? departmentId;
@@ -140,6 +180,26 @@ class ItemModel {
         kind: asStr(j['kind']) ?? 'physical',
         hasFile: asBool(j['has_file']),
         downloads: asIntOr(j['downloads']),
+        trackingMode: asStr(j['tracking_mode']) ?? 'quantity',
+        unitId: asInt(j['unit_id']),
+        unitName: asStr(j['unit_name']),
+        unitAbbr: asStr(j['unit_abbr']),
+        storageLocationId: asInt(j['storage_location_id']),
+        locationName: asStr(j['location_name']),
+        minStockLevel: asIntOr(j['min_stock_level']),
+        isLowStock: asBool(j['is_low_stock']),
+        reservedQuantity: asIntOr(j['reserved_quantity']),
+        issuedQuantity: asIntOr(j['issued_quantity']),
+        consumedQuantity: asIntOr(j['consumed_quantity']),
+        damagedQuantity: asIntOr(j['damaged_quantity']),
+        lostQuantity: asIntOr(j['lost_quantity']),
+        purchaseCost: j['purchase_cost'] == null ? null : asDouble(j['purchase_cost']),
+        replacementCost: j['replacement_cost'] == null ? null : asDouble(j['replacement_cost']),
+        isConsumable: asBool(j['is_consumable']),
+        requiresReturn: j['requires_return'] == null || asBool(j['requires_return']),
+        requiresInspection: asBool(j['requires_inspection']),
+        requiresApproval: asBool(j['requires_approval']),
+        fineApplicable: j['fine_applicable'] == null || asBool(j['fine_applicable']),
       );
 }
 
@@ -274,6 +334,21 @@ abstract final class Perm {
   static const borrowingManage = 'borrowing.manage';
   static const itemsManage = 'items.manage';
   static const finesManage = 'fines.manage';
+  static const itemsView = 'items.view';
+  static const itemCategoriesManage = 'item_categories.manage';
+  static const assetsManage = 'assets.manage';
+  static const stockView = 'stock.view';
+  static const stockReceive = 'stock.receive';
+  static const stockAdjust = 'stock.adjust';
+  static const stockTransfer = 'stock.transfer';
+  static const stockRecordLoss = 'stock.record_loss';
+  static const borrowingRequest = 'borrowing.request';
+  static const borrowingReturn = 'borrowing.return';
+  static const finesView = 'fines.view';
+  static const finesAssess = 'fines.assess';
+  static const finesApprove = 'fines.approve';
+  static const finesRecordPayment = 'fines.record_payment';
+  static const finesWaive = 'fines.waive';
   static const reportsView = 'reports.view';
   static const auditLogsView = 'audit_logs.view';
   static const activityLogsView = 'activity_logs.view';

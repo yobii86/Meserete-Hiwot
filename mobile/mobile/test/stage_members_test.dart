@@ -39,12 +39,56 @@ void main() {
 
   group('categorized member filters', () {
     test('query strings for lists and typed values for bulk targeting', () {
-      const f = MemberFilter(gender: 'female', ageMin: 18, hasDevice: false, canLogin: true, departmentId: 3);
-      expect(f.toBody(), {'gender': 'female', 'age_min': 18, 'has_device': false, 'department_id': 3});
-      expect(f.toQuery(), {'gender': 'female', 'age_min': '18', 'has_device': 'false', 'department_id': '3', 'can_login': 'true'});
-      expect(f.count, 5);
+      const f = MemberFilter(
+        gender: 'female',
+        ageMin: 18,
+        hasDevice: false,
+        canLogin: true,
+        departmentId: 3,
+        subCity: 'ቦሌ',
+        priesthoodRank: 'deacon',
+        theologyEducation: 'degree',
+        secularEducation: 'masters',
+        employerType: 'private',
+        marriageType: 'teklil',
+        pledgeConfirmed: true,
+        hasChurchService: true,
+      );
+      expect(f.toBody(), {
+        'gender': 'female',
+        'age_min': 18,
+        'has_device': false,
+        'department_id': 3,
+        'sub_city': 'ቦሌ',
+        'priesthood_rank': 'deacon',
+        'theology_education': 'degree',
+        'secular_education': 'masters',
+        'employer_type': 'private',
+        'marriage_type': 'teklil',
+        'pledge_confirmed': true,
+        'has_church_service': true,
+      });
+      expect(f.toQuery(), {
+        'gender': 'female',
+        'age_min': '18',
+        'has_device': 'false',
+        'department_id': '3',
+        'sub_city': 'ቦሌ',
+        'priesthood_rank': 'deacon',
+        'theology_education': 'degree',
+        'secular_education': 'masters',
+        'employer_type': 'private',
+        'marriage_type': 'teklil',
+        'pledge_confirmed': 'true',
+        'has_church_service': 'true',
+        'can_login': 'true',
+      });
+      expect(f.count, 13);
       expect(const MemberFilter().isEmpty, isTrue);
-      expect(memberFilterLabels(l, f), containsAll([l.female, l.fNoDevice, l.canLogin]));
+      expect(
+        memberFilterLabels(l, f),
+        containsAll([l.female, l.fNoDevice, l.canLogin, 'ክ/ከተማ: ቦሌ', 'ክህነት: ዲያቆን', 'ቃል ኪዳን: የተረጋገጠ']),
+      );
     });
   });
 

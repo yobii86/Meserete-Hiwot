@@ -9,6 +9,7 @@ import '../../../repositories/providers.dart';
 import '../../../widgets/brand.dart';
 import '../../../widgets/dialogs.dart';
 import '../../../widgets/states.dart';
+import '../../guidance/contextual_help_sheet.dart';
 
 final adminGradesProvider = FutureProvider.autoDispose<List<Json>>(
   (ref) => ref.watch(eduRepositoryProvider).adminGrades(),
@@ -33,6 +34,7 @@ class EduAdminGradesScreen extends ConsumerWidget {
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(adminGradesProvider),
           ),
+          const ContextualHelpButton(screenRoute: '/edu/admin/grades'),
         ],
       ),
       body: AsyncView<List<Json>>(
@@ -195,7 +197,7 @@ class EduAdminGradesScreen extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
-                            tooltip: isEn ? 'Edit Grade' : 'ክፍሉን አርትዕ',
+                            tooltip: isEn ? 'Edit Grade' : 'ክፍሉን አስተካክል',
                             icon: const Icon(Icons.edit_outlined, size: 20),
                             onPressed: () => _editGradeDialog(context, ref, grade),
                           ),
@@ -239,7 +241,7 @@ class EduAdminGradesScreen extends ConsumerWidget {
                       const Icon(Icons.edit_rounded, color: AppColors.maroon, size: 22),
                       const SizedBox(width: 10),
                       Text(
-                        isEn ? 'Edit Grade Level' : 'የክፍል ደረጃውን አርትዕ',
+                        isEn ? 'Edit Grade Level' : 'የክፍል ደረጃውን አስተካክል',
                         style: ctx.serif(17, weight: FontWeight.w700),
                       ),
                     ],

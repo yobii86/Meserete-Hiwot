@@ -721,7 +721,9 @@ class _EduClassEditorScreenState extends ConsumerState<EduClassEditorScreen> {
         'mode': mode,
         'term_id': termId,
         'pass_mark': double.tryParse(passMark.text.trim()) ?? 50.0,
-        'member_groups': [for (final g in memberGroups.text.split(',')) if (g.trim().isNotEmpty) g.trim()],
+        'member_groups': memberGroups.text.trim().isEmpty
+            ? null
+            : memberGroups.text.split(',').map((g) => g.trim()).where((g) => g.isNotEmpty).join(','),
         'teacher_user_id': teacherId,
         'subject_id': ?subjectId,
         'progress': progress.round(),

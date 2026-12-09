@@ -2,17 +2,20 @@
 
 **Application:** መሠረተ ሕይወት (Meserete Hiwot Sunday School Super-App / Mezmur Zelideta)  
 **Organization:** Meserete Hiwot Sunday School, Debre Enqu St. Lideta Lemaryam Church, Ethiopian Orthodox Tewahedo Church  
-**Current Release Version:** `1.5.3+27` (Production Deployed & Active Source Tree)  
-**Audit Date:** November 2026  
-**Auditor:** Senior Software Product Analyst & Technical Documentation Specialist  
+**Current Source Version:** `1.5.3+38` (`mobile/mobile/pubspec.yaml`, commit `dd2dcb3`, plus uncommitted `2026-11-25` working-tree changes)  
+**Audit Date:** November 26, 2026  
+**Auditor:** Technical Documentation & Baseline Audit  
+
+> [!IMPORTANT]
+> **Stage 1 Launch Alignment (2026-11-26):** Per approved project direction, Stage 1 launches **Member Management, Profiles/Roles/Departments/Permissions, Mezmur (Categories/Lyrics/Audio/Favorites/Downloads), Offline Access, Sunday-School & Program Attendance, and Stage 1 Admin Communication**. The **Education** module (`248` API routes, `features/edu/`) is implemented in source for **future Stage 2 availability** and must remain completely hidden in the Stage 1 UX. See [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md) and [IMPLEMENTATION_STATUS.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/IMPLEMENTATION_STATUS.md) for the current verified test counts (`320` Flutter tests passing; `231` Laravel Unit tests with `227` passing, `3` failures, `1` error under `512M` memory limit).
 
 ---
 
 ## 1. Executive Summary
 
-This comprehensive implementation audit establishes the factual baseline of all functional modules, services, database tables, user workflows, and recent features developed for **Mezmur Zemseretee Hiwot**. 
+This audit documents the functional modules, services, database migrations (`51`), API routes (`753` API / `767` total), RBAC permissions (`78`), and user workflows in **Mezmur Zemseretee Hiwot** as of November 26, 2026.
 
-The system has progressed significantly beyond the legacy **1.5.3+16** release documented in older reports. Across Moves 17 through 44 (October–November 2026), major architectural additions and core functional subsystems have been built, tested, and deployed to production (`https://app.hersolan.pro`).
+*(Note: The table below preserves the November 2026 module inventory; for the updated 6-category Stage 1 vs. Stage 2 classification and known failing unit tests, refer to `IMPLEMENTATION_STATUS.md` and `PROJECT_BASELINE_REPORT_2026_11_26.md`.)*
 
 ### Feature Classification Criteria
 
@@ -36,10 +39,10 @@ The system has progressed significantly beyond the legacy **1.5.3+16** release d
 | **Account Security & Session Lock** | **Implemented** | `AuthService::login`<br>`Tokens.php`<br>`lib/services/session_service.dart` | 5 failed attempts trigger a 15-minute lockout. App sessions use persistent non-expiring refresh tokens (`JWT_REFRESH_TTL_DAYS=0`). Automatic logout on timeout was completely removed by church leadership decision. |
 | **Device Binding & Multi-Device Governance** | **Implemented** | `AuthService::login`<br>`UserAdmin.php`<br>`/settings/sessions` | Ordinary members are restricted to 1 trusted primary device. Administrators are authorized on multiple devices. Full remote session inspection and revocation available in user settings. |
 | **Biometric Lock & Security Overlay** | **Implemented** | `local_auth`<br>`widgets/secure_screen.dart` | Local biometric authentication (Fingerprint / Face ID) and Android FLAG_SECURE screenshot prevention on personal records. |
-| **Super-App Hub Navigation** | **Implemented** | `lib/features/hub/hub_screen.dart`<br>`lib/app/shell.dart` | Global persistent bottom navigation bar removed in favor of clean hierarchical hub: Greeting, Announcements/Promotions carousel, Guidance banner, and two primary module cards: **Mezmur** and **Education**. |
-| **Module Background Watermark System** | **Implemented** | `lib/widgets/brand.dart`<br>`assets/images/` | Seamless 192×192 px transparent repeating watermark patterns: Kebero singers for Mezmur (`mezmur_pattern.png`), Brass Cross / Holy Book for Education (`education_pattern.png`), and Official Church Seal (`general_pattern.png`) for Hub, Admin, and Settings. Tuned to 20% opacity. |
+| **Super-App Hub Navigation** | **Implemented** | `lib/features/hub/hub_screen.dart`<br>`lib/app/shell.dart` | Global persistent bottom navigation bar removed in favor of clean hierarchical hub: Greeting, Announcements/Promotions carousel, Guidance banner, and primary module cards (**Mezmur** and **Education**, with Stage 1 hiding gaps tracked). |
+| **Module Background Watermark System** | **Implemented** | `lib/widgets/brand.dart`<br>`assets/images/` | Seamless 192×192 px transparent repeating watermark patterns: Kebero singers for Mezmur (`mezmur_pattern.png`), Brass Cross / Holy Book for Education (`education_pattern.png`), and Official Church Seal (`general_pattern.png`) for Hub, Admin, and Settings. |
 | **Unified Ethiopian Calendar** | **Implemented** | `Support/Ethiopian.php`<br>`EthiopianCalendar.php`<br>`ethiopian_date_picker.dart` | True JDN-based bidirectional Ethiopian calendar engine. Supports all 13 months (Meskerem through Pagume 5/6 leap years), Geez typography, and holiday scheduling. |
-| **Bilingual Localization** | **Implemented** | `lib/l10n/app_am.arb`<br>`lib/l10n/app_en.arb` | 2,754 localized strings in Amharic and English with runtime switching without re-login. |
+| **Bilingual Localization** | **Implemented** | `lib/l10n/app_am.arb`<br>`lib/l10n/app_en.arb` | **2,715** localized keys in Amharic and English (exact key parity) with runtime switching without re-login. |
 | **Autonomous Imunify360 Challenge Interceptor** | **Implemented** | `lib/core/network/imunify_solver.dart`<br>`lib/core/network/api_client.dart` | Zero-dependency pure Dart solver resolving WebShield WAF arithmetic challenges in <150ms to eliminate 403 Forbidden errors on mobile networks. |
 
 ---
@@ -94,7 +97,7 @@ The system has progressed significantly beyond the legacy **1.5.3+16** release d
 
 | Feature | Status | Source Evidence | Architecture & Operational Details |
 |---|---|---|---|
-| **Separation from General Property** | **Implemented** | `library_books`<br>`library_copies`<br>`library_loans` | Dedicated library tables and services (`Library.php`, `LibraryCirculation.php`) completely isolated from church general furniture/instrument inventories. |
+| **Separation from General Property** | **Implemented** | `books`<br>`library_copies`<br>`library_loans` | Dedicated library tables and services (`Library.php`, `LibraryCirculation.php`) completely isolated from church general furniture/instrument inventories (`items`, `borrowings`). |
 | **Digital Book Vault** | **Implemented** | `book_vault.dart`<br>`file_opening_service.dart` | Encrypted offline storage of digital spiritual books (PDF/EPUB) with secure in-app viewer and audio narration coordination. |
 | **Physical Book Circulation** | **Implemented** | `LibraryCirculation.php`<br>`books_screen.dart` | Per-copy unique barcode tracking (`LIB-xxx`), borrowing request queues, librarian checkout with signature, loan renewals, and condition inspections. |
 | **Automated Fine Calculation** | **Implemented** | `Fines.php`<br>`job fines:recalculate` | Grace periods, configurable daily/weekly overdue penalties, maximum fee caps, and authorized administrator fee waiver overrides. |
@@ -116,13 +119,13 @@ The system has progressed significantly beyond the legacy **1.5.3+16** release d
 
 | Feature | Status | Source Evidence | Architecture & Operational Details |
 |---|---|---|---|
-| **Role-Based Access Control (RBAC)** | **Implemented** | `Auth/Catalog.php`<br>`Admins.php` | 63 granular permissions grouped into 14 system roles. Full permission-filtered administration panel with 10 functional groups. |
-| **Super Admin Governance Model** | **Implemented** | `AuthContext::isSuperAdmin`<br>`user.dart` | Role level >= 90 grants global platform administration while preserving departmental autonomy for standard leaders. |
-| **Monthly Contribution Receipts & Review Queue** | **Implemented** | `Payments.php`<br>`submit_receipt_dialog.dart`<br>`receipt_review_screen.dart` | Members submit bank transfer screenshots and 1–12 month selections; Finance admins review in a dedicated 2-tab portal with approve/reject workflows and choir eligibility sync. |
+| **Role-Based Access Control (RBAC)** | **Implemented** | `Auth/Catalog.php`<br>`Admins.php` | **78** granular permissions (`77` in `Catalog.php` + `guidance.manage`) grouped into 14 visible roles (plus hidden `system_authority`). Full permission-filtered administration panel with 10 functional groups. |
+| **Super Admin Governance Model** | **Implemented** | `AuthContext::isSuperAdmin`<br>`user.dart` | Role level >= 90 (`high_admin` / `super_admin`) grants global platform administration while preserving departmental autonomy for standard leaders. |
+| **Monthly Contribution Receipts & Review Queue** | **Implemented** | `Payments.php`<br>`ContributionReceipts.php`<br>`receipt_review_screen.dart` | Members submit bank transfer screenshots and 1–12 month selections; Finance admins review in a dedicated 2-tab portal with approve/reject workflows and choir eligibility sync. |
 | **Department Projects, Tasks & Budgets** | **Implemented** | `ProjectService.php`<br>`TaskService.php`<br>`BudgetService.php` | 7 church departments manage projects, milestones, multi-assignee tasks with mandatory pending/blocked reasons, expense receipt uploads, and budget controls. |
 | **Auditing & Sensitive Data Masking** | **Implemented** | `Audit.php`<br>`Activity.php`<br>`Audit::redactSensitive` | Comprehensive immutable audit ledger with recursive redaction of sensitive credentials, tokens, and personal secrets. |
-| **Export Engine (PDF / XLSX / CSV)** | **Implemented** | `ReportExport.php`<br>`Reports.php` | 15 standardized report types rendered with church branding, Noto Sans Ethiopic typography, Ethiopian dates, and unique serial numbers. |
-| **In-App Guidance & Interactive Spotlight Tours** | **Implemented** | `guidance_catalog.dart`<br>`tour_engine.dart`<br>`target_ui_keys.dart` | 54 bilingual articles, auto-scrolling spotlight tour engine measuring live UI elements, and context-aware help buttons mounted on every screen. |
+| **Export Engine (PDF / XLSX / CSV)** | **Implemented** | `ReportExport.php`<br>`Reports.php` | **16** standardized export kinds (`ReportExport::KINDS`) rendered with church branding, Noto Sans Ethiopic typography, Ethiopian dates, and unique serial numbers. |
+| **In-App Guidance & Interactive Spotlight Tours** | **Implemented** | `guidance_catalog.dart`<br>`tour_engine.dart`<br>`target_ui_keys.dart` | **71** bilingual articles in `guidance_catalog.dart`, auto-scrolling spotlight tour engine measuring live UI elements, and context-aware help buttons mounted on every screen. |
 
 ---
 
@@ -130,11 +133,11 @@ The system has progressed significantly beyond the legacy **1.5.3+16** release d
 
 | Feature | Status | Source Evidence | Architecture & Operational Details |
 |---|---|---|---|
-| **Multi-Platform Flutter Client** | **Implemented** | `mobile/mobile/` (Flutter 3.44.1 / Dart 3.12.1) | Production Android APK (`app-release.apk`, ~122 MB) and CanvasKit/WASM Web SPA (`sqflite_sw.js`, `sqlite3.wasm`). |
-| **Laravel 11 REST API Backend** | **Implemented** | `laravel/` (PHP 8.2+) | Modular route controllers (`routes/api/*.php`), service layer architecture, custom `AuthContext` injection. |
-| **MariaDB Production Database** | **Implemented** | `hersolot_appdb` (103 tables) | Strict foreign key constraints, character encoding repair (`utf8mb4`), and automated pre-deployment SQL snapshots. |
-| **At-Rest Column Encryption** | **Implemented** | `Crypto/Seal.php`<br>`EncryptedColumns.php` | AES-256-CBC envelope encryption for sensitive personal fields, member identification, and financial logs. |
-| **Offline Resilience Engine** | **Implemented** | `local_db.dart`<br>`sync_service.dart`<br>`SyncStatusIndicator` | SQLite local cache, delta endpoints (`?since=`), idempotent mutations (`X-Idempotency-Key`), and visible top-bar synchronization chip with sign-out data loss protection. |
+| **Multi-Platform Flutter Client** | **Implemented** | `mobile/mobile/` (Flutter 3.44.1 / Dart 3.12.1) | Android APK (`1.5.3+38`) and CanvasKit/WASM Web SPA (`sqflite_sw.js`, `sqlite3.wasm`); iOS project configured (`Info.plist`), unbuilt. |
+| **Laravel 12 REST API Backend** | **Implemented** | `laravel/` (Laravel `^12.0`, PHP `8.3.29`) | **767** total routes (**753** API across 37 files in `routes/api/` + **14** web routes), `app/Mz/` static service layer (`139` files), custom `AuthContext`. |
+| **MariaDB / MySQL Database** | **Implemented** | `schema.sql` + `51` migrations | **165** unique application tables (`76` baseline + `90` migration − `1` overlap), `utf8mb4` collation, strict foreign keys. |
+| **At-Rest Column Encryption** | **Implemented** | `Crypto/Seal.php`<br>`EncryptedColumns.php` | **AES-256-GCM** (`MZ-Seal`) envelope encryption for sensitive personal fields, member identification, and messages, with HMAC-SHA256 blind indexes. |
+| **Offline Resilience Engine** | **Implemented** | `local_db.dart`<br>`sync_service.dart`<br>`OfflinePackService` | SQLite **v6** (7 tables), 30-min offline pack refresh, AES-256-GCM `QueueSeal`, idempotent replay (`POST /api/v1/sync`), and queue preservation on sign-out. |
 
 ---
 

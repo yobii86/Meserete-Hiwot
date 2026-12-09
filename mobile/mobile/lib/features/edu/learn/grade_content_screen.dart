@@ -328,10 +328,21 @@ class EduGradeContentScreen extends ConsumerWidget {
                       ...lessons.asMap().entries.map((entry) {
                         final idx = entry.key;
                         final lesson = entry.value;
+                        final isLocked = lesson['locked'] == true;
                         return LessonTile(
                           lesson: lesson,
                           number: idx + 1,
                           onTap: () {
+                            if (isLocked) {
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(
+                                  isEn
+                                      ? 'This lesson is locked. Complete the previous lesson or wait for your instructor to unlock it.'
+                                      : 'ይህ ትምህርት ተቆልፏል። እባክዎ የቀደመውን ትምህርት ያጠናቅቁ ወይም መምህሩ እስኪከፍቱት ይጠብቁ።',
+                                ),
+                              ));
+                              return;
+                            }
                             final id = asIntOr(lesson['id']);
                             if (id > 0) {
                               context.push('/edu/learn/lesson/$id');
@@ -363,7 +374,29 @@ class EduGradeContentScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
-                      ...materials.map((m) => MaterialTile(material: m)),
+                      ...materials.map((m) {
+                        if (m['locked'] == true) {
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              leading: const Icon(Icons.lock_outline_rounded, color: AppColors.muted),
+                              title: Text(asStr(m['title']) ?? ''),
+                              subtitle: Text(
+                                isEn ? 'Locked — complete previous lesson to access' : 'ተቆልፏል — ለመክፈት የቀደመውን ትምህርት ያጠናቅቁ',
+                                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                              ),
+                              onTap: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                content: Text(
+                                  isEn
+                                      ? 'Access denied: this lesson material is currently locked.'
+                                      : 'መዳረሻ ተከልክሏል፦ ይህ የትምህርት ፋይል በአሁኑ ጊዜ ተቆልፏል።',
+                                ),
+                              )),
+                            ),
+                          );
+                        }
+                        return MaterialTile(material: m);
+                      }),
                       const SizedBox(height: 16),
                     ] else if (userCanEdit) ...[
                       OutlinedButton.icon(

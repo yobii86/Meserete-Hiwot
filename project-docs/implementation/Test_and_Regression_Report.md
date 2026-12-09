@@ -1,4 +1,7 @@
 # TEST AND REGRESSION VERIFICATION REPORT
+
+> [!WARNING]
+> **Historical Snapshot Notice (Reconciled 2026-11-26):** This report reflects **November 2026** pre-11/25 runs. Current observed results on **2026-11-26**: Flutter (`320 passed, 12 skipped, 0 failed`), Laravel Unit (`231 tests: 227 passed, 3 failures, 1 error` under `memory_limit=512M`; fatal 128 MB OOM under default PHP CLI limit). See [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md).
 **Project:** Mezmur Zemseretee Hiwot (`MH-app-1.5.3`)  
 **Mission:** Execute the approved architectural improvements, eliminate identified risks, preserve existing functionality and data, and deliver a production-ready implementation.  
 **Report Version:** 1.0.0  

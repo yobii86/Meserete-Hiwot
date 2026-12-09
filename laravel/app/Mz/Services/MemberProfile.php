@@ -22,7 +22,13 @@ final class MemberProfile
         $patch = [];
         foreach (MemberSchemas::profileFields() as $k) {
             if (array_key_exists($k, $profile)) {
-                $patch[$k] = $profile[$k] === '' ? null : $profile[$k];
+                if ($k === 'priesthood_ranks' && is_array($profile[$k])) {
+                    $patch[$k] = json_encode(array_values($profile[$k]), JSON_UNESCAPED_UNICODE);
+                } elseif ($k === 'pledge_confirmed') {
+                    $patch[$k] = $profile[$k] ? 1 : 0;
+                } else {
+                    $patch[$k] = $profile[$k] === '' ? null : $profile[$k];
+                }
             }
         }
         if (! $patch) {
@@ -69,7 +75,16 @@ final class MemberProfile
         }
         $out = [];
         foreach (MemberSchemas::profileFields() as $k) {
-            $out[$k] = in_array($k, self::DATE_FIELDS, true) ? Dates::toDateOnly($row->{$k} ?? null) : ($row->{$k} ?? null);
+            $raw = $row->{$k} ?? null;
+            if (in_array($k, self::DATE_FIELDS, true)) {
+                $out[$k] = Dates::toDateOnly($raw);
+            } elseif ($k === 'priesthood_ranks') {
+                $out[$k] = is_string($raw) ? (json_decode($raw, true) ?: []) : ($raw ?? []);
+            } elseif ($k === 'pledge_confirmed') {
+                $out[$k] = (bool) $raw;
+            } else {
+                $out[$k] = $raw;
+            }
         }
         return $out;
     }

@@ -9,11 +9,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/activity.dart';
+import '../../../models/admin.dart' show Perm;
 import '../../../models/json.dart';
 import '../../../repositories/providers.dart';
 import '../../../widgets/brand.dart';
 import '../../../widgets/dialogs.dart';
 import '../../admin/programs_admin.dart' show createProgram;
+import '../../auth/session.dart';
 import '../../guidance/contextual_help_sheet.dart';
 import '../../settings/attendance_calendar.dart' show attendanceStyle, attendanceStateLabel, programCategoriesProvider;
 import '../program_text.dart';
@@ -310,13 +312,15 @@ class _UnifiedCalendarScreenState extends ConsumerState<UnifiedCalendarScreen> {
           const ContextualHelpButton(screenRoute: '/programs'),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'መርሐግብር ፍጠር (New Program)',
-        backgroundColor: AppColors.maroon,
-        foregroundColor: Colors.white,
-        onPressed: () => _openCreateProgramForDate(_selectedDate),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: (ref.watch(currentUserProvider)?.can(Perm.programsManage) ?? false)
+          ? FloatingActionButton(
+              tooltip: 'መርሐግብር ፍጠር (New Program)',
+              backgroundColor: AppColors.maroon,
+              foregroundColor: Colors.white,
+              onPressed: () => _openCreateProgramForDate(_selectedDate),
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -1240,54 +1244,59 @@ class _UnifiedCalendarScreenState extends ConsumerState<UnifiedCalendarScreen> {
                 ),
               ],
               // Administrative occurrence actions (Direct Take Attendance & Program Edit)
-              const Divider(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Builder(builder: (ctx) {
-                    final now = DateTime.now();
-                    final todayStr = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-                    final dateStr = occ.date.length >= 10 ? occ.date.substring(0, 10) : occ.date;
-                    final isPast = dateStr.compareTo(todayStr) < 0;
+              if ((ref.watch(currentUserProvider)?.canAny(const [Perm.programsManage, Perm.attendanceManage, Perm.attendanceView]) ?? false)) ...[
+                const Divider(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (ref.watch(currentUserProvider)?.canAny(const [Perm.attendanceManage, Perm.attendanceView]) ?? false)
+                      Builder(builder: (ctx) {
+                        final now = DateTime.now();
+                        final todayStr = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+                        final dateStr = occ.date.length >= 10 ? occ.date.substring(0, 10) : occ.date;
+                        final isPast = dateStr.compareTo(todayStr) < 0;
 
-                    return OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        side: BorderSide(color: isPast ? Colors.grey.shade400 : const Color(0xFFC6A044)),
-                      ),
-                      icon: Icon(
-                        isPast ? Icons.visibility_outlined : Icons.people_outline_rounded,
-                        size: 16,
-                        color: isPast ? Colors.grey.shade700 : const Color(0xFF650D20),
-                      ),
-                      label: Text(
-                        isPast
-                            ? (lang == 'en' ? 'View Roster' : 'መዝገብ እይ')
-                            : (lang == 'en' ? 'Take Attendance' : 'አቴንዳንስ ውሰድ'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isPast ? Colors.grey.shade700 : const Color(0xFF650D20),
+                        return OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            side: BorderSide(color: isPast ? Colors.grey.shade400 : const Color(0xFFC6A044)),
+                          ),
+                          icon: Icon(
+                            isPast ? Icons.visibility_outlined : Icons.people_outline_rounded,
+                            size: 16,
+                            color: isPast ? Colors.grey.shade700 : const Color(0xFF650D20),
+                          ),
+                          label: Text(
+                            isPast
+                                ? (lang == 'en' ? 'View Roster' : 'መዝገብ እይ')
+                                : (lang == 'en' ? 'Take Attendance' : 'አቴንዳንስ ውሰድ'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isPast ? Colors.grey.shade700 : const Color(0xFF650D20),
+                            ),
+                          ),
+                          onPressed: () {
+                            context.push('/admin/programs/${occ.programId}/attendance?date=$dateStr');
+                          },
+                        );
+                      }),
+                    if (ref.watch(currentUserProvider)?.can(Perm.programsManage) ?? false) ...[
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         ),
+                        icon: const Icon(Icons.edit_outlined, size: 15),
+                        label: Text(lang == 'en' ? 'Edit' : 'አርትዕ', style: const TextStyle(fontSize: 12)),
+                        onPressed: () => context.push('/admin/programs/edit/${occ.programId}'),
                       ),
-                      onPressed: () {
-                        context.push('/admin/programs/${occ.programId}/attendance?date=$dateStr');
-                      },
-                    );
-                  }),
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    ),
-                    icon: const Icon(Icons.edit_outlined, size: 15),
-                    label: Text(lang == 'en' ? 'Edit' : 'አርትዕ', style: const TextStyle(fontSize: 12)),
-                    onPressed: () => context.push('/admin/programs/edit/${occ.programId}'),
-                  ),
-                ],
-              ),
+                    ],
+                  ],
+                ),
+              ],
             ],
           ),
         ),

@@ -142,6 +142,11 @@ final class Permissions
             } else {
                 $requestId = DB::table('permission_requests')->insertGetId($row + ['program_id' => $programId, 'occurrence_date' => $program->occurrence_date, 'user_id' => $auth->id]);
             }
+            Audit::log(['auth' => $auth], 'permission.requested', 'permission_request', $requestId, [
+                'program_id' => $programId,
+                'occurrence_date' => $program->occurrence_date,
+                'reason' => $reason,
+            ], inTrx: true);
             $admins = self::adminIdsWithPermission('attendance.manage');
             if ($admins) {
                 $user = DB::table('users')->where('id', $auth->id)->first(['full_name']);
@@ -192,6 +197,10 @@ final class Permissions
             if (Dates::now() > self::deadlineOf($program, $policy)) throw ApiError::conflict('PERMISSION_DEADLINE_PASSED', 'PERMISSION_DEADLINE_PASSED');
             DB::table('permission_requests')->where('id', $r->id)->update(['status' => 'cancelled']);
             if ($r->status === 'approved') self::clearExcused($programId, $program->occurrence_date, $auth->id);
+            Audit::log(['auth' => $auth], 'permission.cancelled', 'permission_request', $r->id, [
+                'program_id' => $programId,
+                'occurrence_date' => $program->occurrence_date,
+            ], inTrx: true);
         });
     }
 

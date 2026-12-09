@@ -65,6 +65,7 @@ class Book {
     this.location,
     this.notes,
     this.domain = 'mezmur',
+    this.copies = const [],
   });
 
   final int id;
@@ -102,6 +103,7 @@ class Book {
   final String? location;
   final String? notes;
   final String domain;
+  final List<LibraryCopy> copies;
 
   bool get isDigital => kind == 'digital';
   bool get hasFile => fileUrl != null && fileUrl!.isNotEmpty;
@@ -193,6 +195,7 @@ class Book {
       location: asStr(j['location']),
       notes: asStr(j['notes']),
       domain: asStr(j['domain']) ?? 'mezmur',
+      copies: j['copies'] != null ? asJsonList(j['copies']).map(LibraryCopy.fromJson).toList() : const [],
     );
   }
 
@@ -375,9 +378,12 @@ class LibraryLoan {
     required this.id,
     required this.copyId,
     required this.copyCode,
+    this.copyNo,
     required this.bookId,
     this.bookTitle,
     this.bookAuthor,
+    this.bookCode,
+    this.bookCoverUrl,
     required this.userId,
     this.borrowerName,
     this.borrowerPhone,
@@ -394,15 +400,21 @@ class LibraryLoan {
     this.signatureUrl,
     this.notes,
     this.status = 'active',
+    this.isOverdueFlag,
+    this.daysOverdue,
+    this.daysRemaining,
     this.createdAt,
   });
 
   final int id;
   final int copyId;
   final String copyCode;
+  final int? copyNo;
   final int bookId;
   final String? bookTitle;
   final String? bookAuthor;
+  final String? bookCode;
+  final String? bookCoverUrl;
   final int userId;
   final String? borrowerName;
   final String? borrowerPhone;
@@ -419,19 +431,25 @@ class LibraryLoan {
   final String? signatureUrl;
   final String? notes;
   final String status;
+  final bool? isOverdueFlag;
+  final int? daysOverdue;
+  final int? daysRemaining;
   final DateTime? createdAt;
 
-  bool get isActive => status == 'active';
+  bool get isActive => status == 'active' || status == 'overdue';
   bool get isReturned => status == 'returned';
-  bool get isOverdue => isActive && dueOn != null && DateTime.now().isAfter(dueOn!);
+  bool get isOverdue => isOverdueFlag ?? (status == 'overdue' || (status == 'active' && dueOn != null && DateTime.now().isAfter(dueOn!)));
 
   factory LibraryLoan.fromJson(Json j) => LibraryLoan(
         id: asIntOr(j['id']),
         copyId: asIntOr(j['copy_id']),
         copyCode: asStr(j['copy_code']) ?? '',
+        copyNo: asInt(j['copy_no']),
         bookId: asIntOr(j['book_id']),
         bookTitle: asStr(j['book_title']),
         bookAuthor: asStr(j['book_author']),
+        bookCode: asStr(j['book_code']),
+        bookCoverUrl: asStr(j['book_cover_url']),
         userId: asIntOr(j['user_id']),
         borrowerName: asStr(j['borrower_name']),
         borrowerPhone: asStr(j['borrower_phone']),
@@ -448,6 +466,9 @@ class LibraryLoan {
         signatureUrl: asStr(j['signature_url']),
         notes: asStr(j['notes']),
         status: asStr(j['status']) ?? 'active',
+        isOverdueFlag: j['is_overdue'] is bool ? j['is_overdue'] as bool : null,
+        daysOverdue: asInt(j['days_overdue']),
+        daysRemaining: asInt(j['days_remaining']),
         createdAt: asDate(j['created_at']),
       );
 }
@@ -460,8 +481,12 @@ class BookRequest {
     this.note,
     this.reviewNote,
     this.borrowingId,
+    this.loanId,
+    this.copyId,
+    this.copyCode,
     required this.bookId,
     required this.bookTitle,
+    this.bookAuthor,
     this.bookCode,
     this.bookCoverUrl,
     this.bookAvailable = 0,
@@ -479,8 +504,12 @@ class BookRequest {
   final String? note;
   final String? reviewNote;
   final int? borrowingId;
+  final int? loanId;
+  final int? copyId;
+  final String? copyCode;
   final int bookId;
   final String bookTitle;
+  final String? bookAuthor;
   final String? bookCode;
   final String? bookCoverUrl;
   final int bookAvailable;
@@ -503,8 +532,12 @@ class BookRequest {
       note: asStr(j['note']),
       reviewNote: asStr(j['review_note']),
       borrowingId: asInt(j['borrowing_id']),
+      loanId: asInt(j['loan_id']),
+      copyId: asInt(j['copy_id']),
+      copyCode: asStr(j['copy_code']),
       bookId: asIntOr(b['id']),
       bookTitle: asStr(b['title']) ?? asStr(b['name']) ?? '',
+      bookAuthor: asStr(b['author']),
       bookCode: asStr(b['code']),
       bookCoverUrl: asStr(b['cover_url']),
       bookAvailable: asIntOr(b['available']),

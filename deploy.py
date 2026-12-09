@@ -124,6 +124,35 @@ def deploy():
     if err:
         print('Extract stderr:', err[:300])
         
+    # Read existing remote .env overrides (SMTP / MAIL / FIREBASE) and local .env.production so deploys never wipe credentials
+    def _parse_env(text):
+        parsed = {}
+        for line in text.splitlines():
+            s = line.strip()
+            if not s or s.startswith('#') or '=' not in s:
+                continue
+            k, v = s.split('=', 1)
+            parsed[k.strip()] = v.strip()
+        return parsed
+
+    local_prod_env = {}
+    if os.path.exists('laravel/.env.production'):
+        with open('laravel/.env.production', 'r', encoding='utf-8') as lf:
+            local_prod_env = _parse_env(lf.read())
+
+    remote_env = {}
+    stdin, stdout, stderr = ssh.exec_command(f'[ -f {TARGET_DIR}/.env ] && cat {TARGET_DIR}/.env || true')
+    remote_env = _parse_env(stdout.read().decode('utf-8', errors='replace'))
+
+    def _pick(key, default=''):
+        if key in os.environ and os.environ[key] != '':
+            return os.environ[key]
+        if key in remote_env and remote_env[key] not in ('', 'null', '"null"', 'log', '127.0.0.1', '"hello@example.com"'):
+            return remote_env[key]
+        if key in local_prod_env and local_prod_env[key] != '':
+            return local_prod_env[key]
+        return default
+
     # Write production .env remotely
     print('Setting up production .env...')
     prod_env = f'''APP_NAME="Meserete Hiwot"
@@ -178,14 +207,26 @@ REDIS_HOST=127.0.0.1
 REDIS_PASSWORD=null
 REDIS_PORT=6379
 
-MAIL_MAILER=log
-MAIL_SCHEME=null
-MAIL_HOST=127.0.0.1
-MAIL_PORT=2525
-MAIL_USERNAME=null
-MAIL_PASSWORD=null
-MAIL_FROM_ADDRESS="hello@example.com"
-MAIL_FROM_NAME="Meserete Hiwot"
+MAIL_MAILER={_pick('MAIL_MAILER', 'log')}
+MAIL_SCHEME={_pick('MAIL_SCHEME', 'null')}
+MAIL_ENCRYPTION={_pick('MAIL_ENCRYPTION', 'ssl')}
+MAIL_HOST={_pick('MAIL_HOST', '127.0.0.1')}
+MAIL_PORT={_pick('MAIL_PORT', '465')}
+MAIL_USERNAME={_pick('MAIL_USERNAME', 'null')}
+MAIL_PASSWORD={_pick('MAIL_PASSWORD', 'null')}
+MAIL_FROM_ADDRESS={_pick('MAIL_FROM_ADDRESS', '"hello@example.com"')}
+MAIL_FROM_NAME={_pick('MAIL_FROM_NAME', '"መሠረተ ሕይወት"')}
+SMTP_HOST={_pick('SMTP_HOST', '')}
+SMTP_PORT={_pick('SMTP_PORT', '')}
+SMTP_USER={_pick('SMTP_USER', '')}
+SMTP_PASSWORD={_pick('SMTP_PASSWORD', '')}
+SMTP_FROM={_pick('SMTP_FROM', '')}
+SMTP_ENCRYPTION={_pick('SMTP_ENCRYPTION', '')}
+
+# --- Firebase Cloud Messaging (HTTP v1) ---
+FIREBASE_PROJECT_ID={_pick('FIREBASE_PROJECT_ID', '')}
+FIREBASE_CLIENT_EMAIL={_pick('FIREBASE_CLIENT_EMAIL', '')}
+FIREBASE_PRIVATE_KEY={_pick('FIREBASE_PRIVATE_KEY', '')}
 
 # --- Timezone & CORS ---
 APP_TIMEZONE=Africa/Addis_Ababa
@@ -260,7 +301,7 @@ TELEGRAM_WEBHOOK_SECRET=www
         # Copy to private/releases on server locally (instant, no extra network overhead)
         print('Ensuring private releases directory exists...')
         ssh.exec_command(f'mkdir -p {TARGET_DIR}/storage/mz/private/releases')
-        remote_release_path = 'private/releases/release-1.5.3-38.apk'
+        remote_release_path = 'private/releases/release-1.5.3-43.apk'
         print(f'Copying APK to {TARGET_DIR}/storage/mz/{remote_release_path} on server...')
         stdin, stdout, stderr = ssh.exec_command(
             f'cp {remote_apk} {TARGET_DIR}/storage/mz/{remote_release_path} && chmod 644 {TARGET_DIR}/storage/mz/{remote_release_path}'
@@ -269,12 +310,12 @@ TELEGRAM_WEBHOOK_SECRET=www
         print('APK setup complete.')
 
         # Register in app_releases table (NOT forced update: is_mandatory=0, min_supported_code=0)
-        print('Registering release 1.5.3+38 in app_releases database table (non-forced update)...')
-        notes = "Release 1.5.3+38: Full Master Prompt UI/UX release - Universal Quiz Builder, Curriculum Explorer, Admin Grade Explorer, fast calendar attendance actions, dedicated physical/digital library books, and attendance dashboard fixes."
+        print('Registering release 1.5.3+43 in app_releases database table (non-forced update)...')
+        notes = "Release 1.5.3+43: Complete Member & Administrator User Manuals (HTML + PPTX) with RBAC protection, Amharic localization improvements, Academic Calendar layout fix, and Education Module remediation."
         sql = (
             f"UPDATE app_releases SET is_mandatory=0, min_supported_code=0 WHERE platform='android'; "
             f"INSERT INTO app_releases (platform, version_name, version_code, file_path, file_size, sha256, release_notes, min_supported_code, is_mandatory, is_published, download_count, created_at) "
-            f"VALUES ('android', '1.5.3', 38, '{remote_release_path}', {apk_size}, '{apk_sha256}', '{notes}', 0, 0, 1, 0, NOW()) "
+            f"VALUES ('android', '1.5.3', 43, '{remote_release_path}', {apk_size}, '{apk_sha256}', '{notes}', 0, 0, 1, 0, NOW()) "
             f"ON DUPLICATE KEY UPDATE version_name='1.5.3', file_path='{remote_release_path}', file_size={apk_size}, sha256='{apk_sha256}', release_notes='{notes}', min_supported_code=0, is_mandatory=0, is_published=1;"
         )
         cmd = f"mysql -u {DB_USER} -p'{DB_PASS}' {DB_NAME} -e \"{sql}\""
@@ -284,7 +325,7 @@ TELEGRAM_WEBHOOK_SECRET=www
         if err and 'Deprecated program name' not in err:
             print('Release DB registration warning/error:', err)
         else:
-            print('Release 1.5.3+38 registered successfully in database (force_update disabled).')
+            print('Release 1.5.3+39 registered successfully in database (force_update disabled).')
     
     # Run migrations and seeders
     print('Running migrations, cache clears and GuidanceSeeder on server...')

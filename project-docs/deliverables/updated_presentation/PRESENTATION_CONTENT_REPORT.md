@@ -4,7 +4,7 @@
 **Presentation:** `Mezmur_Zemseretee_Hiwot_Complete_Updated_Presentation.pptx`  
 **PDF Companion:** `Mezmur_Zemseretee_Hiwot_Complete_Updated_Presentation.pdf`  
 **Total Slides:** 39 Slides (Widescreen 16:9)  
-**System Version:** Release 1.5.3+27 (Updated November 2026)  
+**System Version:** Source Baseline `1.5.3+38` (Synchronized November 26, 2026)  
 **Organization:** Meserete Hiwot Sunday School · Debre Enqu St. Lideta Lemaryam Church  
 
 ---
@@ -16,7 +16,7 @@
 #### Slide 01: Cover Page
 - **Tag:** Title & Identity
 - **Visual Design:** Full-bleed deep church burgundy background (`#330C10`), gold inner border (`#F6A029`), official church seal (`logo.jpg`), gold Ethiopic headline (*መሠረተ ሕይወት*), white English title, gold subtitle.
-- **Content:** Introduces Mezmur Zemseretee Hiwot Super-App as the comprehensive digital management and spiritual platform for the Sunday School. Badged with Production Release 1.5.3+27 and church affiliation.
+- **Content:** Introduces Mezmur Zemseretee Hiwot Super-App as the comprehensive digital management and spiritual platform for the Sunday School. Badged with Source Baseline `1.5.3+38` and church affiliation.
 
 #### Slide 02: Introduction & Institutional Purpose
 - **Tag:** Product Overview
@@ -31,7 +31,7 @@
 #### Slide 04: Overall System Architecture & Multi-Platform Stack
 - **Tag:** System Engineering
 - **Visual Design:** High-resolution embedded system architecture diagram (`System_Architecture.png`) paired with an architectural highlights card.
-- **Content:** Details the multi-platform topology: Flutter 3.44.1 clients (Android Native APK, Web CanvasKit/WASM SPA), Laravel 11 REST API with 570 endpoints, MariaDB database with 103 tables and AES-256 envelope encryption, offline SQLite engine, and pure Dart Imunify360 WAF challenge solver.
+- **Content:** Details the multi-platform topology: Flutter 3.44.1 / Dart 3.12.1 clients (Android Native APK, Web CanvasKit/WASM SPA), Laravel 12 REST API (PHP 8.3.29) with 753 API routes (767 total), MariaDB/MySQL database with 165 unique tables across 51 migrations and MZ-Seal AES-256-GCM envelope encryption, offline SQLite v6 engine, and pure Dart Imunify360 WAF challenge solver.
 
 #### Slide 05: Application Modules & System Topology
 - **Tag:** Platform Scope
@@ -41,7 +41,7 @@
 #### Slide 06: User Roles, Permissions & Access Governance
 - **Tag:** Security Architecture
 - **Visual Design:** 3-column structured security cards (`USER`, `DEPT`, `ROOT`).
-- **Content:** Details the 63 granular permissions and 14 system roles. Distinguishes member roles (ordinary members, Grades 1–12 students, teachers, distance members), departmental roles (attendance takers, HR officers, finance approvers, education registrars), and the Super Admin governance model (Level >= 90) with administrative bypass and audit protection.
+- **Content:** Details the 78 granular permissions (`77` in `Catalog.php` + `guidance.manage`) and 14 visible system roles. Distinguishes member roles (ordinary members, Grades 1–12 students, teachers, distance members), departmental roles (attendance takers, HR officers, finance approvers, education registrars), and the Super Admin governance model (Level >= 90) with administrative bypass and audit protection.
 
 ---
 
@@ -184,8 +184,8 @@
 
 #### Slide 30: In-App Guidance Center, Spotlight Tours & Contextual Help
 - **Tag:** Onboarding & Help
-- **Visual Design:** 3-column guidance system cards (`01 54 Articles`, `02 Spotlight Tours`, `03 Contextual Help`).
-- **Content:** Documents Moves 19–22: 54 bilingual articles covering all 10 admin groups and user workflows, auto-scrolling spotlight tour engine measuring live UI elements, context-aware help buttons mounted on every screen, target UI key registry of 60+ interactive controls, and direct action navigation.
+- **Visual Design:** 3-column guidance system cards (`01 71 Articles`, `02 Spotlight Tours`, `03 Contextual Help`).
+- **Content:** Documents Moves 19–22: 71 bilingual articles (`guidance_catalog.dart`) covering admin and user workflows, auto-scrolling spotlight tour engine measuring live UI elements, context-aware help buttons mounted on every screen, target UI key registry of 60+ interactive controls, and direct action navigation.
 
 #### Slide 31: System Notifications, Broadcasts & Delivery Channels
 - **Tag:** Communication
@@ -195,36 +195,36 @@
 #### Slide 32: Reporting, Analytics & Branded Document Exports
 - **Tag:** Data Intelligence
 - **Visual Design:** 2-column reporting cards (`REPORTS` and `EXPORTS`).
-- **Content:** Details the 15 standardized export report kinds (Attendance, Mezmurs, Education Marks, Selection, Dues, Property, Audit), branded Ethiopic PDF generation with church seal and Ethiopian dates, Microsoft Excel (XLSX) spreadsheets, raw CSV, role-based export permissions, and immutable audit logs.
+- **Content:** Details the 16 standardized export report kinds (`ReportExport::KINDS`), branded Ethiopic PDF generation with church seal and Ethiopian dates, Microsoft Excel (XLSX) spreadsheets, raw CSV, role-based export permissions, and immutable audit logs.
 
 #### Slide 33: Security Architecture, Data Protection & Governance
 - **Tag:** Cybersecurity
 - **Visual Design:** 3-column security cards (`01 Encryption`, `02 Network & WAF`, `03 Session & Device`).
-- **Content:** Details AES-256-CBC envelope encryption on sensitive columns, pure Dart Imunify360 WAF challenge solver, brute-force PIN lockouts, recursive credential redaction in audit logs, non-expiring app refresh tokens (`JWT_REFRESH_TTL_DAYS=0`), single trusted device binding for members, and Android `FLAG_SECURE` screenshot prevention.
+- **Content:** Details AES-256-GCM (`MZ-Seal`) envelope encryption on sensitive columns, pure Dart Imunify360 WAF challenge solver, brute-force PIN lockouts, recursive credential redaction in audit logs, non-expiring app refresh tokens (`JWT_REFRESH_TTL_DAYS=0`), single trusted device binding for members, and Android `FLAG_SECURE` screenshot prevention.
 
 #### Slide 34: Working Offline, SQLite Sync & Data Preservation
 - **Tag:** Offline Architecture
 - **Visual Design:** Embedded offline synchronization diagram (`flow_offline_sync.png`) paired with offline resilience card.
-- **Content:** Explains local SQLite storage (mobile and web IndexedDB), offline hymns and library books, personal digital QR card, idempotent mutation queues (`X-Idempotency-Key`), visible top-bar sync chip, and sign-out data loss protection prompting confirmation if pending offline records exist.
+- **Content:** Explains local SQLite v6 storage (7 tables, mobile and web IndexedDB), offline hymns and library books, personal digital QR card, idempotent mutation queues (`POST /api/v1/sync`), visible top-bar sync chip, and sign-out data loss protection keeping queued offline records by default.
 
 #### Slide 35: Technical Architecture & Multi-Platform Stack
 - **Tag:** Full Stack Overview
 - **Visual Design:** 3-column technical stack cards (`CLIENT`, `SERVER`, `TESTS`).
-- **Content:** Summarizes the entire technology stack: Flutter 3.44.1 / Dart 3.12.1 (Riverpod, GoRouter, JustAudio, CanvasKit Web WASM, Kotlin AppWidgets), Laravel 11 / PHP 8.2+ with 570 endpoints, MariaDB 11.4 with 103 tables, zero-cron event engine, LiteSpeed server (`app.hersolan.pro`), and automated testing suites (97 PHPUnit tests, 248+ Flutter tests).
+- **Content:** Summarizes the entire technology stack: Flutter 3.44.1 / Dart 3.12.1 (Riverpod, GoRouter, JustAudio, CanvasKit Web WASM, Kotlin AppWidgets), Laravel 12 / PHP 8.3.29 with 753 API routes (767 total), MariaDB/MySQL with 165 unique tables across 51 migrations, zero-cron event engine, shared cPanel/LiteSpeed hosting target (`app.hersolan.pro`), and 2026-11-26 test results (Flutter: 320 passed, 12 skipped; Laravel Unit 512M: 227/231 passed with 3 failures, 1 error; Integration & production unverified in read-only audit).
 
 ---
 
 ### Section 8: Milestones, Roadmap & Benediction
 
-#### Slide 36: Current Implementation Achievements (Version 1.5.3+27)
+#### Slide 36: Current Implementation Status & Milestones (Version 1.5.3+38)
 - **Tag:** Engineering Milestones
-- **Visual Design:** 4 large metric number cards across top (`112 Features Verified`, `570 API Routes`, `103 Tables`, `1.5.3+27 Production Release`) + 2 summary cards below (`NEW` and `CORE`).
-- **Content:** Celebrates the concrete engineering milestones delivered across Moves 17 through 44: Features A–E, finance receipt reviews, daily Sinksar & widgets, full-screen alarms, course management hub, autonomous WAF solver, session stability, and zero fatal defects.
+- **Visual Design:** 4 large metric number cards across top (`78 RBAC Permissions`, `753 API Routes (767 Total)`, `165 Unique Tables`, `1.5.3+38 Source Baseline`) + 2 summary cards below (`NEW` and `CORE`).
+- **Content:** Summarizes the verified `1.5.3+38` baseline and features delivered through Moves 17–44: Features A–E, finance receipt reviews, daily Sinksar & widgets, full-screen alarms, course management hub, autonomous WAF solver, session stability, and 2026-11-26 verification status.
 
 #### Slide 37: Prioritized Development Roadmap & Future Opportunities
 - **Tag:** Future Roadmap
 - **Visual Design:** 2-column roadmap cards (`PRIORITY` and `PROPOSALS`).
-- **Content:** Provides an honest, transparent accounting of remaining development gaps (automated off-server backups, printable Geez PDF certificates, formal retake registration workflows, library conflict auto-suggestions, native Ethiopic font bundling) and strategic proposals (native iOS App Store build, off-peak system cron, online payment gateway, CI/CD pipeline).
+- **Content:** Provides an honest, transparent accounting of current stabilization & development gaps (fixing the 4 failing Laravel Unit tests and committing 11/25 edits, plaintext credential rotation/purge, 512M PHP memory / PDF export optimization, Stage 1 Education UX alignment, automated off-server backups, printable Geez PDF certificates, formal retake workflows) and strategic proposals (native iOS App Store build, off-peak system cron, online payment gateway, CI/CD pipeline).
 
 #### Slide 38: Conclusion & Strategic Impact for Meserete Hiwot
 - **Tag:** Conclusion
@@ -235,4 +235,3 @@
 - **Tag:** Benediction & Contact
 - **Visual Design:** Full-bleed deep church burgundy background (`#330C10`), gold inner frame (`#F6A029`), official church seal (`logo.jpg`), gold Ge'ez benediction, white and gold subtitle text.
 - **Content:** Traditional Ethiopian Orthodox benediction: "ወስብሐት ለእግዚአብሔር · ወለወላዲቱ ድንግል · ወለመስቀሉ ክቡር" (Glory be to God, and to His Virgin Mother, and to the Holy Cross). Provides live application download URL (`https://app.hersolan.pro`) and church attribution.
-

@@ -185,6 +185,7 @@ class PagedListView<T> extends StatefulWidget {
     required this.itemBuilder,
     required this.emptyMessage,
     this.emptyIcon = Icons.inbox_outlined,
+    this.emptyAction,
     this.padding = const EdgeInsets.fromLTRB(12, 8, 12, 24),
     this.header,
     this.separator,
@@ -196,6 +197,7 @@ class PagedListView<T> extends StatefulWidget {
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
   final String emptyMessage;
   final IconData emptyIcon;
+  final Widget? emptyAction;
   final EdgeInsets padding;
   final Widget? header;
   final Widget? separator;
@@ -312,7 +314,18 @@ class _PagedListViewState<T> extends State<PagedListView<T>> {
           final idx = i - (widget.header != null ? 1 : 0);
           if (idx < _items.length) return widget.itemBuilder(context, _items[idx], idx);
           if (showFullError) return ErrorView(error: _error!, onRetry: _refresh);
-          if (showEmpty) return EmptyView(message: widget.emptyMessage, icon: widget.emptyIcon);
+          if (showEmpty) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EmptyView(message: widget.emptyMessage, icon: widget.emptyIcon),
+                if (widget.emptyAction != null) ...[
+                  const SizedBox(height: 8),
+                  widget.emptyAction!,
+                ],
+              ],
+            );
+          }
           if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
           if (_loading) return const LoadingView(padding: EdgeInsets.all(20));
           return const SizedBox(height: 8);

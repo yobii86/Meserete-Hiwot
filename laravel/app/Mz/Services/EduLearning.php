@@ -473,7 +473,7 @@ final class EduLearning
         // Active teachers of this subject bypass grade restriction for their assigned subject.
         // Editors with no student enrollments maintain full administrative access to all grades.
         $teachesThisSubject = in_array((int) $s->id, $teaching, true);
-        if (! $teachesThisSubject) {
+        if (! $editor && ! $teachesThisSubject) {
             $assignedGrades = self::studentAssignedGrades($auth->id);
             if (! in_array($gradeNumber, $assignedGrades, true)) {
                 throw ApiError::forbidden('GRADE_ACCESS_DENIED', 'You are not assigned to Grade ' . $gradeNumber);
@@ -515,6 +515,9 @@ final class EduLearning
         // Grade-specific: only return lessons if this grade has courses or content configured
         $hasGradeCourses = $courses->isNotEmpty();
         $lessons = $hasGradeCourses ? $allLessons : collect([]);
+        $canEdit = $editor || $teachesThisSubject;
+        $lessonRowsForLock = $hasGradeCourses ? self::lessonRows($auth->id, (int) $s->id, $canEdit) : [];
+        $locked = self::lockedIds($s, $lessonRowsForLock, $canEdit, $auth->id);
 
         $lessonIds = $lessons->pluck('id')->all();
         $lessonMaterials = ! empty($lessonIds)
@@ -522,7 +525,16 @@ final class EduLearning
                 ->whereIn('lesson_id', $lessonIds)
                 ->orderBy('sort_order')
                 ->get()
-                ->map(fn ($m) => self::serializeMaterial($m))
+                ->map(function ($m) use ($locked) {
+                    $isLocked = isset($locked[(int) $m->lesson_id]);
+                    $out = self::serializeMaterial($m);
+                    $out['locked'] = $isLocked;
+                    if ($isLocked) {
+                        $out['download_path'] = null;
+                        $out['url'] = null;
+                    }
+                    return $out;
+                })
                 ->all()
             : [];
 
@@ -587,6 +599,8 @@ final class EduLearning
                 'est_minutes' => $l->est_minutes ? (int) $l->est_minutes : null,
                 'status' => $l->status,
                 'sort_order' => (int) $l->sort_order,
+                'is_locked' => (bool) ($l->is_locked ?? false),
+                'locked' => isset($locked[(int) $l->id]),
             ])->all(),
             'units' => $units->map(fn ($u) => [
                 'id' => (int) $u->id,
@@ -689,17 +703,19 @@ final class EduLearning
         $hasTitleEn = Schema::hasColumn('edu_lessons', 'title_en');
         $hasSummaryEn = Schema::hasColumn('edu_lessons', 'summary_en');
         $hasRequiresQuiz = Schema::hasColumn('edu_lessons', 'requires_quiz');
+        $hasIsLocked = Schema::hasColumn('edu_lessons', 'is_locked');
         $hasBookmarked = Schema::hasColumn('edu_lesson_progress', 'bookmarked');
         $titleEnSql = $hasTitleEn ? 'l.title_en' : 'NULL as title_en';
         $summaryEnSql = $hasSummaryEn ? 'l.summary_en' : 'NULL as summary_en';
         $requiresQuizSql = $hasRequiresQuiz ? 'l.requires_quiz' : '0 as requires_quiz';
+        $isLockedSql = $hasIsLocked ? 'l.is_locked' : '0 as is_locked';
         $bookmarkedSql = $hasBookmarked ? 'p.bookmarked' : '0 as bookmarked';
 
         return DB::table('edu_lessons as l')->leftJoin('edu_units as u', 'u.id', '=', 'l.unit_id')
             ->leftJoin('edu_lesson_progress as p', fn ($j) => $j->on('p.lesson_id', '=', 'l.id')->where('p.user_id', '=', $userId))
             ->where('l.subject_id', $subjectId)->when(! $drafts, fn ($q) => $q->whereRaw(self::VISIBLE_LESSON))
             ->select('l.id', 'l.subject_id', 'l.unit_id', 'l.title', DB::raw($titleEnSql), 'l.summary', DB::raw($summaryEnSql), 'l.est_minutes', 'l.sort_order', 'l.status', 'l.published_at',
-                'l.is_mandatory', DB::raw($requiresQuizSql), 'p.last_opened_at', 'p.completed_at', DB::raw($bookmarkedSql),
+                'l.is_mandatory', DB::raw($requiresQuizSql), DB::raw($isLockedSql), 'p.last_opened_at', 'p.completed_at', DB::raw($bookmarkedSql),
                 DB::raw($materialCountSql))
             // Units first in their order (lessons without a unit last), then the lessons' own order.
             ->orderByRaw('u.id IS NULL')->orderBy('u.sort_order')->orderBy('u.id')->orderBy('l.sort_order')->orderBy('l.id')
@@ -716,29 +732,33 @@ final class EduLearning
             'sort_order' => (int) $l->sort_order, 'status' => $l->status,
             'is_mandatory' => (bool) ($l->is_mandatory ?? true),
             'requires_quiz' => (bool) ($l->requires_quiz ?? false),
+            'is_locked' => (bool) ($l->is_locked ?? false),
             'material_count' => (int) ($l->material_count ?? 0),
             'opened' => ($l->last_opened_at ?? null) !== null, 'completed' => ($l->completed_at ?? null) !== null, 'bookmarked' => (bool) ($l->bookmarked ?? false),
         ];
     }
 
     /**
-     * Sequential progression: lessons unlock one after another in order.
-     * Accessible by default (first lesson always unlocked); subsequent mandatory lessons
-     * require previous lesson completion (and any required quiz passed if configured).
-     * Content editors and active teachers are never locked.
+     * Lesson access control:
+     * - Content editors and active teachers of the subject are never locked.
+     * - Individually locked lessons (`is_locked = true`) are always locked for students.
+     * - Sequential progression (active unless `sequential = 0`) locks subsequent lessons
+     *   until previous mandatory lessons (and any required quiz) are completed.
      */
     private static function lockedIds(object $s, array $lessons, bool $edit, ?int $userId = null): array
     {
         if ($edit) return [];
-        // Sequential unlocking is active by default (unless explicitly disabled as 0)
-        if (isset($s->sequential) && ! (bool) $s->sequential) return [];
+        $sequential = ! isset($s->sequential) || (bool) $s->sequential;
         $locked = [];
         $prevDone = true;
         foreach ($lessons as $l) {
             if ($l->status !== 'published') continue;
-            if (! $prevDone) $locked[(int) $l->id] = true;
+            $explicitlyLocked = ! empty($l->is_locked);
+            if ($explicitlyLocked || ($sequential && ! $prevDone)) {
+                $locked[(int) $l->id] = true;
+            }
             $isMandatory = ! isset($l->is_mandatory) || (bool) $l->is_mandatory;
-            if ($isMandatory) {
+            if ($sequential && $isMandatory) {
                 $contentDone = ($l->completed_at !== null);
                 $quizDone = true;
                 if (! empty($l->requires_quiz) && $userId) {
@@ -751,11 +771,11 @@ final class EduLearning
                         $quizDone = DB::table('edu_quiz_attempts')
                             ->whereIn('quiz_id', $quizIds)
                             ->where('user_id', $userId)
-                            ->where('status', 'submitted')
+                            ->whereIn('status', ['submitted', 'graded', 'pending_grading'])
                             ->exists();
                     }
                 }
-                $prevDone = $prevDone && ($contentDone && $quizDone);
+                $prevDone = $prevDone && ! $explicitlyLocked && ($contentDone && $quizDone);
             }
         }
         return $locked;
@@ -838,7 +858,10 @@ final class EduLearning
         $pos = array_search($id, $ids, true);
         if ($pos === false && ! $edit) throw ApiError::notFound('LESSON_NOT_FOUND', 'Lesson not found');
         $locked = self::lockedIds($s, $order, $edit, $auth->id);
-        if (isset($locked[$id])) throw ApiError::conflict('LESSON_LOCKED', 'Complete the previous lesson first');
+        if (isset($locked[$id])) {
+            $msg = ! empty($l->is_locked) ? 'This lesson is locked by an administrator' : 'Complete the previous lesson first';
+            throw ApiError::conflict('LESSON_LOCKED', $msg);
+        }
         if ($pos !== false && $l->status === 'published') {
             DB::table('edu_lesson_progress')->upsert([['user_id' => $auth->id, 'lesson_id' => $id, 'last_opened_at' => Dates::sql(Dates::now())]], ['user_id', 'lesson_id'], ['last_opened_at']);
         }
@@ -1067,10 +1090,12 @@ final class EduLearning
                 return $s->visibility === 'members' || in_array((int) $s->id, $studying, true) || self::canEditSubject($auth, (int) $s->id);
             })->values()->all();
 
-        // 3. Courses
+        // 3. Courses (scoped to enrolled/teaching for non-editors)
         $cNameCol = Schema::hasColumn('edu_courses', 'name') ? 'c.name' : 'c.title';
+        $myCourseIds = $isEditor ? [] : array_merge(Edu::myCourseIds($auth->id), Edu::myTeachingCourseIds($auth->id));
         $courses = DB::table('edu_courses as c')
             ->leftJoin('edu_classes as cl', 'cl.id', '=', 'c.class_id')
+            ->when(! $isEditor, fn ($q) => $q->whereIn('c.id', $myCourseIds ?: [0]))
             ->where(fn ($w) => $w->where(DB::raw($cNameCol), 'like', $like)->orWhere('c.code', 'like', $like)->orWhere('c.description', 'like', $like))
             ->limit(15)
             ->get(['c.id', DB::raw("{$cNameCol} as title"), 'c.code', 'c.description', 'c.class_id', 'cl.name as class_name'])->all();
@@ -1114,12 +1139,21 @@ final class EduLearning
         $materials = DB::table('edu_lesson_materials as m')
             ->join('edu_lessons as l', 'l.id', '=', 'm.lesson_id')
             ->join('edu_subjects as s', 's.id', '=', 'l.subject_id')
+            ->when(! $isEditor, fn ($q) => $q->where('l.status', 'published')->where('s.status', 'published'))
             ->where(fn ($w) => $w->where('m.title', 'like', $like)->orWhere('m.original_name', 'like', $like))
             ->limit(20)
             ->get(['m.id', 'm.title', 'm.kind', 'm.mime', 'l.id as lesson_id', 'l.title as lesson_title', 's.id as subject_id', 's.name as subject_name'])
             ->filter(function ($m) use ($auth, $studying, $isEditor) {
                 if ($isEditor) return true;
-                return in_array((int) $m->subject_id, $studying, true) || self::canEditSubject($auth, (int) $m->subject_id);
+                if (! in_array((int) $m->subject_id, $studying, true) && ! self::canEditSubject($auth, (int) $m->subject_id)) {
+                    return false;
+                }
+                $editSub = self::canEditSubject($auth, (int) $m->subject_id);
+                if ($editSub) return true;
+                $subj = DB::table('edu_subjects')->where('id', (int) $m->subject_id)->first();
+                if (! $subj) return false;
+                $locked = self::lockedIds($subj, self::lessonRows($auth->id, (int) $m->subject_id, false), false, $auth->id);
+                return ! isset($locked[(int) $m->lesson_id]);
             })->values()->all();
 
         // 7. Published Seleda Magazines
@@ -1140,36 +1174,43 @@ final class EduLearning
         // 8. Books / Items
         $books = [];
         if (Schema::hasTable('books')) {
-            $booksQ = DB::table('books')->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('author', 'like', $like)->orWhere('code', 'like', $like));
-            $books = $booksQ->limit(15)->get(['id', 'title', 'author', 'code'])->all();
+            $booksQ = DB::table('books')->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('author', 'like', $like)->orWhere('code', 'like', $like));
+            $books = $booksQ->limit(15)->get(['id', DB::raw('name as title'), 'author', 'code'])->all();
         }
         if (empty($books) && Schema::hasTable('items')) {
             $itemsQ = DB::table('items')->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('author', 'like', $like)->orWhere('code', 'like', $like));
             $books = $itemsQ->limit(15)->get(['id', DB::raw('name as title'), 'author', 'code'])->all();
         }
 
-        // 9. Classes
+        // 9. Classes (scoped to enrolled/open for non-editors)
         $classes = [];
         if (Schema::hasTable('edu_classes')) {
+            $myClassIds = $isEditor ? [] : DB::table('edu_enrollments')->where('user_id', $auth->id)->where('status', 'active')->pluck('class_id')->all();
             $classes = DB::table('edu_classes')
+                ->when(! $isEditor, fn ($q) => $q->where(fn ($w) => $w->whereIn('id', $myClassIds ?: [0])->orWhere('status', 'open')))
                 ->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('term', 'like', $like))
                 ->limit(15)->get(['id', 'name', 'term', 'status'])->all();
         }
 
-        // 10. Assignments
+        // 10. Assignments (scoped to enrolled/teaching courses for non-editors)
         $assignments = [];
         if (Schema::hasTable('edu_assignments')) {
             $assignQ = DB::table('edu_assignments');
-            if (! $isEditor) $assignQ->where('status', 'published');
+            if (! $isEditor) {
+                $assignQ->where('status', 'published')->whereIn('course_id', $myCourseIds ?: [0]);
+            }
             $assignments = $assignQ->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('instructions', 'like', $like))
                 ->limit(15)->get(['id', 'title', 'instructions', 'status'])->all();
         }
 
-        // 11. Quizzes
+        // 11. Quizzes (scoped to enrolled/teaching courses or standalone/magazine for non-editors)
         $quizzes = [];
         if (Schema::hasTable('edu_quizzes')) {
             $quizQ = DB::table('edu_quizzes');
-            if (! $isEditor) $quizQ->where('status', 'published');
+            if (! $isEditor) {
+                $quizQ->where('status', 'published')
+                    ->where(fn ($w) => $w->whereNull('course_id')->orWhereIn('course_id', $myCourseIds ?: [0]));
+            }
             $quizzes = $quizQ->where(fn ($w) => $w->where('title', 'like', $like)->orWhere('instructions', 'like', $like))
                 ->limit(15)->get(['id', 'title', 'instructions', 'status'])->all();
         }
@@ -1201,6 +1242,11 @@ final class EduLearning
             $edit = self::canEditSubject($auth, (int) $s->id);
             if (! $edit && ($l->status !== 'published' || $s->status !== 'published')) throw ApiError::notFound('MATERIAL_NOT_FOUND', 'Material not found');
             if (! self::canOpen($auth, $s)) throw ApiError::forbidden('NOT_ENROLLED', 'This lesson is for the students of this subject');
+            $order = self::lessonRows($auth->id, (int) $s->id, $edit);
+            $locked = self::lockedIds($s, $order, $edit, $auth->id);
+            if (isset($locked[(int) $l->id])) {
+                throw ApiError::forbidden('LESSON_LOCKED', 'This lesson is locked. Complete the previous lesson or wait for your instructor to unlock it.');
+            }
         } else {
             $edit = self::isEditor($auth);
             if (! empty($m->subject_id)) {
@@ -1211,7 +1257,7 @@ final class EduLearning
             if (! $edit) {
                 if (! empty($m->grade)) {
                     $assignedGrades = self::studentAssignedGrades($auth->id);
-                    if (! empty($assignedGrades) && ! in_array((int) $m->grade, $assignedGrades, true)) {
+                    if (empty($assignedGrades) || ! in_array((int) $m->grade, $assignedGrades, true)) {
                         throw ApiError::forbidden('GRADE_ACCESS_DENIED', 'You are not enrolled in Grade ' . $m->grade);
                     }
                 }
@@ -1431,12 +1477,37 @@ final class EduLearning
         return self::lessonDetail($actx['auth'], $id);
     }
 
+    public static function setLessonLock(array $actx, int $id, bool $locked): array
+    {
+        $l = self::lesson($id);
+        self::assertEditSubject($actx['auth'], (int) $l->subject_id);
+        $patch = [
+            'is_locked' => $locked ? 1 : 0,
+            'locked_by' => $locked ? $actx['auth']->id : null,
+            'locked_at' => $locked ? Dates::sql(Dates::now()) : null,
+            'updated_by' => $actx['auth']->id,
+        ];
+        DB::table('edu_lessons')->where('id', $id)->update($patch);
+        Audit::log($actx, Audit::EDU_UPDATE, 'edu_lesson', $id, [
+            'action' => $locked ? 'lesson_locked' : 'lesson_unlocked',
+            'is_locked' => $locked,
+            'subject_id' => (int) $l->subject_id,
+        ]);
+        return self::lessonDetail($actx['auth'], $id);
+    }
+
     public static function updateLesson(array $actx, int $id, array $in): array
     {
         $l = self::lesson($id);
         self::assertEditSubject($actx['auth'], (int) $l->subject_id);
         if (array_key_exists('unit_id', $in)) self::assertUnitOf($in['unit_id'], (int) $l->subject_id);
-        $patch = self::only($in, self::LESSON_FIELDS);
+        $patch = self::only($in, array_merge(self::LESSON_FIELDS, ['is_locked']));
+        if (array_key_exists('is_locked', $patch)) {
+            $isLocked = (bool) $patch['is_locked'];
+            $patch['is_locked'] = $isLocked ? 1 : 0;
+            $patch['locked_by'] = $isLocked ? $actx['auth']->id : null;
+            $patch['locked_at'] = $isLocked ? Dates::sql(Dates::now()) : null;
+        }
         $publishing = ($patch['status'] ?? null) === 'published' && $l->status !== 'published';
         if ($publishing && ! $l->published_at) $patch['published_at'] = Dates::sql(Dates::now());
         if ($patch) DB::table('edu_lessons')->where('id', $id)->update($patch + ['updated_by' => $actx['auth']->id]);
@@ -1684,7 +1755,6 @@ final class EduLearning
             });
         }
 
-        // Authorization check: if not editor, only show materials from subjects the user can open
         if (! self::isEditor($auth)) {
             $studying = self::studyingSubjectIds($auth->id);
             $teaching = self::teachingSubjectIds($auth->id);
@@ -1693,9 +1763,32 @@ final class EduLearning
                 $w->whereIn('s.id', $allowed ?: [0])
                   ->orWhereIn('m.subject_id', $allowed ?: [0]);
             });
+            $q->where(function ($w) {
+                $w->whereNull('m.lesson_id')
+                  ->orWhere(function ($lw) {
+                      $lw->where('l.status', 'published')->where('s.status', 'published');
+                  });
+            });
         }
 
-        return $q->orderByDesc('m.id')->limit(200)->get()->map(fn ($row) => [
+        $rows = $q->orderByDesc('m.id')->limit(200)->get();
+        $isEditor = self::isEditor($auth);
+        $lockedBySubject = [];
+        if (! $isEditor) {
+            foreach ($rows->pluck('subject_id')->filter()->unique() as $sid) {
+                $sid = (int) $sid;
+                $subj = DB::table('edu_subjects')->where('id', $sid)->first();
+                if ($subj) {
+                    $editSub = self::canEditSubject($auth, $sid);
+                    $lockedBySubject[$sid] = self::lockedIds($subj, self::lessonRows($auth->id, $sid, $editSub), $editSub, $auth->id);
+                }
+            }
+        }
+
+        return $rows->filter(function ($row) use ($isEditor, $lockedBySubject) {
+            if ($isEditor || ! $row->lesson_id || ! $row->subject_id) return true;
+            return ! isset($lockedBySubject[(int) $row->subject_id][(int) $row->lesson_id]);
+        })->values()->map(fn ($row) => [
             'id' => (int) $row->id,
             'lesson_id' => $row->lesson_id ? (int) $row->lesson_id : null,
             'lesson_title' => $row->lesson_title ?? null,

@@ -16,6 +16,7 @@ import '../../../widgets/typed_picker.dart';
 import '../../admin/library_admin.dart' show libraryCategoriesProvider, openLibraryCategoriesConfig;
 import '../../library/book_cover.dart';
 import '../../library/physical_book_editor_sheet.dart';
+import '../../guidance/contextual_help_sheet.dart';
 import '../learn/digital_book_editor_sheet.dart';
 
 /// Dedicated Education Book Catalog Administration Workspace.
@@ -170,6 +171,7 @@ class _EduBookCatalogScreenState extends ConsumerState<EduBookCatalogScreen> {
           style: context.serif(18, weight: FontWeight.w700),
         ),
         actions: [
+          const ContextualHelpButton(screenRoute: '/edu/admin/catalog'),
           IconButton(
             tooltip: l.isEn ? 'Manage Categories' : 'የመጽሐፍ ምድቦች',
             icon: const Icon(Icons.collections_bookmark_outlined),

@@ -1,0 +1,166 @@
+Screenshot ID,Screenshot filename,Module,Page name,Amharic slide number,English slide number,Capture status,Verification status
+HUB-001,02_HOME_DASHBOARD/HUB-001_main_hub_dashboard.png,Home Dashboard,Main Hub Dashboard,6,6,Captured,Verified
+HUB-003,02_HOME_DASHBOARD/HUB-003_superadmin_hub.png,Home Dashboard,Super Admin Hub Dashboard,6,6,Captured,Verified
+HUB-002,02_HOME_DASHBOARD/HUB-002_navigation_drawer.png,Home Dashboard,Global Navigation Drawer,7,7,Captured,Verified
+HUB-004,02_HOME_DASHBOARD/HUB-004_superadmin_drawer.png,Home Dashboard,Super Admin Navigation Drawer,7,7,Captured,Verified
+MEZ-001,06_MEZMUR/MEZ-001_mezmur_home.png,Mezmur,Mezmur Home,9,9,Captured,Verified
+MEZ-001b,06_MEZMUR/MEZ-001b_mezmur_home_scrolled.png,Mezmur,Mezmur Home (Scrolled),9,9,Captured,Verified
+MEZ-002,06_MEZMUR/MEZ-002_mezmur_search.png,Mezmur,Mezmur Search,9,9,Captured,Verified
+MEZ-003,06_MEZMUR/MEZ-003_mezmur_categories.png,Mezmur,Mezmur Categories,10,10,Captured,Verified
+MEZ-004,06_MEZMUR/MEZ-004_mezmur_category_detail.png,Mezmur,Mezmur Category Detail,10,10,Captured,Verified
+MEZ-005,06_MEZMUR/MEZ-005_mezmur_detail_lyrics.png,Mezmur,Mezmur Detail & Player Controls,11,11,Captured,Verified
+MEZ-005b,06_MEZMUR/MEZ-005b_mezmur_detail_scrolled.png,Mezmur,Mezmur Detail (Playing),11,11,Captured,Verified
+MEZ-012,06_MEZMUR/MEZ-012_mezmur_lyrics_expanded.png,Mezmur,Mezmur Lyrics Expanded,11,11,Captured,Verified
+PLY-001,07_AUDIO_PLAYER/PLY-001_audio_player.png,Audio Player,Now Playing Full-Screen Player,12,12,Captured,Verified
+MEZ-006,06_MEZMUR/MEZ-006_mezmur_library_favorites.png,Mezmur,My Library - Favorites,12,12,Captured,Verified
+MEZ-007,06_MEZMUR/MEZ-007_mezmur_library_downloads.png,Mezmur,My Library - Downloads,12,12,Captured,Verified
+MEZ-008,06_MEZMUR/MEZ-008_categories_admin.png,Mezmur Admin,Categories Admin,13,13,Captured,Verified
+MEZ-009,06_MEZMUR/MEZ-009_mezmurs_admin.png,Mezmur Admin,Mezmurs Catalog Admin,13,13,Captured,Verified
+MEZ-011,06_MEZMUR/MEZ-011_mezmur_editor.png,Mezmur Admin,Mezmur Editor,14,14,Captured,Verified
+MEZ-010,06_MEZMUR/MEZ-010_bulk_import_admin.png,Mezmur Admin,Bulk Import Admin,14,14,Captured,Verified
+EDU-001,08_EDUCATION/EDU-001_education_home.png,Education,Education Home,16,16,Captured,Verified
+EDU-001b,08_EDUCATION/EDU-001b_education_home_scrolled.png,Education,Education Home (Scrolled),16,16,Captured,Verified
+EDU-002,08_EDUCATION/EDU-002_education_search.png,Education,Education Search,16,16,Captured,Verified
+EDU-003,08_EDUCATION/EDU-003_education_classes.png,Education,Education Classes,17,17,Captured,Verified
+EDU-016,08_EDUCATION/EDU-016_education_learn_catalog.png,Education,Education Learn Catalog,17,17,Captured,Verified
+EDU-017,08_EDUCATION/EDU-017_edu_register_form.png,Education,Class Registration Form,17,17,Captured,Verified
+EDU-004,08_EDUCATION/EDU-004_education_library.png,Education,Education Library,18,18,Captured,Verified
+EDU-005,08_EDUCATION/EDU-005_my_borrowed_books.png,Education,My Borrowed Books,18,18,Captured,Verified
+EDU-007,08_EDUCATION/EDU-007_seleda_magazines.png,Education,Seleda Magazine List,19,19,Captured,Verified
+EDU-018,08_EDUCATION/EDU-018_magazine_detail.png,Education,Seleda Magazine Detail,19,19,Captured,Verified
+EDU-008,08_EDUCATION/EDU-008_education_assignments.png,Education,Education Assignments,20,20,Student/Teacher tabs; Status filter chips; Empty state,Captured
+EDU-009,08_EDUCATION/EDU-009_education_announcements.png,Education,Education Announcements,20,20,Captured,Verified
+EDU-006,08_EDUCATION/EDU-006_education_progress.png,Education,Education Progress,21,21,Captured,Verified
+EDU-013,08_EDUCATION/EDU-013_my_scores.png,Education,My Scores & Activity,21,21,Captured,Verified
+EDU-010,08_EDUCATION/EDU-010_report_card.png,Education,Student Report Card,22,22,Captured,Verified
+EDU-011,08_EDUCATION/EDU-011_certificates.png,Education,Certificates,22,22,Captured,Verified
+EDU-012,08_EDUCATION/EDU-012_retakes.png,Education,Retake Exams,22,22,Captured,Verified
+EDU-014,08_EDUCATION/EDU-014_student_services.png,Education,Student Services & Complaints,23,23,Captured,Verified
+EDU-015,08_EDUCATION/EDU-015_teacher_course_detail.png,Education,Teacher Course Detail,23,23,Captured,Verified
+EADM-001,08_EDUCATION_ADMIN/EADM-001_edu_admin_panel.png,Education Admin,Education Admin Panel,25,25,Captured,Verified
+EADM-001b,08_EDUCATION_ADMIN/EADM-001b_edu_admin_panel_scrolled.png,Education Admin,Education Admin Panel (Scrolled),25,25,Captured,Verified
+EADM-002,08_EDUCATION_ADMIN/EADM-002_edu_courses.png,Education Admin,Courses Management,26,26,Captured,Verified
+EADM-003,08_EDUCATION_ADMIN/EADM-003_edu_manage_classes.png,Education Admin,Manage Classes & Academic Years,26,26,Captured,Verified
+EADM-006,08_EDUCATION_ADMIN/EADM-006_edu_registrations.png,Education Admin,Registration Desk,26,26,Captured,Verified
+EADM-004,08_EDUCATION_ADMIN/EADM-004_edu_content_admin.png,Education Admin,Learning Content Admin,27,27,Captured,Verified
+EADM-005,08_EDUCATION_ADMIN/EADM-005_edu_materials_admin.png,Education Admin,Learning Materials Admin,27,27,Captured,Verified
+EADM-018,08_EDUCATION_ADMIN/EADM-018_edu_subject_form.png,Education Admin,Create Subject Form,28,28,Captured,Verified
+EADM-019,08_EDUCATION_ADMIN/EADM-019_edu_unit_editor.png,Education Admin,Create Unit Editor,28,28,Captured,Verified
+EADM-020,08_EDUCATION_ADMIN/EADM-020_edu_lesson_editor.png,Education Admin,Create Lesson Editor,28,28,Captured,Verified
+EADM-021,08_EDUCATION_ADMIN/EADM-021_edu_class_editor.png,Education Admin,Class Editor,29,29,Captured,Verified
+EADM-022,08_EDUCATION_ADMIN/EADM-022_edu_subject_editor.png,Education Admin,Subject Editor & Units,29,29,Captured,Verified
+EADM-009,08_EDUCATION_ADMIN/EADM-009_edu_admin_grades.png,Education Admin,Canonical Grades Admin,30,30,Captured,Verified
+EADM-013,08_EDUCATION_ADMIN/EADM-013_edu_progression_settings.png,Education Admin,Progression Settings,30,30,Captured,Verified
+EADM-014,08_EDUCATION_ADMIN/EADM-014_edu_academic_calendar.png,Education Admin,Academic Calendar Admin,30,30,Captured,Verified
+EADM-007,08_EDUCATION_ADMIN/EADM-007_edu_attendance_dashboard.png,Education Admin,Education Attendance Dashboard,31,31,Captured,Verified
+EADM-008,08_EDUCATION_ADMIN/EADM-008_edu_scores_admin.png,Education Admin,Scores & Activity Admin,31,31,Captured,Verified
+EADM-015,08_EDUCATION_ADMIN/EADM-015_edu_review_queue.png,Education Admin,Marks & Complaint Review Queue,31,31,Captured,Verified
+EADM-011,08_EDUCATION_ADMIN/EADM-011_edu_quizzes_admin.png,Education Admin,Quizzes & Assessments Admin,32,32,Captured,Verified
+EADM-012,08_EDUCATION_ADMIN/EADM-012_edu_magazines_admin.png,Education Admin,Seleda Magazines Admin,32,32,Captured,Verified
+EADM-010,08_EDUCATION_ADMIN/EADM-010_edu_book_catalog.png,Education Admin,Book Catalog Admin,33,33,Captured,Verified
+EADM-023,08_EDUCATION_ADMIN/EADM-023_digital_book_editor.png,Education Admin,Digital Book Editor Sheet,33,33,Captured,Verified
+EADM-027,08_EDUCATION_ADMIN/EADM-027_physical_book_editor.png,Education Admin,Physical Book Editor Sheet,33,33,Captured,Verified
+EADM-016,08_EDUCATION_ADMIN/EADM-016_library_requests_admin.png,Education Admin,Library Borrow Requests Admin,34,34,Captured,Verified
+EADM-017,08_EDUCATION_ADMIN/EADM-017_library_circulation.png,Education Admin,Library Circulation Desk,34,34,Captured,Verified
+EADM-024,08_EDUCATION_ADMIN/EADM-024_circulation_active_loans.png,Education Admin,Library Circulation - Active Loans,35,35,Captured,Verified
+EADM-025,08_EDUCATION_ADMIN/EADM-025_circulation_copies.png,Education Admin,Library Circulation - Copies,35,35,Captured,Verified
+EADM-026,08_EDUCATION_ADMIN/EADM-026_circulation_overdue.png,Education Admin,Library Circulation - Overdue,35,35,Captured,Verified
+ATT-001,09_ATTENDANCE/ATT-001_attendance_calendar.png,Attendance,My Attendance Calendar,37,37,Captured,Verified
+ATT-002,09_ATTENDANCE/ATT-002_admin_attendance_management.png,Attendance Admin,Attendance Management,38,38,Captured,Verified
+ATT-007,09_ATTENDANCE/ATT-007_admin_attendance_month_details.png,Attendance Admin,Attendance Month Details,38,38,Captured,Verified
+ATT-008,09_ATTENDANCE/ATT-008_take_attendance_home.png,Attendance Admin,Take Attendance Program Picker,38,38,Captured,Verified
+ATT-003,09_ATTENDANCE/ATT-003_admin_permission_requests.png,Attendance Admin,Permission Requests Admin,39,39,Captured,Verified
+ATT-004,09_ATTENDANCE/ATT-004_admin_attendance_corrections.png,Attendance Admin,Attendance Corrections,39,39,Captured,Verified
+ATT-005,09_ATTENDANCE/ATT-005_admin_attendance_rules.png,Attendance Admin,Attendance Signature Policy,40,40,Captured,Verified
+ATT-006,09_ATTENDANCE/ATT-006_admin_attendance_conflicts.png,Attendance Admin,Attendance Conflicts,40,40,Captured,Verified
+PRG-001,10_PROGRAMS_AND_CONFERENCES/PRG-001_programs_list.png,Programs & Conferences,Programs List,42,42,Captured,Verified
+PRG-007,10_PROGRAMS_AND_CONFERENCES/PRG-007_programs_past.png,Programs & Conferences,Programs List - Past Tab,42,42,Captured,Verified
+PRG-008,10_PROGRAMS_AND_CONFERENCES/PRG-008_programs_mine.png,Programs & Conferences,Programs List - Mine Tab,42,42,Captured,Verified
+PRG-002,10_PROGRAMS_AND_CONFERENCES/PRG-002_unified_calendar.png,Programs & Conferences,Unified Ethiopian Calendar,43,43,Captured,Verified
+PRG-006,10_PROGRAMS_AND_CONFERENCES/PRG-006_program_detail.png,Programs & Conferences,Program Detail,43,43,Captured,Verified
+PRG-003,10_PROGRAMS_AND_CONFERENCES/PRG-003_program_categories_admin.png,Programs Admin,Program Categories Admin,44,44,Captured,Verified
+PRG-004,10_PROGRAMS_AND_CONFERENCES/PRG-004_programs_admin.png,Programs Admin,Programs Admin,44,44,Captured,Verified
+PRG-005,10_PROGRAMS_AND_CONFERENCES/PRG-005_program_editor.png,Programs Admin,Program Editor,44,44,Captured,Verified
+WED-001,11_WEDDING_MEZMUR/WED-001_weddings_admin.png,Wedding & Choir Admin,Other Mezmur Services (Weddings),46,46,Captured,Verified
+WED-002,11_WEDDING_MEZMUR/WED-002_wedding_editor.png,Wedding & Choir Admin,Create Wedding Service,46,46,Captured,Verified
+COM-001,12_COMMUNICATION/COM-001_chat_list.png,Communication,Department Chat List,48,48,Captured,Verified
+COM-002,12_COMMUNICATION/COM-002_department_chat.png,Communication,Department Chat Room,48,48,Captured,Verified
+COM-003,12_COMMUNICATION/COM-003_admin_chat_list.png,Communication Admin,Admin Chat Supervision,48,48,Captured,Verified
+NTF-001,13_NOTIFICATIONS/NTF-001_notifications_list.png,Notifications,Notifications List,50,50,Captured,Verified
+NTF-002,13_NOTIFICATIONS/NTF-002_admin_send_notification.png,Notifications Admin,Send Notification,51,51,Captured,Verified
+NTF-004,13_NOTIFICATIONS/NTF-004_notification_history.png,Notifications Admin,Notification Broadcast History,51,51,Captured,Verified
+NTF-003,13_NOTIFICATIONS/NTF-003_admin_notification_health.png,Notifications Admin,Notification Health,51,51,Captured,Verified
+FIN-001,14_FINANCE_AND_PROPERTY/FIN-001_my_payments.png,Finance & Property,My Monthly Payments & Receipts,53,53,Captured,Verified
+FIN-002,14_FINANCE_AND_PROPERTY/FIN-002_my_borrowings.png,Finance & Property,My Borrowed Items,53,53,Captured,Verified
+FIN-003,14_FINANCE_AND_PROPERTY/FIN-003_admin_contributions.png,Finance Admin,Monthly Contributions Analytics,54,54,Captured,Verified
+FIN-006,14_FINANCE_AND_PROPERTY/FIN-006_contributions_month_details.png,Finance Admin,Contributions Month Details,54,54,Captured,Verified
+FIN-004,14_FINANCE_AND_PROPERTY/FIN-004_admin_receipt_review.png,Finance Admin,Receipt Review Queue,55,55,Captured,Verified
+FIN-005,14_FINANCE_AND_PROPERTY/FIN-005_admin_fines.png,Finance Admin,Fines Admin,55,55,Captured,Verified
+INV-001,15_INVENTORY/INV-001_inventory_dashboard.png,Inventory,General Items & Inventory Dashboard,57,57,Captured,Verified
+INV-002,15_INVENTORY/INV-002_items_admin.png,Inventory,Items Catalog Admin,57,57,Captured,Verified
+INV-010,15_INVENTORY/INV-010_item_editor_sheet.png,Inventory,New Item Editor Sheet,58,58,Captured,Verified
+INV-011,15_INVENTORY/INV-011_item_categories_sheet.png,Inventory,Item Categories Config Sheet,58,58,Captured,Verified
+INV-003,15_INVENTORY/INV-003_tracked_assets.png,Inventory,Tracked Assets,59,59,Captured,Verified
+INV-004,15_INVENTORY/INV-004_stock_movements.png,Inventory,Stock Movements Ledger,59,59,Captured,Verified
+INV-005,15_INVENTORY/INV-005_borrowings_admin.png,Inventory,Borrowings Admin,60,60,Captured,Verified
+INV-006,15_INVENTORY/INV-006_issue_borrowing.png,Inventory,Issue Borrowing Form,60,60,Captured,Verified
+INV-007,15_INVENTORY/INV-007_bulk_borrowing.png,Inventory,Bulk Borrowing Form,60,60,Captured,Verified
+INV-008,15_INVENTORY/INV-008_property_requests.png,Inventory,Property Requests,61,61,Captured,Verified
+INV-009,15_INVENTORY/INV-009_direct_borrowing_policy.png,Inventory,Direct Borrowing Policy,61,61,Captured,Verified
+RPT-001,16_REPORTS_AND_EXPORTS/RPT-001_reports_screen.png,Reports & Exports,Reports Dashboard,63,63,Captured,Verified
+RPT-004,16_REPORTS_AND_EXPORTS/RPT-004_reports_mezmur_usage.png,Reports & Exports,Reports - Mezmur Usage,63,63,Captured,Verified
+RPT-005,16_REPORTS_AND_EXPORTS/RPT-005_reports_attendance.png,Reports & Exports,Reports - Attendance,63,63,Captured,Verified
+RPT-002,16_REPORTS_AND_EXPORTS/RPT-002_audit_logs.png,Reports & Exports,Security Audit Logs,64,64,Captured,Verified
+RPT-003,16_REPORTS_AND_EXPORTS/RPT-003_activity_logs.png,Reports & Exports,System Activity Logs,64,64,Captured,Verified
+RPT-006,16_REPORTS_AND_EXPORTS/RPT-006_report_export_sheet.png,Reports & Exports,Reports Contextual Help (Admin),64,64,Captured,Verified
+ADM-001,17_ADMINISTRATION/ADM-001_admin_home.png,Administration,Admin Panel Home,66,66,Captured,Verified
+ADM-001b,17_ADMINISTRATION/ADM-001b_admin_home_scrolled1.png,Administration,Admin Panel Home (Scrolled 1),66,66,Captured,Verified
+ADM-001c,17_ADMINISTRATION/ADM-001c_admin_home_scrolled2.png,Administration,Admin Panel Home (Scrolled 2),66,66,Captured,Verified
+ADM-002,17_ADMINISTRATION/ADM-002_selections_admin.png,Administration,Holiday Service Selection,67,67,Captured,Verified
+ADM-007,17_ADMINISTRATION/ADM-007_selection_detail.png,Administration,Selection Detail & Formula,67,67,Captured,Verified
+ADM-008,17_ADMINISTRATION/ADM-008_selection_editor.png,Administration,Create Holiday Selection,67,67,Captured,Verified
+ADM-003,17_ADMINISTRATION/ADM-003_ads_admin.png,Administration,Advertisements & Banners Admin,68,68,Captured,Verified
+ADM-005,17_ADMINISTRATION/ADM-005_guidance_admin.png,Administration,In-App Guidance Admin,68,68,Captured,Verified
+ADM-004,17_ADMINISTRATION/ADM-004_pages_admin.png,Administration,Internal Pages Admin,69,69,Captured,Verified
+ADM-006,17_ADMINISTRATION/ADM-006_page_editor.png,Administration,Internal Page Editor,69,69,Captured,Verified
+MEM-001,03_MEMBER_MANAGEMENT/MEM-001_admin_users_list.png,Member Management,Users Directory,71,71,Captured,Verified
+MEM-005,03_MEMBER_MANAGEMENT/MEM-005_member_filters_sheet.png,Member Management,Users Waiting for Approval,71,71,Captured,Verified
+MEM-007,03_MEMBER_MANAGEMENT/MEM-007_member_filters_sheet.png,Member Management,Member Advanced Filters Sheet,71,71,Captured,Verified
+MEM-006,03_MEMBER_MANAGEMENT/MEM-006_create_user_form.png,Member Management,Create User Form,72,72,Captured,Verified
+MEM-004,03_MEMBER_MANAGEMENT/MEM-004_admin_change_requests.png,Member Management,Profile Change Requests,72,72,Captured,Verified
+MEM-002,03_MEMBER_MANAGEMENT/MEM-002_admin_member_id_format.png,Member Management,Member ID Format Config,73,73,Captured,Verified
+MEM-003,03_MEMBER_MANAGEMENT/MEM-003_admin_member_groups.png,Member Management,Member Groups Config,73,73,Captured,Verified
+DEP-001,04_DEPARTMENTS/DEP-001_admin_departments.png,Departments,Departments Directory,75,75,Captured,Verified
+DEP-002,04_DEPARTMENTS/DEP-002_department_members.png,Departments,Department Members & Leader,75,75,Captured,Verified
+DEP-003,04_DEPARTMENTS/DEP-003_department_admins.png,Departments,Department Admins,76,76,Captured,Verified
+DEP-004,04_DEPARTMENTS/DEP-004_department_participation.png,Departments,Department Participation,76,76,Captured,Verified
+ROL-001,05_ROLES_AND_PERMISSIONS/ROL-001_admins_list.png,Roles & Permissions,Administrators List,77,77,Captured,Verified
+ROL-003,05_ROLES_AND_PERMISSIONS/ROL-003_admin_editor.png,Roles & Permissions,Admin Account Editor,77,77,Captured,Verified
+ROL-002,05_ROLES_AND_PERMISSIONS/ROL-002_roles_matrix.png,Roles & Permissions,Roles & Permissions Matrix,78,78,Captured,Verified
+ROL-004,05_ROLES_AND_PERMISSIONS/ROL-004_new_role_dialog.png,Roles & Permissions,Role Permissions Editor,78,78,Captured,Verified
+SET-001,18_SETTINGS/SET-001_settings_main.png,Settings,Settings Main,80,80,Captured,Verified
+SET-001b,18_SETTINGS/SET-001b_settings_main_scrolled.png,Settings,Settings Main (Scrolled),80,80,Captured,Verified
+SET-007,18_SETTINGS/SET-007_settings_english_superadmin.png,Settings,Settings Main (English Super Admin),80,80,Captured,Verified
+SET-002,18_SETTINGS/SET-002_notification_settings.png,Settings,Notification Settings,81,81,Captured,Verified
+SET-003,18_SETTINGS/SET-003_download_settings.png,Settings,Download Settings,81,81,Captured,Verified
+SET-004,18_SETTINGS/SET-004_preferred_categories.png,Settings,Preferred Mezmur Categories,81,81,Captured,Verified
+SET-005,18_SETTINGS/SET-005_reminders_management.png,Settings,Reminders Management,82,82,Captured,Verified
+SET-006,18_SETTINGS/SET-006_about_app.png,Settings,About App,82,82,Captured,Verified
+ACC-001,N/A (Blocked by FLAG_SECURE),Profile & Account,My Data & Member QR Card,83,83,Blocked (FLAG_SECURE),Verified Block
+ACC-002,N/A (Blocked by FLAG_SECURE),Profile & Account,Profile Edit,83,83,Blocked (FLAG_SECURE),Verified Block
+ACC-003,19_PROFILE_AND_ACCOUNT/ACC-003_change_password.png,Profile & Account,Change PIN,84,84,Captured,Verified
+ACC-004,19_PROFILE_AND_ACCOUNT/ACC-004_active_sessions.png,Profile & Account,Active Login Sessions,84,84,Captured,Verified
+HLP-001,20_OTHER_FEATURES/HLP-001_contextual_help_hub.png,Other Features,Contextual Help Sheet,86,86,Captured,Verified
+HLP-002,20_OTHER_FEATURES/HLP-002_guidance_center.png,Other Features,In-App Guidance Center,86,86,Captured,Verified
+HLP-003,20_OTHER_FEATURES/HLP-003_report_problem.png,Other Features,Report a Problem,86,86,Captured,Verified
+OTH-001,20_OTHER_FEATURES/OTH-001_projects_home.png,Other Features,Projects Home,87,87,Captured,Verified
+OTH-004,20_OTHER_FEATURES/OTH-004_department_projects.png,Projects,Department Projects List,87,87,Captured,Verified
+OTH-002,20_OTHER_FEATURES/OTH-002_projects_my_tasks.png,Other Features,My Project Tasks,88,88,Captured,Verified
+OTH-003,20_OTHER_FEATURES/OTH-003_project_approvals.png,Projects,Project Expense Approvals,88,88,Captured,Verified
+SNK-001,20_OTHER_FEATURES/SNK-001_sinksar_daily.png,Other Features,Daily Sinksar Reader,89,89,Captured,Verified
+SNK-002,20_OTHER_FEATURES/SNK-002_sinksar_daily_scrolled.png,Other Features,Daily Sinksar Reader (Scrolled),89,89,Captured,Verified
+SYS-001,17_ADMINISTRATION/SYS-001_system_settings.png,System Admin,System Settings,91,91,Captured,Verified
+SYS-002,17_ADMINISTRATION/SYS-002_app_releases.png,System Admin,App Releases Management,91,91,Captured,Verified
+SYS-003,17_ADMINISTRATION/SYS-003_diagnostics_admin.png,System Admin,Diagnostic & Error Reports,92,92,Captured,Verified
+SYS-005,17_ADMINISTRATION/SYS-005_diagnostic_report_detail.png,System Admin,Diagnostic Report Detail,92,92,Captured,Verified
+SYS-004,17_ADMINISTRATION/SYS-004_media_migration.png,System Admin,Media Migration & Storage,92,92,Captured,Verified

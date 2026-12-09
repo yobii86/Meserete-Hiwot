@@ -20,6 +20,8 @@ import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
 import '../admin/admin_widgets.dart' show DateTimeField;
 import '../auth/session.dart';
+import '../guidance/contextual_help_sheet.dart';
+import '../guidance/tour_engine.dart';
 import 'book_cover.dart';
 import 'book_detail_screen.dart';
 
@@ -574,6 +576,7 @@ class _LibraryBooksScreenState extends ConsumerState<LibraryBooksScreen> {
 
               // 3. Four Category Shortcuts directly below header
               Padding(
+                key: TourKeys.libraryBooksTabs,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: _buildCategoryShortcuts(context, p, l),
               ),
@@ -647,10 +650,11 @@ class _LibraryBooksScreenState extends ConsumerState<LibraryBooksScreen> {
             ),
           ],
           IconButton(
-            tooltip: l.myBorrowings,
+            tooltip: l.isEn ? 'My Borrowed Books' : 'የተዋስኳቸው መጻሕፍት',
             icon: const Icon(Icons.menu_book_rounded, color: AppColors.goldDark),
             onPressed: () => context.push(widget.borrowingsRoute),
           ),
+          const ContextualHelpButton(screenRoute: '/edu/library'),
         ],
       ),
     );
@@ -2173,8 +2177,8 @@ class _MineState extends ConsumerState<_Mine> {
                 header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   TrackTile(
                     key: const ValueKey('library-my-borrowings'),
-                    title: l.myBorrowings,
-                    subtitle: l.eduBorrowingsSub,
+                    title: l.isEn ? 'My Borrowed Books' : 'የተዋስኳቸው መጻሕፍት',
+                    subtitle: l.isEn ? 'Active loans, requests & borrowing history' : 'የተዋሱ መጻሕፍት፣ ጥያቄዎች እና ታሪክ',
                     leading: const ListThumb(icon: Icons.menu_book_rounded, active: true),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push(widget.borrowingsRoute),

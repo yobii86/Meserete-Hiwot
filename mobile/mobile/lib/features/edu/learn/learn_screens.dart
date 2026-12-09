@@ -16,6 +16,7 @@ import '../../../widgets/dialogs.dart';
 import '../../../widgets/states.dart';
 import '../../admin/edit_mode.dart';
 import '../../guidance/contextual_help_sheet.dart';
+import '../../guidance/tour_engine.dart';
 import 'content_admin.dart' show showEduCategoryEditor, showEduSubjectEditor;
 import 'edu_home.dart' show eduDashboardProvider;
 import '../edu_formatters.dart';
@@ -31,7 +32,23 @@ final eduLessonProvider = FutureProvider.autoDispose.family<Json, int>((ref, id)
 // Learn tab: my subjects, every category, subjects without a category
 // =============================================================================
 class EduLearnScreen extends ConsumerWidget {
-  const EduLearnScreen({super.key});
+  const EduLearnScreen({super.key, this.initialGrade});
+
+  final int? initialGrade;
+
+  bool _matchesGrade(Json subject, int grade) {
+    final grades = subject['grades'];
+    if (grades is List && grades.isNotEmpty) {
+      return grades.any((g) => asIntOr(g) == grade);
+    }
+    final single = asIntOr(subject['grade']);
+    if (single > 0) return single == grade;
+    final from = asIntOr(subject['grade_from']);
+    final to = asIntOr(subject['grade_to']);
+    if (from > 0 && to > 0) return grade >= from && grade <= to;
+    if (from > 0) return grade >= from;
+    return false;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,6 +61,7 @@ class EduLearnScreen extends ConsumerWidget {
 
     return PatternScaffold(
       appBar: AppBar(
+        key: TourKeys.eduLearnHeader,
         automaticallyImplyLeading: false,
         title: Text(l.elTabLearn),
         actions: const [
@@ -106,12 +124,40 @@ class EduLearnScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            if (initialGrade != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  InputChip(
+                    avatar: const Icon(Icons.school_outlined, size: 16),
+                    label: Text(l.isEn ? 'Grade $initialGrade' : 'ክፍል $initialGrade'),
+                    onDeleted: () => context.go('/edu/learn'),
+                  ),
+                ],
+              ),
+            ],
             AsyncView(
               value: ref.watch(_allSubjectsProvider),
               onRetry: () => ref.invalidate(_allSubjectsProvider),
               loading: const SizedBox.shrink(),
               data: (subjects) {
-                final mine = subjects.where((s) => asBool(s['enrolled']) || asIntOr(asJson(s['my_progress'])['completed']) > 0).toList();
+                final filtered = initialGrade == null
+                    ? subjects
+                    : subjects.where((s) => _matchesGrade(s, initialGrade!)).toList();
+                final mine = filtered.where((s) => asBool(s['enrolled']) || asIntOr(asJson(s['my_progress'])['completed']) > 0).toList();
+                if (initialGrade != null) {
+                  if (filtered.isEmpty) {
+                    return EduEmptyCard(
+                      icon: Icons.school_outlined,
+                      message: l.isEn ? 'No subjects found for Grade $initialGrade.' : 'ለክፍል $initialGrade የትምህርት ዓይነቶች አልተገኙም።',
+                    );
+                  }
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SectionHeader(title: l.isEn ? 'Grade $initialGrade Subjects' : 'የክፍል $initialGrade ትምህርቶች'),
+                    for (final s in filtered) SubjectCard(subject: s),
+                  ]);
+                }
                 if (mine.isEmpty) return const SizedBox.shrink();
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   SectionHeader(title: l.elMySubjects),
@@ -119,25 +165,27 @@ class EduLearnScreen extends ConsumerWidget {
                 ]);
               },
             ),
-            SectionHeader(title: l.elCategories),
-            AsyncView(
-              value: ref.watch(eduCategoriesProvider),
-              onRetry: () => ref.invalidate(eduCategoriesProvider),
-              data: (cats) => cats.isEmpty ? EduEmptyCard(icon: Icons.auto_stories_outlined, message: l.elNoCategories) : CategoryGrid(categories: cats),
-            ),
-            AsyncView(
-              value: ref.watch(_allSubjectsProvider),
-              onRetry: () => ref.invalidate(_allSubjectsProvider),
-              loading: const SizedBox.shrink(),
-              data: (subjects) {
-                final loose = subjects.where((s) => s['category_id'] == null).toList();
-                if (loose.isEmpty) return const SizedBox.shrink();
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  SectionHeader(title: l.elOtherSubjects),
-                  for (final s in loose) SubjectCard(subject: s),
-                ]);
-              },
-            ),
+            if (initialGrade == null) ...[
+              SectionHeader(title: l.elCategories),
+              AsyncView(
+                value: ref.watch(eduCategoriesProvider),
+                onRetry: () => ref.invalidate(eduCategoriesProvider),
+                data: (cats) => cats.isEmpty ? EduEmptyCard(icon: Icons.auto_stories_outlined, message: l.elNoCategories) : CategoryGrid(categories: cats),
+              ),
+              AsyncView(
+                value: ref.watch(_allSubjectsProvider),
+                onRetry: () => ref.invalidate(_allSubjectsProvider),
+                loading: const SizedBox.shrink(),
+                data: (subjects) {
+                  final loose = subjects.where((s) => s['category_id'] == null).toList();
+                  if (loose.isEmpty) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    SectionHeader(title: l.elOtherSubjects),
+                    for (final s in loose) SubjectCard(subject: s),
+                  ]);
+                },
+              ),
+            ],
           ],
         ),
       ),

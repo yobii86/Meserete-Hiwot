@@ -27,6 +27,18 @@ final class EduTeachers
         return DB::table('edu_course_teachers')->where(['course_id' => $courseId, 'user_id' => $userId, 'status' => 'active'])->exists();
     }
 
+    /** Active course IDs taught by $userId (alias for Edu::myTeachingCourseIds). */
+    public static function myCourseIds(int $userId): array
+    {
+        return Edu::myTeachingCourseIds($userId);
+    }
+
+    /** Active course IDs taught by $userId (used by EduAssignments/EduAnnouncements). */
+    public static function myActiveCourses(int $userId): array
+    {
+        return Edu::myTeachingCourseIds($userId);
+    }
+
     public static function list(int $courseId): array
     {
         return DB::table('edu_course_teachers as t')->join('users as u', 'u.id', '=', 't.user_id')

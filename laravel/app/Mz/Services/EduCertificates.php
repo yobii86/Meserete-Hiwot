@@ -17,9 +17,14 @@ use Illuminate\Support\Str;
 
 final class EduCertificates
 {
+    private static function canManage(AuthContext $auth): bool
+    {
+        return $auth->isSystem || $auth->can('education.certify') || $auth->can('education.manage');
+    }
+
     private static function checkManage(AuthContext $auth): void
     {
-        if (! $auth->can('education.certify') && ! $auth->can('education.manage') && ! $auth->isAdmin) {
+        if (! self::canManage($auth)) {
             throw ApiError::forbidden('FORBIDDEN', 'Permission education.certify required');
         }
     }
@@ -32,6 +37,10 @@ final class EduCertificates
      */
     public static function eligible(AuthContext $auth, int $courseId, ?int $userId = null): array
     {
+        if (! self::canManage($auth)) {
+            Edu::assertTeachesCourse($auth, $courseId);
+        }
+
         $course = DB::table('edu_courses')->where('id', $courseId)->first();
         if (! $course) throw ApiError::notFound('COURSE_NOT_FOUND', 'Course not found');
 
@@ -285,6 +294,13 @@ final class EduCertificates
 
     public static function list(AuthContext $auth, ?int $courseId = null, ?int $userId = null): array
     {
+        if (! self::canManage($auth)) {
+            if ($userId !== null && (int) $userId !== (int) $auth->id) {
+                throw ApiError::forbidden('FORBIDDEN', 'Permission education.certify required');
+            }
+            $userId = (int) $auth->id;
+        }
+
         $q = DB::table('edu_certificates as c')
             ->join('edu_courses as co', 'co.id', '=', 'c.course_id')
             ->join('users as u', 'u.id', '=', 'c.user_id')
@@ -297,10 +313,13 @@ final class EduCertificates
         return $certs->map(fn ($c) => self::serialize($c))->all();
     }
 
-    public static function renderPdf(int $id): string
+    public static function renderPdf(AuthContext $auth, int $id): string
     {
         $cert = DB::table('edu_certificates')->where('id', $id)->first();
         if (! $cert) throw ApiError::notFound('CERTIFICATE_NOT_FOUND', 'Certificate not found');
+        if ((int) $cert->user_id !== (int) $auth->id && ! self::canManage($auth)) {
+            throw ApiError::forbidden('FORBIDDEN', 'You cannot download another student\'s certificate');
+        }
 
         $snapshot = json_decode((string) $cert->snapshot, true) ?: [];
         $font = str_replace('\\', '/', resource_path('fonts'));

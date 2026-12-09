@@ -1,4 +1,7 @@
 # PRODUCTION DEPLOYMENT & VERIFICATION REPORT
+
+> [!NOTE]
+> **Historical Deployment Record (Reconciled 2026-11-26):** Documents the **November 19, 2026** deployment of `1.5.3+36`. Current source tree is `1.5.3+38` with uncommitted `2026-11-25` changes; live production server state was not re-verified during the 2026-11-26 read-only audit.
 **Project:** Mezmur Zemseretee Hiwot (MH)  
 **Release Version:** 1.5.3 (Build 36)  
 **Deployment Date:** November 19, 2026, 21:45 EAT (18:45 UTC)  

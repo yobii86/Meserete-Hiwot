@@ -116,6 +116,9 @@ final class EduQuizzes
             'results_release_at' => $q->results_release_at ?? null, 'kind' => $q->kind ?? 'quiz',
             'time_limit_minutes' => $q->time_limit_minutes !== null ? (int) $q->time_limit_minutes : null, 'max_attempts' => (int) $q->max_attempts,
             'scoring' => $q->scoring, 'shuffle' => (bool) $q->shuffle, 'review_policy' => $q->review_policy, 'status' => $q->status,
+            'counts_toward_result' => (bool) ($q->counts_toward_result ?? ($q->assessment_id !== null)),
+            'max_score' => isset($q->max_score) && $q->max_score !== null ? Num::n($q->max_score) : null,
+            'weight' => isset($q->weight) && $q->weight !== null ? Num::n($q->weight) : null,
             'availability' => self::availability($q),
             'question_count' => (int) ($q->question_count ?? ($directCount + $drawCount)),
             'total_points' => Num::n($q->total_points ?? ($directPoints + $drawPoints)),
@@ -232,7 +235,7 @@ final class EduQuizzes
         if (! empty($in['opens_at']) && ! empty($in['closes_at']) && Dates::sql($in['closes_at']) <= Dates::sql($in['opens_at'])) throw ApiError::field('closes_at', 'CLOSES_BEFORE_OPENS');
     }
 
-    private const QUIZ_FIELDS = ['lesson_id', 'assessment_id', 'title', 'title_en', 'instructions', 'instructions_en', 'opens_at', 'closes_at', 'time_limit_minutes', 'max_attempts', 'scoring', 'shuffle', 'review_policy', 'status', 'results_release_at', 'kind'];
+    private const QUIZ_FIELDS = ['lesson_id', 'assessment_id', 'title', 'title_en', 'instructions', 'instructions_en', 'opens_at', 'closes_at', 'time_limit_minutes', 'max_attempts', 'scoring', 'shuffle', 'review_policy', 'status', 'results_release_at', 'kind', 'counts_toward_result', 'max_score', 'weight'];
 
     public static function canManageQuiz(AuthContext $auth, object $q): bool
     {
@@ -293,9 +296,10 @@ final class EduQuizzes
         return $out;
     }
 
-    public static function checkPrerequisites(int $id): array
+    public static function checkPrerequisites(AuthContext $auth, int $id): array
     {
         $q = self::quiz($id);
+        self::assertCanManageQuiz($auth, $q);
         $qCount = (int) DB::table('edu_quiz_questions')->where('quiz_id', $id)->count();
         $hasQuestions = $qCount > 0;
         $hasCourse = ! empty($q->course_id);
@@ -349,7 +353,7 @@ final class EduQuizzes
 
     public static function allAdminQuizzes(AuthContext $auth, array $params = []): array
     {
-        $isMod = Edu::isModerator($auth) || \App\Mz\Http\ModuleGate::allows($auth, 'education');
+        $isMod = Edu::isModerator($auth) || $auth->can('education.quizzes') || $auth->can('education.exams');
         $subjectId = ! empty($params['subject_id']) ? (int) $params['subject_id'] : null;
         $status = ! empty($params['status']) && $params['status'] !== 'all' ? (string) $params['status'] : null;
         $kind = ! empty($params['kind']) ? (string) $params['kind'] : null;
@@ -357,9 +361,12 @@ final class EduQuizzes
         $q = self::quizQuery();
 
         if (! $isMod) {
-            $teachingIds = EduTeachers::myCourseIds($auth->id);
+            $teachingIds = Edu::myTeachingCourseIds($auth->id);
+            if (empty($teachingIds)) {
+                throw ApiError::forbidden('FORBIDDEN', 'Only teachers or education moderators can list admin quizzes');
+            }
             $q->where(function ($w) use ($auth, $teachingIds) {
-                $w->whereIn('q.course_id', $teachingIds ?: [0])
+                $w->whereIn('q.course_id', $teachingIds)
                   ->orWhere('q.created_by', $auth->id)
                   ->orWhereExists(function ($sub) use ($auth) {
                       $sub->select(DB::raw(1))
@@ -426,8 +433,24 @@ final class EduQuizzes
         }
         self::assertLinks($courseId, $in);
         if (($in['kind'] ?? 'quiz') === 'exam') {
+            $in['counts_toward_result'] = true;
             if (empty($in['assessment_id'])) throw ApiError::field('assessment_id', 'ASSESSMENT_REQUIRED');
             $in['max_attempts'] ??= 1;
+        }
+        $counts = array_key_exists('counts_toward_result', $in)
+            ? (bool) $in['counts_toward_result']
+            : ! empty($in['assessment_id']);
+        $in['counts_toward_result'] = $counts ? 1 : 0;
+        if (! $counts) {
+            $in['assessment_id'] = null;
+        } elseif (empty($in['assessment_id'])) {
+            $createdAssessment = Edu::createAssessment($auth, $courseId, [
+                'title' => $in['title'],
+                'assessment_type' => ($in['kind'] ?? 'quiz') === 'exam' ? 'final' : 'quiz',
+                'max_score' => $in['max_score'] ?? 100,
+                'weight' => $in['weight'] ?? 0,
+            ]);
+            $in['assessment_id'] = $createdAssessment['id'];
         }
         $in['status'] = 'draft'; // questions first; published with update()
         $id = DB::table('edu_quizzes')->insertGetId(['course_id' => $courseId, 'created_by' => $auth->id] + self::fields($in));
@@ -494,7 +517,7 @@ final class EduQuizzes
         return self::serializeQuiz($row) + [
             'has_attempts' => DB::table('edu_quiz_attempts')->where('quiz_id', $id)->exists(),
             'can_edit' => true,
-            'prerequisites' => self::checkPrerequisites($id),
+            'prerequisites' => self::checkPrerequisites($auth, $id),
             'questions' => DB::table('edu_quiz_questions')->where('quiz_id', $id)->orderBy('sort_order')->orderBy('id')->get()->map(fn ($x) => [
                 'id' => (int) $x->id, 'type' => $x->type, 'prompt' => $x->prompt, 'prompt_en' => $x->prompt_en ?? null, 'options' => self::decode($x->options) ?? [],
                 'answer' => self::decode($x->answer), 'explanation' => $x->explanation, 'explanation_en' => $x->explanation_en ?? null, 'points' => Num::n($x->points), 'sort_order' => (int) $x->sort_order,
@@ -701,6 +724,9 @@ final class EduQuizzes
         $auth = $actx['auth'];
         $q = self::quiz($id);
         Edu::assertTeachesCourse($auth, (int) $q->course_id);
+        if (isset($q->counts_toward_result) && ! (bool) $q->counts_toward_result) {
+            throw ApiError::conflict('QUIZ_NOT_COUNTED', 'This quiz is configured as practice-only and does not count toward academic results');
+        }
         if (! $q->assessment_id) throw ApiError::conflict('QUIZ_NOT_LINKED', 'Link the quiz to an assessment first');
         self::finalizeExpired($id);
         $assessment = DB::table('edu_assessments')->where('id', $q->assessment_id)->first();

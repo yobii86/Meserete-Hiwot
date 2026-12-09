@@ -446,18 +446,6 @@ class TargetUiKeyRegistry {
       descriptionEn: 'Quick access navigation button to academic progress and assessment results.',
     ),
     TargetUiKey(
-      key: 'education.home.more.shortcut',
-      nameAm: 'ተጨማሪ (የትምህርት አገልግሎቶች አቋራጭ)',
-      nameEn: 'Education More Shortcut',
-      module: 'education',
-      route: '/edu',
-      parentSection: 'Quick Navigation',
-      element: 'ተጨማሪ የትምህርት አማራጮች ካርድ',
-      elementType: TargetElementType.button,
-      descriptionAm: 'የትምህርት ጉዞ፣ ምዝገባ፣ ጥያቄዎች እና የኮርስ አስተዳደር መግቢያ።',
-      descriptionEn: 'Shortcut opening additional education services, registrations, and courses.',
-    ),
-    TargetUiKey(
       key: 'education.home.add_subject_button',
       nameAm: 'አዲስ የትምህርት ዓይነት መጨመሪያ ቁልፍ',
       nameEn: 'Add Subject Button',

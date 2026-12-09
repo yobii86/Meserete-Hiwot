@@ -167,7 +167,7 @@ void main() {
 
     test('finds copy by code, checks out and returns', () async {
       final api = await _createApi(FakeAdapter((req) {
-        if (req.path == '/library/circulation/copies/by-code/LIB-THEO-0042-01') {
+        if (req.path == '/library/circulation/copies/find' && req.queryParameters['code'] == 'LIB-THEO-0042-01') {
           return (
             status: 200,
             body: ok({

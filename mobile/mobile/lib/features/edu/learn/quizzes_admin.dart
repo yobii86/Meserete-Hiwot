@@ -131,13 +131,25 @@ class _EduQuizzesAdminScreenState extends ConsumerState<EduQuizzesAdminScreen> {
     } else if (result.isSubject) {
       created = await runWithProgress(
         context,
-        () => repo.createSubjectQuiz(result.targetId, {'title': result.title, 'kind': 'quiz'}),
+        () => repo.createSubjectQuiz(result.targetId, {
+          'title': result.title,
+          'kind': 'quiz',
+          'counts_toward_result': result.countsTowardResult,
+          if (result.countsTowardResult) 'max_score': result.maxScore,
+          if (result.countsTowardResult) 'weight': result.weight,
+        }),
         success: isEn ? 'Quiz created' : 'ፈተናው ተፈጥሯል',
       );
     } else {
       created = await runWithProgress(
         context,
-        () => repo.createQuiz(result.targetId, {'title': result.title, 'kind': 'quiz'}),
+        () => repo.createQuiz(result.targetId, {
+          'title': result.title,
+          'kind': 'quiz',
+          'counts_toward_result': result.countsTowardResult,
+          if (result.countsTowardResult) 'max_score': result.maxScore,
+          if (result.countsTowardResult) 'weight': result.weight,
+        }),
         success: isEn ? 'Quiz created' : 'ፈተናው ተፈጥሯል',
       );
     }
@@ -735,7 +747,7 @@ class _QuizAdminCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: Text(isEn ? 'Edit' : 'አርትዕ', style: const TextStyle(fontSize: 12.5)),
+                  label: Text(isEn ? 'Edit' : 'አስተካክል', style: const TextStyle(fontSize: 12.5)),
                 ),
                 TextButton.icon(
                   onPressed: onPreview,
@@ -768,12 +780,18 @@ class _NewQuizData {
     required this.isSubject,
     required this.targetId,
     this.isExam = false,
+    this.countsTowardResult = false,
+    this.maxScore = 10,
+    this.weight = 10,
   });
 
   final String title;
   final bool isSubject;
   final int targetId;
   final bool isExam;
+  final bool countsTowardResult;
+  final double maxScore;
+  final double weight;
 }
 
 class _NewQuizModal extends StatefulWidget {
@@ -787,8 +805,11 @@ class _NewQuizModal extends StatefulWidget {
 
 class _NewQuizModalState extends State<_NewQuizModal> {
   final _titleController = TextEditingController();
+  final _maxScoreCtrl = TextEditingController(text: '10');
+  final _weightCtrl = TextEditingController(text: '10');
   bool _isExam = false;
   bool _isSubject = true;
+  bool _countsTowardResult = false;
   int? _selectedId;
 
   @override
@@ -805,6 +826,8 @@ class _NewQuizModalState extends State<_NewQuizModal> {
   @override
   void dispose() {
     _titleController.dispose();
+    _maxScoreCtrl.dispose();
+    _weightCtrl.dispose();
     super.dispose();
   }
 
@@ -1001,6 +1024,52 @@ class _NewQuizModalState extends State<_NewQuizModal> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
             ),
           ),
+          if (!_isExam) ...[
+            const SizedBox(height: 10),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _countsTowardResult,
+              onChanged: (v) => setState(() => _countsTowardResult = v),
+              title: Text(
+                isEn ? 'Does this quiz count toward the academic result?' : 'ይህ ፈተና ለትምህርት ውጤት ይቆጠር?',
+                style: context.sans(13.5, weight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                isEn
+                    ? 'OFF = practice activity only; ON = linked to academic assessment'
+                    : 'ጠፍቶ = ለልምምድ ብቻ፤ በርቶ = ለዋናው ውጤት ይቆጠራል',
+                style: context.sans(11.5, color: p.muted),
+              ),
+            ),
+            if (_countsTowardResult) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _maxScoreCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: isEn ? 'Max Score' : 'ከፍተኛ ነጥብ',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _weightCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: isEn ? 'Weight (%)' : 'ክብደት (%)',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
           const SizedBox(height: 20),
 
           FilledButton.icon(
@@ -1020,6 +1089,9 @@ class _NewQuizModalState extends State<_NewQuizModal> {
                   isSubject: _isSubject,
                   targetId: _selectedId!,
                   isExam: _isExam,
+                  countsTowardResult: _isExam || _countsTowardResult,
+                  maxScore: double.tryParse(_maxScoreCtrl.text) ?? 10,
+                  weight: double.tryParse(_weightCtrl.text) ?? 10,
                 ),
               );
             },

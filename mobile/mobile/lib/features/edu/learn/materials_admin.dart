@@ -363,13 +363,18 @@ class _EduMaterialsAdminScreenState extends ConsumerState<EduMaterialsAdminScree
                       }
 
                       if (targetMode == 'direct') {
+                        final matchedSub = _subjects.cast<Json?>().firstWhere(
+                              (s) => s != null && asInt(s['id']) == selectedSubId,
+                              orElse: () => null,
+                            );
+                        final categoryId = asInt(matchedSub?['category_id']) ?? selectedSubId;
                         if (uploadType == 'file') {
                           if (pickedFilePath == null) {
                             showSnack(ctx, isEn ? 'Please select a file' : 'እባክዎ ፋይል ይምረጡ');
                             return;
                           }
                           Navigator.pop(ctx);
-                          await runWithProgress(context, () => repo.addDirectMaterialFile(selectedSubId, selectedGrade, pickedFilePath!, title: title));
+                          await runWithProgress(context, () => repo.addDirectMaterialFile(categoryId, selectedGrade, pickedFilePath!, title: title));
                         } else {
                           final url = urlCtrl.text.trim();
                           if (url.isEmpty || !url.startsWith('http')) {
@@ -378,7 +383,7 @@ class _EduMaterialsAdminScreenState extends ConsumerState<EduMaterialsAdminScree
                           }
                           Navigator.pop(ctx);
                           final kind = url.contains('youtube') || url.contains('youtu.be') ? 'video' : 'link';
-                          await runWithProgress(context, () => repo.addDirectMaterialLink(selectedSubId, selectedGrade, kind: kind, title: title, url: url));
+                          await runWithProgress(context, () => repo.addDirectMaterialLink(categoryId, selectedGrade, kind: kind, title: title, url: url));
                         }
                       } else {
                         if (selectedLessonId == null) {

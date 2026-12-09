@@ -73,7 +73,7 @@ class _EduScoresScreenState extends ConsumerState<EduScoresScreen> with SingleTi
       appBar: AppBar(
         title: Text(l.eduScoresAndActivity),
         actions: [
-          const ContextualHelpButton(screenRoute: '/edu/review'),
+          const ContextualHelpButton(screenRoute: '/edu/admin/scores'),
           ReportExportButton(
             kind: 'education-scores',
             label: l.eduAcademicScore,

@@ -70,6 +70,8 @@ final class Notifications
         'borrowing_due' => 'borrowing',
         'borrowing_overdue' => 'borrowing',
         'chat' => 'chat',
+        'sinksar' => 'sinksar',
+        'holy_day' => 'sinksar',
     ];
 
     /** Emails sent per dispatcher run (the rest wait for the next run; keeps a request short). */
@@ -349,6 +351,7 @@ final class Notifications
             'scheduled_pending' => DB::table('scheduled_notifications')->where('status', 'pending')->count(),
             'fcm' => Fcm::status(),
             'email_configured' => Mailer::configured(),
+            'email_status' => Mailer::status(),
             'devices' => DB::table('fcm_tokens')->whereNull('invalidated_at')->count(),
             'jobs_enabled' => (bool) config('mz.jobs_enabled'),
             'jobs' => \App\Mz\Jobs\Jobs::status(),

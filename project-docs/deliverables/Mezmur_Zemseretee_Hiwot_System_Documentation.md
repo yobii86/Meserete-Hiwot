@@ -1,5 +1,8 @@
 # Meserete Hiwot Super-App — System Documentation
 
+> [!NOTE]
+> **Historical Reference Notice (Reconciled 2026-11-26):** This 33-section document reflects the **2026-10-16** snapshot (`1.5.3+16` / `+19`, 570 routes, 63 permissions, 15 export kinds). For the current **`1.5.3+38`** baseline (**767** routes, **78** permissions, **51** migrations, **320** Flutter tests, and **Stage 1** launch scope with Education hidden), see [PROJECT_BASELINE_REPORT_2026_11_26.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/PROJECT_BASELINE_REPORT_2026_11_26.md) and [IMPLEMENTATION_STATUS.md](file:///c:/Users/HP/Documents/MH-app-1.5.3/project-docs/deliverables/IMPLEMENTATION_STATUS.md).
+
 <!--cover-->
 **Product:** መሠረተ ሕይወት (Meserete Hiwot) Sunday School super-app — internal code name *Mezmur Zelideta* (package `com.mezmur.zelideta`); the API identifies itself as *Mezmur Zemseretee Hiwot API*.
 

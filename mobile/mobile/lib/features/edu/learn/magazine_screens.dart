@@ -10,6 +10,7 @@ import '../../../models/json.dart';
 import '../../../repositories/providers.dart';
 import '../../../widgets/brand.dart';
 import '../../../widgets/states.dart';
+import '../../guidance/contextual_help_sheet.dart';
 import 'edu_widgets.dart';
 
 /// The latest published issue of ሰሌዳ መጽሔት for the Education Home banner.
@@ -330,6 +331,7 @@ class EduMagazinesListScreen extends ConsumerWidget {
     return PatternScaffold(
       appBar: AppBar(
         title: Text(!isEn ? 'ሰሌዳ መጽሔት' : 'Seleda Magazine'),
+        actions: const [ContextualHelpButton(screenRoute: '/edu/magazines')],
       ),
       body: AsyncView(
         value: ref.watch(magazinesListProvider),

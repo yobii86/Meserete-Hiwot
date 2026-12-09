@@ -76,56 +76,20 @@ final class EduOutcomes
         return $results;
     }
 
-    /** Calculate weighted outcome for a student on a specific attempt. */
+    /** Calculate weighted outcome for a student on a specific attempt via AcademicGradingEngine. */
     private static function calculateStudentOutcome(int $courseId, int $userId, int $attempt, $assessments, float $totalWeight, float $passMark): array
     {
-        if ($assessments->isEmpty()) {
-            return ['percent' => 0.00, 'result' => 'incomplete'];
-        }
-
-        $allPublished = true;
-        $weightedSum = 0.0;
-        $weightSum = 0.0;
-
-        foreach ($assessments as $a) {
-            $score = DB::table('edu_scores')
-                ->where('assessment_id', $a->id)
-                ->where('user_id', $userId)
-                ->where('status', 'published')
-                ->where(function ($q) use ($attempt) {
-                    if ($attempt === 1) {
-                        $q->whereNull('attempt')->orWhere('attempt', 1);
-                    } else {
-                        $q->where('attempt', $attempt);
-                    }
-                })
-                ->first();
-
-            if (! $score || $score->score === null) {
-                $allPublished = false;
-                continue;
-            }
-
-            $w = Num::n($a->weight);
-            $max = Num::n($a->max_score);
-            $s = Num::n($score->score);
-
-            if ($max > 0) {
-                $weightedSum += ($s / $max) * $w;
-            }
-            $weightSum += $w;
-        }
-
-        if (! $allPublished) {
-            return ['percent' => 0.00, 'result' => 'incomplete'];
-        }
-
-        $finalPercent = $totalWeight > 0
-            ? round(($weightedSum / $totalWeight) * 100, 2)
-            : ($assessments->count() > 0 ? round(($weightedSum / $assessments->count()) * 100, 2) : 0.00);
-
-        $result = $finalPercent >= $passMark ? 'passed' : 'failed';
-        return ['percent' => $finalPercent, 'result' => $result];
+        $res = AcademicGradingEngine::calculateCourseOutcome(
+            $courseId,
+            $userId,
+            $attempt,
+            $assessments,
+            $totalWeight,
+            $passMark,
+            publishedOnly: true,
+            missingPolicy: 'incomplete'
+        );
+        return ['percent' => $res['percent'], 'result' => $res['result']];
     }
 
     /** Upsert outcome, respecting finalized rows and superseding on amendment. */

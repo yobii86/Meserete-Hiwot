@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +55,7 @@ class _NotificationGateState extends ConsumerState<NotificationGate> with Widget
   }
 
   Future<void> _check({bool ask = false}) async {
-    if (!Platform.isAndroid && !Platform.isIOS) return setState(() => _allowed = true);
+    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return setState(() => _allowed = true);
     final local = ref.read(localNotificationsProvider);
     var ok = await local.notificationsEnabled();
     if (!ok && ask && !_asked) {

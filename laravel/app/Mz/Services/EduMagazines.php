@@ -25,7 +25,7 @@ final class EduMagazines
 
     public static function canManage(AuthContext $auth): bool
     {
-        return $auth->isAdmin || ! empty($auth->permissions['education.manage']) || ! empty($auth->permissions['education.content']);
+        return $auth->isSystem || $auth->can('education.manage') || $auth->can('education.content');
     }
 
     public static function assertCanManage(AuthContext $auth): void

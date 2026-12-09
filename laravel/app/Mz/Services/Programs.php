@@ -562,7 +562,8 @@ final class Programs
         $reason = $in['reason'] ?? null;
         if ($action === 'suspended') {
             $today = Dates::todayLocal();
-            if ($date < $today) {
+            $endDt = Dates::of($o['ends_at']);
+            if ($date < $today || ($endDt && Dates::now() >= $endDt)) {
                 throw ApiError::badRequest('PAST_OCCURRENCE_CANNOT_BE_SUSPENDED', 'Cannot suspend a past occurrence');
             }
         }

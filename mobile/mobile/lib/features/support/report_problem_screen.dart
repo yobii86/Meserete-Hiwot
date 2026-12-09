@@ -11,6 +11,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/error_reporting_service.dart';
+import '../guidance/contextual_help_sheet.dart';
 
 /// Screen allowing users and administrators to report problems with descriptions,
 /// reproduction steps, optional screenshot attachments, and diagnostic telemetry.
@@ -218,6 +219,7 @@ class _ReportProblemScreenState extends ConsumerState<ReportProblemScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEn ? 'Report a Problem' : 'ችግር ሪፖርት ያድርጉ'),
+        actions: const [ContextualHelpButton(screenRoute: '/support/report-problem')],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),

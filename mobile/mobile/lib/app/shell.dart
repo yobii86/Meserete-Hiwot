@@ -9,6 +9,7 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
 import '../features/player/mini_player.dart';
 import '../features/auth/session.dart';
+import '../features/guidance/tour_engine.dart';
 import '../widgets/brand.dart';
 import '../widgets/states.dart';
 import 'chrome.dart';
@@ -205,31 +206,31 @@ class _AppShellState extends ConsumerState<AppShell> {
                         // ትምህርት: Home · Class · My Library · Progress · Settings.
                         ? [
                             NavigationDestination(
-                              key: const ValueKey('edu-tab-home'),
+                              key: TourKeys.eduNavHome,
                               icon: const Icon(Icons.home_outlined),
                               selectedIcon: const Icon(Icons.home_rounded),
                               label: l.navHome,
                             ),
                             NavigationDestination(
-                              key: const ValueKey('edu-tab-classes'),
+                              key: TourKeys.eduNavClasses,
                               icon: const Icon(Icons.school_outlined),
                               selectedIcon: const Icon(Icons.school_rounded),
                               label: l.elClass,
                             ),
                             NavigationDestination(
-                              key: const ValueKey('edu-tab-books'),
+                              key: TourKeys.eduNavLibrary,
                               icon: const Icon(Icons.menu_book_outlined),
                               selectedIcon: const Icon(Icons.menu_book_rounded),
                               label: l.navMyLibrary,
                             ),
                             NavigationDestination(
-                              key: const ValueKey('edu-tab-progress'),
+                              key: TourKeys.eduNavProgress,
                               icon: const Icon(Icons.insights_outlined),
                               selectedIcon: const Icon(Icons.insights_rounded),
                               label: l.elTabProgress,
                             ),
                             NavigationDestination(
-                              key: const ValueKey('edu-tab-settings'),
+                              key: TourKeys.eduNavSettings,
                               icon: const Icon(Icons.settings_outlined),
                               selectedIcon: const Icon(Icons.settings_rounded),
                               label: l.navSettings,

@@ -1637,7 +1637,9 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
     final todayStr = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     return d.compareTo(todayStr) < 0;
   }
-  bool get _canSuspend => !_isPast && (((ref.read(currentUserProvider)?.canAny([Perm.programsManage, Perm.attendanceManage]) ?? false) || _isTaker));
+  bool get _isPastOccurrence => _isPast || _pastEnd || _ended;
+  bool get _hasSuspendPerm => (ref.read(currentUserProvider)?.canAny([Perm.programsManage, Perm.attendanceManage]) ?? false) || _isTaker;
+  bool get _canSuspend => !_isPastOccurrence && _hasSuspendPerm;
 
   /// The roster page with the session worked out (server copy, the phone's offline Start / End,
   /// clock skew) and marks still waiting in the offline queue shown on top.
@@ -1827,7 +1829,7 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
   Future<void> _recordPresent({required int uid, required String name, String? group, required String via, String? date}) async {
     final l = context.l10n;
     if (_isPast) {
-      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ አቴንዳንስ መመዝገብ ተዘግቷል።');
+      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ መገኘት መመዝገብ ተዘግቷል።');
       return;
     }
     if (_isSuspended) {
@@ -1861,7 +1863,7 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
   Future<void> _mark(Json row, String status) async {
     final l = context.l10n;
     if (_isPast) {
-      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ አቴንዳንስ መመዝገብ ተዘግቷል።');
+      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ መገኘት መመዝገብ ተዘግቷል።');
       return;
     }
     if (_isSuspended) {
@@ -1955,7 +1957,7 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
   Future<void> _scan() async {
     final l = context.l10n;
     if (_isPast) {
-      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ አቴንዳንስ መመዝገብ ተዘግቷል።');
+      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ መገኘት መመዝገብ ተዘግቷል።');
       return;
     }
     if (_isSuspended) {
@@ -1974,7 +1976,7 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
   Future<void> _findMember() async {
     final l = context.l10n;
     if (_isPast) {
-      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ አቴንዳንስ መመዝገብ ተዘግቷል።');
+      showSnack(context, l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ መገኘት መመዝገብ ተዘግቷል።');
       return;
     }
     final uid = await findMemberForAttendance(context, programId: widget.programId);
@@ -2051,7 +2053,7 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ አቴንዳንስ መመዝገብ ተዘግቷል።',
+                      l.isEn ? 'Past program occurrence: attendance recording is locked.' : 'ያለፈ የፕሮግራም ቀን በመሆኑ መገኘት መመዝገብ ተዘግቷል።',
                       style: context.sans(12.5, weight: FontWeight.w600, color: AppColors.danger),
                     ),
                   ),
@@ -2278,11 +2280,15 @@ class _AttendanceRosterScreenState extends ConsumerState<AttendanceRosterScreen>
               OutlinedButton.icon(key: const ValueKey('att-end'), onPressed: _end, icon: const Icon(Icons.stop_rounded), label: Text(l.attEnd)),
             if (_canAssign && online(ref))
               TextButton.icon(key: const ValueKey('att-assign'), onPressed: _assign, icon: const Icon(Icons.manage_accounts_rounded, size: 18), label: Text(l.attChangeTaker)),
-            if (_canSuspend && online(ref))
+            if (_hasSuspendPerm && online(ref))
               TextButton.icon(
                 key: const ValueKey('att-suspend'),
-                onPressed: _toggleSuspend,
-                icon: Icon(_isSuspended ? Icons.restore_rounded : Icons.pause_circle_outline_rounded, size: 18, color: Colors.orange),
+                onPressed: _isPastOccurrence ? null : _toggleSuspend,
+                icon: Icon(
+                  _isSuspended ? Icons.restore_rounded : Icons.pause_circle_outline_rounded,
+                  size: 18,
+                  color: _isPastOccurrence ? null : Colors.orange,
+                ),
                 label: Text(_isSuspended ? (l.isEn ? 'Restore Today' : 'የዛሬውን መልስ') : (l.isEn ? 'Suspend for Today' : 'የዛሬውን አግድ')),
               ),
           ]),

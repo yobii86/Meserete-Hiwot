@@ -19,6 +19,51 @@ if (! preg_match('#^([A-Za-z]:[\\\\/]|/)#', $storage)) {
 $env = env('NODE_ENV', env('APP_ENV', 'production'));
 $isTest = in_array($env, ['test', 'testing'], true);
 
+$firebaseProjectId = (string) env('FIREBASE_PROJECT_ID', '');
+$firebaseClientEmail = (string) env('FIREBASE_CLIENT_EMAIL', '');
+$firebasePrivateKey = (string) env('FIREBASE_PRIVATE_KEY', '');
+if ($firebaseProjectId === '' || $firebaseClientEmail === '' || $firebasePrivateKey === '') {
+    $credPath = (string) env('FIREBASE_CREDENTIALS', '');
+    if ($credPath !== '') {
+        if (! preg_match('#^([A-Za-z]:[\\\\/]|/)#', $credPath)) {
+            $credPath = base_path($credPath);
+        }
+        if (is_file($credPath)) {
+            $cred = json_decode((string) file_get_contents($credPath), true);
+            if (is_array($cred)) {
+                $firebaseProjectId = $firebaseProjectId !== '' ? $firebaseProjectId : (string) ($cred['project_id'] ?? '');
+                $firebaseClientEmail = $firebaseClientEmail !== '' ? $firebaseClientEmail : (string) ($cred['client_email'] ?? '');
+                $firebasePrivateKey = $firebasePrivateKey !== '' ? $firebasePrivateKey : (string) ($cred['private_key'] ?? '');
+            }
+        }
+    }
+}
+$firebasePrivateKey = trim($firebasePrivateKey, " \t\n\r\0\x0B\"'");
+$firebasePrivateKey = str_replace(['\\r\\n', '\\n', "\r\n"], "\n", $firebasePrivateKey);
+
+$cleanEnv = static function (string $key, string $default = ''): string {
+    $val = env($key);
+    if ($val === null) {
+        return $default;
+    }
+    $s = trim((string) $val);
+    return strtolower($s) === 'null' ? $default : $s;
+};
+$mailMailer = strtolower($cleanEnv('MAIL_MAILER', ''));
+$smtpHost = $cleanEnv('SMTP_HOST');
+$mailHost = $cleanEnv('MAIL_HOST');
+$mailUser = $cleanEnv('MAIL_USERNAME');
+$useMailFallback = $smtpHost === ''
+    && $mailHost !== ''
+    && ($mailMailer === 'smtp' || $mailMailer === 'failover' || ($mailMailer === '' && ! in_array($mailHost, ['127.0.0.1', 'localhost'], true)))
+    && ! in_array($mailMailer, ['log', 'array', 'null'], true);
+$smtpPort = (int) ($cleanEnv('SMTP_PORT') ?: ($useMailFallback ? ($cleanEnv('MAIL_PORT') ?: 587) : 587));
+$smtpUser = $cleanEnv('SMTP_USER') ?: ($useMailFallback ? $mailUser : '');
+$smtpPass = $cleanEnv('SMTP_PASSWORD') ?: ($useMailFallback ? $cleanEnv('MAIL_PASSWORD') : '');
+$smtpFrom = $cleanEnv('SMTP_FROM') ?: ($useMailFallback ? $cleanEnv('MAIL_FROM_ADDRESS') : '');
+$smtpFromName = $cleanEnv('SMTP_FROM_NAME') ?: ($useMailFallback ? $cleanEnv('MAIL_FROM_NAME', 'መሠረተ ሕይወት') : 'መሠረተ ሕይወት');
+$smtpEnc = strtolower($cleanEnv('SMTP_ENCRYPTION') ?: ($useMailFallback ? ($cleanEnv('MAIL_ENCRYPTION') ?: $cleanEnv('MAIL_SCHEME')) : ''));
+
 return [
     'env' => $env,
     'is_prod' => $env === 'production',
@@ -45,9 +90,9 @@ return [
         'allowed_ips' => $csv(env('SYSTEM_ALLOWED_IPS', '')),
     ],
     'firebase' => [
-        'project_id' => env('FIREBASE_PROJECT_ID', ''),
-        'client_email' => env('FIREBASE_CLIENT_EMAIL', ''),
-        'private_key' => str_replace('\\n', "\n", (string) env('FIREBASE_PRIVATE_KEY', '')),
+        'project_id' => $firebaseProjectId,
+        'client_email' => $firebaseClientEmail,
+        'private_key' => $firebasePrivateKey,
     ],
     'storage' => [
         'root' => $storage,
@@ -66,11 +111,13 @@ return [
     'data_old_keys' => env('DATA_ENCRYPTION_OLD_KEYS', ''),
 
     'smtp' => [
-        'host' => env('SMTP_HOST', ''),
-        'port' => (int) env('SMTP_PORT', 587),
-        'user' => env('SMTP_USER', ''),
-        'password' => env('SMTP_PASSWORD', ''),
-        'from' => env('SMTP_FROM', ''),
+        'host' => $smtpHost ?: ($useMailFallback ? $mailHost : ''),
+        'port' => $smtpPort,
+        'user' => $smtpUser,
+        'password' => $smtpPass,
+        'from' => $smtpFrom,
+        'from_name' => $smtpFromName,
+        'encryption' => $smtpEnc,
     ],
     'telegram' => [
         'token' => env('TELEGRAM_BOT_TOKEN', ''),

@@ -2,6 +2,8 @@
 
 namespace App\Mz\Support;
 
+use App\Services\EthiopianCalendarService;
+use Carbon\Carbon;
 use DateTimeImmutable;
 use DateTimeInterface;
 
@@ -109,29 +111,30 @@ final class EthiopianCalendar
         return $ethiopianYear % 4 === 3;
     }
 
+    public static function service(): EthiopianCalendarService
+    {
+        return new EthiopianCalendarService();
+    }
+
     public static function daysInMonth(int $ethiopianYear, int $ethiopianMonth): int
     {
-        if ($ethiopianMonth < 13) {
-            return 30;
-        }
-        return self::isLeapYear($ethiopianYear) ? 6 : 5;
+        return self::service()->daysInMonth($ethiopianYear, $ethiopianMonth);
     }
 
     /**
      * Convert Gregorian date to Ethiopian date array.
-     * @return array{year:int, month:int, day:int, month_am:string, date:string, formatted:string}
+     * @return array{year:int, month:int, day:int, month_am:string, date:string, dmy:string, formatted:string}
      */
     public static function fromGregorian(int $y, int $m, int $d): array
     {
-        $jdn = self::jdnFromGregorian($y, $m, $d);
-        $epoch = 1723856;
-        $r = ($jdn - $epoch) % 1461;
-        $n = $r % 365 + 365 * intdiv($r, 1460);
-        $year = 4 * intdiv($jdn - $epoch, 1461) + intdiv($r, 365) - intdiv($r, 1460);
-        $month = intdiv($n, 30) + 1;
-        $day = $n % 30 + 1;
+        $g = Carbon::create($y, $m, $d, 0, 0, 0, EthiopianCalendarService::TIMEZONE)->startOfDay();
+        $eth = self::service()->gregorianToEthiopian($g);
+        $year = $eth['year'];
+        $month = $eth['month'];
+        $day = $eth['day'];
 
         $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
+        $dmy = sprintf('%02d/%02d/%04d', $day, $month, $year);
         $monthAm = self::MONTHS_AM[$month] ?? '';
         $formatted = "{$monthAm} {$day} ቀን {$year} ዓ.ም";
 
@@ -141,6 +144,7 @@ final class EthiopianCalendar
             'day' => (int) $day,
             'month_am' => $monthAm,
             'date' => $dateStr,
+            'dmy' => $dmy,
             'formatted' => $formatted,
         ];
     }
@@ -192,21 +196,7 @@ final class EthiopianCalendar
      */
     public static function toGregorian(int $year, int $month, int $day): DateTimeImmutable
     {
-        $epoch = 1723856;
-        $jdn = $epoch + 1461 * intdiv($year, 4) + 365 * ($year % 4) + 30 * ($month - 1) + $day - 1;
-
-        $l = $jdn + 68569;
-        $n = intdiv(4 * $l, 146097);
-        $l = $l - intdiv(146097 * $n + 3, 4);
-        $i = intdiv(4000 * ($l + 1), 1461001);
-        $l = $l - intdiv(1461 * $i, 4) + 31;
-        $j = intdiv(80 * $l, 2447);
-        $d = $l - intdiv(2447 * $j, 80);
-        $l = intdiv($j, 11);
-        $m = $j + 2 - 12 * $l;
-        $y = 100 * ($n - 49) + $i + $l;
-
-        return new DateTimeImmutable(sprintf('%04d-%02d-%02d', $y, $m, $d));
+        return self::service()->ethiopianToGregorian($year, $month, $day)->toDateTimeImmutable();
     }
 
     /**
@@ -233,5 +223,42 @@ final class EthiopianCalendar
             'weekday_en' => self::WEEKDAYS_EN[$weekdayIdx] ?? '',
             'formatted' => "{$eth['month_am']} {$eth['day']} ቀን {$eth['year']} ዓ.ም · " . (self::WEEKDAYS_AM[$weekdayIdx] ?? ''),
         ];
+    }
+
+    /**
+     * Format a UTC/DateTime value in Africa/Addis_Ababa using the Ethiopian 12-hour clock
+     * (6 hours behind Western 12-hour clock: 6:00 AM = 12:00, 11:00 AM = 5:00, 3:00 PM = 9:00).
+     */
+    public static function formatTime(string|\DateTimeInterface|null $dt, string $lang = 'am', bool $withPeriod = true): string
+    {
+        return self::service()->formatEthiopianTime($dt, $lang, $withPeriod);
+    }
+
+    public static function formatDateDmy(string|\DateTimeInterface|null $date): string
+    {
+        return self::service()->formatEthiopianDate($date);
+    }
+
+    public static function formatDateTimeDmy(string|\DateTimeInterface|null $date, string $lang = 'am'): string
+    {
+        return self::service()->formatEthiopianDateTime($date, $lang);
+    }
+
+    public static function formatMonthYear(string|\DateTimeInterface|null $date, string $lang = 'am'): string
+    {
+        return self::service()->formatEthiopianMonthYear($date, $lang);
+    }
+
+    public static function formatDateRangeDmy(string|\DateTimeInterface|null $start, string|\DateTimeInterface|null $end): string
+    {
+        return self::service()->formatEthiopianDateRange($start, $end);
+    }
+
+    /**
+     * Gregorian [from, to] date range for an Ethiopian year and month (1..13).
+     */
+    public static function monthRange(int $year, int $month): array
+    {
+        return self::service()->monthRange($year, $month);
     }
 }

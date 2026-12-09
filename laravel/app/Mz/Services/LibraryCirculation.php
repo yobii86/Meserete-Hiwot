@@ -53,19 +53,29 @@ final class LibraryCirculation
     public static function serializeLoan(object|array $l): array
     {
         $l = (object) $l;
+        $today = Dates::todayLocal();
+        $due = Dates::toDateOnly($l->due_on);
+        $isActive = ($l->status === 'active' || $l->status === 'overdue');
+        $isOverdue = $l->status === 'overdue' || ($l->status === 'active' && $due && $due < $today);
+        $daysOverdue = ($isOverdue && $due) ? max(0, (int) ((strtotime($today) - strtotime($due)) / 86400)) : null;
+        $daysRemaining = ($isActive && ! $isOverdue && $due) ? max(0, (int) ((strtotime($due) - strtotime($today)) / 86400)) : null;
+
         return [
             'id' => (int) $l->id,
             'copy_id' => (int) $l->copy_id,
             'copy_code' => $l->copy_code,
+            'copy_no' => isset($l->copy_no) ? (int) $l->copy_no : null,
             'book_id' => (int) ($l->item_id ?? 0),
             'book_title' => $l->book_title ?? $l->item_name ?? null,
             'book_author' => $l->book_author ?? null,
+            'book_code' => $l->book_code ?? null,
+            'book_cover_url' => ! empty($l->book_image) ? Storage::url($l->book_image) : null,
             'user_id' => (int) $l->user_id,
             'borrower_name' => $l->user_name,
             'borrower_phone' => $l->user_phone ?? null,
             'member_id' => MemberIds::format($l->member_no ?? null, $l->member_group ?? null),
             'checked_out_at' => $l->checked_out_at,
-            'due_on' => Dates::toDateOnly($l->due_on),
+            'due_on' => $due,
             'returned_at' => $l->returned_at,
             'condition_out' => $l->condition_out,
             'condition_in' => $l->condition_in,
@@ -73,9 +83,12 @@ final class LibraryCirculation
             'issuer_name' => $l->issuer_name ?? null,
             'received_by' => $l->received_by ? (int) $l->received_by : null,
             'receiver_name' => $l->receiver_name ?? null,
-            'signature_url' => ! empty($l->signature_path) ? "/library/circulation/loans/{$l->id}/signature" : null,
+            'signature_url' => ! empty($l->signature_path) ? "/library/loans/me/{$l->id}/signature" : null,
             'notes' => $l->notes,
             'status' => $l->status,
+            'is_overdue' => $isOverdue,
+            'days_overdue' => $daysOverdue,
+            'days_remaining' => $daysRemaining,
             'created_at' => $l->created_at,
         ];
     }
@@ -117,9 +130,12 @@ final class LibraryCirculation
             ->select(
                 'l.*',
                 'c.copy_code',
+                'c.copy_no',
                 'c.item_id',
                 'i.name as book_title',
                 'i.author as book_author',
+                'i.code as book_code',
+                'i.image as book_image',
                 'u.full_name as user_name',
                 'u.phone as user_phone',
                 'u.member_no as member_no',
@@ -137,6 +153,8 @@ final class LibraryCirculation
         if (! empty($f['status'])) $qb->where('c.status', $f['status']);
         if (! empty($f['condition'])) $qb->where('c.condition', $f['condition']);
         if (! empty($f['domain'])) $qb->where('i.domain', $f['domain']);
+        if (! empty($f['category_id'])) $qb->where('i.library_category_id', (int) $f['category_id']);
+        if (! empty($f['department_id'])) $qb->where('i.department_id', (int) $f['department_id']);
         if (! empty($f['q'])) {
             $q = trim((string) $f['q']);
             $qb->where(fn ($w) => $w->where('c.copy_code', 'like', "{$q}%")
@@ -154,9 +172,10 @@ final class LibraryCirculation
         return $c ? self::serializeCopy($c) : null;
     }
 
-    public static function addCopy(array $actx, int $itemId, array $data): array
+    public static function addCopy(array $actx, int $itemId, array $data, bool $adjustBookQty = true): array
     {
-        $book = DB::table('items')->where(['id' => $itemId, 'status' => 'active', 'kind' => 'physical'])->whereNull('deleted_at')->first();
+        $bookTable = Library::bookTable();
+        $book = DB::table($bookTable)->where(['id' => $itemId, 'status' => 'active', 'kind' => 'physical'])->whereNull('deleted_at')->first();
         if (! $book) throw ApiError::notFound('BOOK_NOT_FOUND', 'Physical book not found');
 
         $maxCopyNo = (int) DB::table('library_copies')->where('item_id', $itemId)->max('copy_no');
@@ -169,19 +188,22 @@ final class LibraryCirculation
 
         $copyCode = sprintf('LIB-%s-%04d-%02d', $catCode, $book->id, $copyNo);
 
+        $cond = $data['condition'] ?? 'good';
         $id = DB::table('library_copies')->insertGetId([
             'item_id' => $itemId,
             'copy_no' => $copyNo,
             'copy_code' => $copyCode,
-            'condition' => in_array($data['condition'] ?? 'good', self::CONDITIONS, true) ? $data['condition'] : 'good',
+            'condition' => in_array($cond, self::CONDITIONS, true) ? $cond : 'good',
             'location' => ! empty($data['location']) ? mb_substr(trim($data['location']), 0, 100) : null,
             'status' => 'available',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        DB::table('items')->where('id', $itemId)->increment('quantity');
-        DB::table('items')->where('id', $itemId)->increment('available_quantity');
+        if ($adjustBookQty) {
+            DB::table($bookTable)->where('id', $itemId)->increment('quantity');
+            DB::table($bookTable)->where('id', $itemId)->increment('available_quantity');
+        }
 
         Audit::log($actx, 'library.copy_create', 'library_copy', $id, ['copy_code' => $copyCode, 'item_id' => $itemId]);
 
@@ -212,10 +234,11 @@ final class LibraryCirculation
             $oldStatus = $copy->status;
             $newStatus = $data['status'];
             $up['status'] = $newStatus;
+            $bookTable = Library::bookTable();
             if ($oldStatus === 'available' && $newStatus !== 'available') {
-                DB::table('items')->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
+                DB::table($bookTable)->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
             } elseif ($oldStatus !== 'available' && $newStatus === 'available') {
-                DB::table('items')->where('id', $copy->item_id)->increment('available_quantity');
+                DB::table($bookTable)->where('id', $copy->item_id)->increment('available_quantity');
             }
         }
 
@@ -241,12 +264,6 @@ final class LibraryCirculation
             DB::table($bookTable)->where('id', $copy->item_id)->where('quantity', '>', 0)->decrement('quantity');
             if ($copy->status === 'available') {
                 DB::table($bookTable)->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
-            }
-            if ($bookTable !== 'items' && \Illuminate\Support\Facades\Schema::hasTable('items')) {
-                DB::table('items')->where('id', $copy->item_id)->where('quantity', '>', 0)->decrement('quantity');
-                if ($copy->status === 'available') {
-                    DB::table('items')->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
-                }
             }
             Audit::log($actx, 'library.copy_delete', 'library_copy', $id, ['copy_code' => $copy->copy_code]);
         });
@@ -335,9 +352,6 @@ final class LibraryCirculation
 
             $bookTable = \Illuminate\Support\Facades\Schema::hasTable('books') ? 'books' : 'items';
             DB::table($bookTable)->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
-            if ($bookTable !== 'items' && \Illuminate\Support\Facades\Schema::hasTable('items')) {
-                DB::table('items')->where('id', $copy->item_id)->where('available_quantity', '>', 0)->decrement('available_quantity');
-            }
 
             Audit::log($actx, 'library.checkout', 'library_loan', $loanId, [
                 'copy_id' => $copy->id,
@@ -398,14 +412,8 @@ final class LibraryCirculation
             $bookTable = \Illuminate\Support\Facades\Schema::hasTable('books') ? 'books' : 'items';
             if ($newCopyStatus === 'available') {
                 DB::table($bookTable)->where('id', $loan->item_id)->increment('available_quantity');
-                if ($bookTable !== 'items' && \Illuminate\Support\Facades\Schema::hasTable('items')) {
-                    DB::table('items')->where('id', $loan->item_id)->increment('available_quantity');
-                }
             } else {
                 DB::table($bookTable)->where('id', $loan->item_id)->where('quantity', '>', 0)->decrement('quantity');
-                if ($bookTable !== 'items' && \Illuminate\Support\Facades\Schema::hasTable('items')) {
-                    DB::table('items')->where('id', $loan->item_id)->where('quantity', '>', 0)->decrement('quantity');
-                }
             }
 
             Audit::log($actx, 'library.return', 'library_loan', $loan->id, [
@@ -424,6 +432,12 @@ final class LibraryCirculation
         if (! empty($f['user_id'])) $qb->where('l.user_id', (int) $f['user_id']);
         if (! empty($f['copy_id'])) $qb->where('l.copy_id', (int) $f['copy_id']);
         if (! empty($f['item_id'])) $qb->where('c.item_id', (int) $f['item_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'l.user_id')->where('ud.department_id', $depId));
+        }
+        if (! empty($f['from'])) $qb->where('l.checked_out_at', '>=', Dates::sql($f['from']));
+        if (! empty($f['to'])) $qb->where('l.checked_out_at', '<=', Dates::sql($f['to']));
         if (! empty($f['q'])) {
             $q = trim((string) $f['q']);
             $qb->where(fn ($w) => $w->where('c.copy_code', 'like', "{$q}%")
@@ -436,12 +450,27 @@ final class LibraryCirculation
         return $res;
     }
 
-    public static function overdue(array $page): array
+    public static function overdue(array $page, array $f = []): array
     {
         $today = date('Y-m-d');
         $qb = self::loanQuery()
             ->where(fn ($w) => $w->where('l.status', 'overdue')->orWhere(fn ($q) => $q->where('l.status', 'active')->where('l.due_on', '<', $today)))
             ->orderBy('l.due_on');
+        if (! empty($f['user_id'])) $qb->where('l.user_id', (int) $f['user_id']);
+        if (! empty($f['item_id'])) $qb->where('c.item_id', (int) $f['item_id']);
+        if (! empty($f['department_id'])) {
+            $depId = (int) $f['department_id'];
+            $qb->whereExists(fn ($s) => $s->select(DB::raw(1))->from('user_departments as ud')->whereColumn('ud.user_id', 'l.user_id')->where('ud.department_id', $depId));
+        }
+        if (! empty($f['from'])) $qb->where('l.due_on', '>=', Dates::toDateOnly($f['from']));
+        if (! empty($f['to'])) $qb->where('l.due_on', '<=', Dates::toDateOnly($f['to']));
+        if (! empty($f['q'])) {
+            $q = trim((string) $f['q']);
+            $qb->where(fn ($w) => $w->where('c.copy_code', 'like', "{$q}%")
+                ->orWhere('i.name', 'like', "%{$q}%")
+                ->orWhere('u.full_name', 'like', "%{$q}%")
+                ->orWhere('u.phone', 'like', "%{$q}%"));
+        }
         $res = Page::paginate($qb, $page);
         $res['items'] = array_map(fn ($r) => self::serializeLoan($r), $res['items']);
         return $res;
@@ -463,6 +492,31 @@ final class LibraryCirculation
     {
         $loans = self::loanQuery()->where('l.user_id', $userId)->orderByDesc('l.id')->get();
         return array_map(fn ($l) => self::serializeLoan($l), $loans->all());
+    }
+
+    public static function myLoans(int $userId, array $f, array $page): array
+    {
+        $qb = self::loanQuery()->where('l.user_id', $userId);
+        $status = $f['status'] ?? null;
+        if ($status === 'active') {
+            $qb->whereIn('l.status', ['active', 'overdue'])->orderBy('l.due_on');
+        } elseif ($status === 'history') {
+            $qb->whereIn('l.status', ['returned', 'lost'])->orderByDesc('l.returned_at')->orderByDesc('l.id');
+        } elseif ($status && in_array($status, self::LOAN_STATUSES, true)) {
+            $qb->where('l.status', $status)->orderByDesc('l.id');
+        } else {
+            $qb->orderByRaw("CASE l.status WHEN 'overdue' THEN 1 WHEN 'active' THEN 2 WHEN 'returned' THEN 3 WHEN 'lost' THEN 4 ELSE 5 END")->orderByDesc('l.id');
+        }
+        $res = Page::paginate($qb, $page);
+        $res['items'] = array_map(fn ($r) => self::serializeLoan($r), $res['items']);
+        return $res;
+    }
+
+    public static function myLoanDetail(int $userId, int $loanId): array
+    {
+        $loan = self::loanQuery()->where(['l.id' => $loanId, 'l.user_id' => $userId])->first();
+        if (! $loan) throw ApiError::notFound('LOAN_NOT_FOUND', 'Borrowed book record not found');
+        return self::serializeLoan($loan);
     }
 
     // ------------------------------------------------------------------ Sync Conflicts

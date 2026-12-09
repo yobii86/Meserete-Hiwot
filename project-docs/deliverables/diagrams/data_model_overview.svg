@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-10-16T06:33:47.022975</dc:date>
+    <dc:date>2026-11-26T14:00:00</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -292,9 +292,9 @@ z
     <text style="font-weight: 700; font-size: 10px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="342" y="463.990204" transform="rotate(-0 342 463.990204)">Finance &amp; property</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 8px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(296.054375 479.052418)">payments · payment_rates</text>
-    <text style="font-size: 8px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(298.0525 487.993199)">items · borrowings · fines</text>
-    <text style="font-size: 8px; font-family: 'Segoe UI'; fill: #8a7a7d" transform="translate(279.479375 496.848981)">property_requests · library_requests</text>
+    <text style="font-size: 8px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="342" y="479.052418">payments · payment_rates · receipts</text>
+    <text style="font-size: 8px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="342" y="487.993199">items · borrowings · fines · books</text>
+    <text style="font-size: 8px; font-family: 'Segoe UI'; text-anchor: middle; fill: #8a7a7d" x="342" y="496.848981">library_copies · loans · property_requests</text>
    </g>
    <g id="text_17">
     <text style="font-weight: 700; font-size: 10px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="565.2" y="464.002704" transform="rotate(-0 565.2 464.002704)">Projects &amp; chat</text>
@@ -329,7 +329,7 @@ z
     <text style="font-size: 7px; font-family: 'Segoe UI'; text-anchor: middle; fill: #3d2e31" x="230.4" y="471.978521" transform="rotate(-0 230.4 471.978521)">dues</text>
    </g>
    <g id="text_22">
-    <text style="font-size: 7.6px; font-family: 'Segoe UI'; text-anchor: start; fill: #8a7a7d" x="18.36" y="544.968" transform="rotate(-0 18.36 544.968)">Selection scoring reads attendance (Programs), approved/published exam marks (Education), contributions (Finance) and department participation (Members &amp; HR). Class-to-program links are in development (unreleased).</text>
+    <text style="font-size: 7.6px; font-family: 'Segoe UI'; text-anchor: start; fill: #8a7a7d" x="18.36" y="544.968" transform="rotate(-0 18.36 544.968)">165 unique tables (51 migrations). Selection scoring reads attendance, approved/published exam marks, contributions and dept participation; program_edu_classes is implemented.</text>
    </g>
   </g>
  </g>

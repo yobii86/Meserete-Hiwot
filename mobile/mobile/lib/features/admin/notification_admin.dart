@@ -141,11 +141,12 @@ class NotificationHealthScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(_healthProvider),
         data: (h) {
           final fcm = asJson(h['fcm']);
+          final emailStatus = asJson(h['email_status']);
           Widget ok(bool v) => Icon(v ? Icons.check_circle_rounded : Icons.cancel_rounded, color: v ? AppColors.success : AppColors.danger, size: 20);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
             SettingsGroup(title: l.providers, children: [
               ListTile(leading: ok(fcm['ready'] == true), title: Text(l.fcmReady), subtitle: fcm['error'] == null ? null : Text('${fcm['error']}')),
-              ListTile(leading: ok(h['email_configured'] == true), title: Text(l.emailConfigured)),
+              ListTile(leading: ok(h['email_configured'] == true), title: Text(l.emailConfigured), subtitle: emailStatus['error'] == null ? null : Text('${emailStatus['error']}')),
               ListTile(leading: ok(h['jobs_enabled'] == true), title: Text(l.backgroundJobs)),
               SettingsTile(label: l.registeredDevices, value: '${asIntOr(h['devices'])}'),
             ]),

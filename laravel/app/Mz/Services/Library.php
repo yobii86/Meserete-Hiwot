@@ -201,6 +201,20 @@ final class Library
 
         $copiesAvail = DB::table('library_copies')->where(['item_id' => $id, 'status' => 'available'])->count();
         $copiesTotal = DB::table('library_copies')->where('item_id', $id)->count();
+        $copiesList = $i->kind === 'physical'
+            ? DB::table('library_copies')
+                ->where('item_id', $id)
+                ->orderBy('copy_no')
+                ->get(['id', 'copy_no', 'copy_code', 'condition', 'location', 'status'])
+                ->map(fn ($c) => [
+                    'id' => (int) $c->id,
+                    'copy_no' => (int) $c->copy_no,
+                    'copy_code' => $c->copy_code,
+                    'condition' => $c->condition,
+                    'location' => $c->location,
+                    'status' => $c->status,
+                ])->all()
+            : [];
 
         return self::serializeBook($i, [
             'my_request' => $myReq,
@@ -213,6 +227,7 @@ final class Library
             ] : null,
             'copies_available' => $copiesTotal > 0 ? $copiesAvail : (int) $i->available_quantity,
             'copies_total' => $copiesTotal > 0 ? $copiesTotal : (int) $i->quantity,
+            'copies' => $copiesList,
         ]);
     }
 
@@ -251,6 +266,7 @@ final class Library
             'condition' => $i->condition ?? null,
             'location' => $i->location ?? null,
             'notes' => $i->notes ?? null,
+            'copies' => $extra['copies'] ?? null,
         ];
     }
 
@@ -273,7 +289,7 @@ final class Library
         }
         $cats = $q->get();
 
-        $countsQ = DB::table('items')
+        $countsQ = DB::table(self::bookTable())
             ->whereNull('deleted_at')
             ->where('status', 'active')
             ->whereNotNull('library_category_id');
@@ -368,7 +384,7 @@ final class Library
         $existing = DB::table('library_categories')->where('id', $id)->first();
         if (! $existing) throw ApiError::notFound('CATEGORY_NOT_FOUND', 'Category not found');
 
-        $hasBooks = DB::table('items')->where('library_category_id', $id)->whereNull('deleted_at')->exists();
+        $hasBooks = DB::table(self::bookTable())->where('library_category_id', $id)->whereNull('deleted_at')->exists();
         if ($hasBooks) throw ApiError::conflict('CATEGORY_HAS_BOOKS', 'Cannot delete category containing active books');
 
         $hasChildren = DB::table('library_categories')->where('parent_id', $id)->exists();
@@ -502,17 +518,18 @@ final class Library
 
     public static function uploadNarration(array $actx, int $id, mixed $file, ?int $duration = null): array
     {
-        $i = DB::table('items')->where(['id' => $id, 'status' => 'active'])->whereNull('deleted_at')->first();
+        $table = self::bookTable();
+        $i = DB::table($table)->where(['id' => $id, 'status' => 'active'])->whereNull('deleted_at')->first();
         if (! $i) throw ApiError::notFound('BOOK_NOT_FOUND', 'Book not found');
 
         $saved = Storage::save('audio', Storage::FOLDERS['BOOKS'], $file);
-        DB::table('items')->where('id', $id)->update([
+        DB::table($table)->where('id', $id)->update([
             'narration_path' => $saved['path'],
             'narration_mime' => $saved['mime'] ?? 'audio/mpeg',
             'narration_duration' => $duration ?: ($saved['duration'] ?? null),
         ]);
 
-        Audit::log($actx, 'library.narration_upload', 'item', $id, ['path' => $saved['path']]);
+        Audit::log($actx, 'library.narration_upload', 'book', $id, ['path' => $saved['path']]);
         return self::book($actx['auth'], $id);
     }
 
@@ -528,6 +545,9 @@ final class Library
             'review_note' => $r->review_note,
             'reviewed_at' => $r->reviewed_at,
             'borrowing_id' => $r->borrowing_id ? (int) $r->borrowing_id : null,
+            'loan_id' => ! empty($r->loan_id) ? (int) $r->loan_id : null,
+            'copy_id' => ! empty($r->copy_id) ? (int) $r->copy_id : null,
+            'copy_code' => $r->copy_code ?? null,
             'book' => [
                 'id' => (int) $r->item_id,
                 'title' => $r->item_name,
@@ -548,18 +568,39 @@ final class Library
 
     private static function requestQuery()
     {
-        return DB::table('library_requests as r')->join('items as i', 'i.id', '=', 'r.item_id')->join('users as u', 'u.id', '=', 'r.user_id')
-            ->select('r.*', 'i.name as item_name', 'i.code as item_code', 'i.author as item_author', 'i.image as item_image', 'i.available_quantity as item_available',
-                'u.full_name as user_name', 'u.phone as user_phone', 'u.member_no as user_no', 'u.member_group as user_group');
+        $table = self::bookTable();
+        $qb = DB::table('library_requests as r')
+            ->join("{$table} as i", 'i.id', '=', 'r.item_id')
+            ->join('users as u', 'u.id', '=', 'r.user_id');
+
+        $cols = [
+            'r.*', 'i.name as item_name', 'i.code as item_code', 'i.author as item_author', 'i.image as item_image', 'i.available_quantity as item_available',
+            'u.full_name as user_name', 'u.phone as user_phone', 'u.member_no as user_no', 'u.member_group as user_group',
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('library_requests', 'copy_id')) {
+            $qb->leftJoin('library_copies as lc', 'lc.id', '=', 'r.copy_id');
+            $cols[] = 'lc.copy_code';
+        }
+        return $qb->select($cols);
     }
 
     public static function request(array $actx, int $itemId, array $in): array
     {
         $auth = $actx['auth'];
-        $i = DB::table('items')->where(['id' => $itemId, 'status' => 'active'])->whereNull('deleted_at')->first();
+        $table = self::bookTable();
+        $i = DB::table($table)->where(['id' => $itemId, 'status' => 'active'])->whereNull('deleted_at')->first();
         if (! $i) throw ApiError::notFound('BOOK_NOT_FOUND', 'Book not found');
         if ($i->domain === 'timhirt') \App\Mz\Http\ModuleGate::assert($auth, 'education');
         if ($i->kind !== 'physical') throw ApiError::conflict('BOOK_IS_DIGITAL', 'Digital books are downloaded, not borrowed');
+
+        $copyId = ! empty($in['copy_id']) ? (int) $in['copy_id'] : null;
+        if ($copyId) {
+            $copy = DB::table('library_copies')->where(['id' => $copyId, 'item_id' => $itemId])->first();
+            if (! $copy) throw ApiError::notFound('COPY_NOT_FOUND', 'Selected copy not found for this book');
+            if ($copy->status !== 'available') {
+                throw ApiError::conflict('COPY_UNAVAILABLE', 'Selected copy is not available right now');
+            }
+        }
 
         // Check if user already has an active borrowing in borrowings
         $activeBorrowing = DB::table('borrowings')
@@ -585,8 +626,11 @@ final class Library
             ]);
         }
 
-        // Check book availability
-        $avail = (int) ($i->available_quantity ?? $i->quantity ?? 0);
+        // Check book availability (prefer library_copies when copies exist)
+        $copiesTotal = DB::table('library_copies')->where('item_id', $itemId)->count();
+        $avail = $copiesTotal > 0
+            ? DB::table('library_copies')->where(['item_id' => $itemId, 'status' => 'available'])->count()
+            : (int) ($i->available_quantity ?? $i->quantity ?? 0);
         if ($avail <= 0) {
             throw ApiError::conflict('BOOK_UNAVAILABLE', 'This book has no copies available to borrow right now');
         }
@@ -605,7 +649,7 @@ final class Library
 
         // Lock & insert under transaction to prevent concurrent duplicate submissions
         $createdNew = false;
-        $id = DB::transaction(function () use ($auth, $itemId, $qty, $in, &$createdNew) {
+        $id = DB::transaction(function () use ($auth, $itemId, $copyId, $qty, $in, &$createdNew) {
             $locked = DB::table('library_requests')
                 ->where(['user_id' => $auth->id, 'item_id' => $itemId])
                 ->whereIn('status', self::OPEN)
@@ -616,7 +660,7 @@ final class Library
             }
 
             $createdNew = true;
-            return DB::table('library_requests')->insertGetId([
+            $row = [
                 'user_id' => $auth->id,
                 'item_id' => $itemId,
                 'quantity' => $qty,
@@ -625,7 +669,11 @@ final class Library
                 'status' => 'requested',
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ];
+            if ($copyId && \Illuminate\Support\Facades\Schema::hasColumn('library_requests', 'copy_id')) {
+                $row['copy_id'] = $copyId;
+            }
+            return DB::table('library_requests')->insertGetId($row);
         });
 
         if ($createdNew) {
@@ -642,7 +690,13 @@ final class Library
 
     public static function myRequests(AuthContext $auth, array $page): array
     {
-        $res = Page::paginate(self::requestQuery()->where('r.user_id', $auth->id)->orderByRaw("FIELD(r.status, 'approved', 'requested', 'issued', 'rejected', 'cancelled')")->orderByDesc('r.id'), $page);
+        $res = Page::paginate(
+            self::requestQuery()
+                ->where('r.user_id', $auth->id)
+                ->orderByRaw("CASE r.status WHEN 'approved' THEN 1 WHEN 'requested' THEN 2 WHEN 'issued' THEN 3 WHEN 'rejected' THEN 4 WHEN 'cancelled' THEN 5 ELSE 6 END")
+                ->orderByDesc('r.id'),
+            $page
+        );
         $res['items'] = array_map(fn ($r) => self::serializeRequest($r), $res['items']);
         return $res;
     }
@@ -660,7 +714,9 @@ final class Library
     // ------------------------------------------------------------------ librarian
     public static function adminRequests(array $f, array $page): array
     {
-        $qb = self::requestQuery()->orderByRaw("FIELD(r.status, 'requested', 'approved', 'issued', 'rejected', 'cancelled')")->orderBy('r.id');
+        $qb = self::requestQuery()
+            ->orderByRaw("CASE r.status WHEN 'requested' THEN 1 WHEN 'approved' THEN 2 WHEN 'issued' THEN 3 WHEN 'rejected' THEN 4 WHEN 'cancelled' THEN 5 ELSE 6 END")
+            ->orderBy('r.id');
         if (! empty($f['status'])) $qb->whereIn('r.status', (array) $f['status']);
         if (! empty($f['domain'])) $qb->where('i.domain', $f['domain']);
         if (! empty($f['q'])) $qb->where(fn ($w) => $w->where('u.full_name', 'like', "%{$f['q']}%")->orWhere('i.name', 'like', "%{$f['q']}%")->orWhere('i.code', 'like', "{$f['q']}%"));
@@ -691,11 +747,11 @@ final class Library
         $r = DB::transaction(function () use ($actx, $id, $note) {
             $r = self::open($id);
             if ($r->status !== 'requested') throw ApiError::conflict('REQUEST_CLOSED', 'Already approved');
-            DB::table('library_requests')->where('id', $id)->update(['status' => 'approved', 'review_note' => $note, 'reviewed_by' => $actx['auth']->id, 'reviewed_at' => DB::raw('NOW()')]);
+            DB::table('library_requests')->where('id', $id)->update(['status' => 'approved', 'review_note' => $note, 'reviewed_by' => $actx['auth']->id, 'reviewed_at' => now()]);
             Audit::log($actx, 'library.request_approve', 'library_request', $id, ['note' => $note], inTrx: true);
             return $r;
         });
-        self::tell($r, 'approved', DB::table('items')->where('id', $r->item_id)->value('name'));
+        self::tell($r, 'approved', (string) DB::table(self::bookTable())->where('id', $r->item_id)->value('name'));
         return self::serializeRequest(self::requestQuery()->where('r.id', $id)->first());
     }
 
@@ -703,22 +759,64 @@ final class Library
     {
         $r = DB::transaction(function () use ($actx, $id, $reason) {
             $r = self::open($id);
-            DB::table('library_requests')->where('id', $id)->update(['status' => 'rejected', 'review_note' => $reason, 'reviewed_by' => $actx['auth']->id, 'reviewed_at' => DB::raw('NOW()')]);
+            DB::table('library_requests')->where('id', $id)->update(['status' => 'rejected', 'review_note' => $reason, 'reviewed_by' => $actx['auth']->id, 'reviewed_at' => now()]);
             Audit::log($actx, 'library.request_reject', 'library_request', $id, ['reason' => $reason], inTrx: true);
             return $r;
         });
-        self::tell($r, 'rejected', DB::table('items')->where('id', $r->item_id)->value('name'), ['reason' => $reason]);
+        self::tell($r, 'rejected', (string) DB::table(self::bookTable())->where('id', $r->item_id)->value('name'), ['reason' => $reason]);
         return self::serializeRequest(self::requestQuery()->where('r.id', $id)->first());
     }
 
     public static function issue(array $actx, int $id, array $in): array
     {
-        DB::transaction(function () use ($actx, $id, $in) {
-            $r = self::open($id);
-            $borrowingId = Borrowings::issueForRequest($actx, (int) $r->user_id, (int) $r->item_id, (int) $r->quantity, $in);
-            DB::table('library_requests')->where('id', $id)->update(['status' => 'issued', 'borrowing_id' => $borrowingId, 'reviewed_by' => $actx['auth']->id, 'reviewed_at' => DB::raw('NOW()')]);
-            Audit::log($actx, 'library.request_issue', 'library_request', $id, ['borrowing_id' => $borrowingId], inTrx: true);
-        });
+        $r = DB::table('library_requests')->where('id', $id)->first();
+        if (! $r) throw ApiError::notFound('REQUEST_NOT_FOUND', 'Request not found');
+        if (! in_array($r->status, self::OPEN, true)) throw ApiError::conflict('REQUEST_CLOSED', 'This request is already closed');
+
+        // Resolve copy: explicit copy_id in payload -> request's copy_id -> first available copy
+        $copyId = ! empty($in['copy_id']) ? (int) $in['copy_id'] : (! empty($r->copy_id) ? (int) $r->copy_id : null);
+        if ($copyId) {
+            $copy = DB::table('library_copies')->where(['id' => $copyId, 'item_id' => $r->item_id, 'status' => 'available'])->first();
+            if (! $copy) $copyId = null;
+        }
+        if (! $copyId) {
+            $copy = DB::table('library_copies')->where(['item_id' => $r->item_id, 'status' => 'available'])->orderBy('copy_no')->first();
+            if ($copy) {
+                $copyId = (int) $copy->id;
+            } else {
+                // Legacy book without copies rows: ensure a copy exists if available_quantity > 0
+                $book = DB::table(self::bookTable())->where('id', $r->item_id)->first();
+                if ($book && (int) $book->available_quantity > 0 && DB::table('library_copies')->where('item_id', $r->item_id)->count() === 0) {
+                    $createdCopy = LibraryCirculation::addCopy($actx, (int) $r->item_id, ['condition' => 'good'], adjustBookQty: false);
+                    $copyId = $createdCopy['id'];
+                }
+            }
+        }
+        if (! $copyId) {
+            throw ApiError::conflict('BOOK_UNAVAILABLE', 'No available copy found to issue for this book');
+        }
+
+        $dueOn = ($in['due_on'] ?? null) ?: Dates::addDays(Dates::todayLocal(), (int) ($in['loan_days'] ?? 14));
+        $loan = LibraryCirculation::checkout($actx, [
+            'copy_id' => $copyId,
+            'user_id' => (int) $r->user_id,
+            'due_on' => $dueOn,
+            'signature' => $in['signature'] ?? null,
+            'notes' => $in['notes'] ?? null,
+        ]);
+
+        $up = [
+            'status' => 'issued',
+            'reviewed_by' => $actx['auth']->id,
+            'reviewed_at' => now(),
+            'updated_at' => now(),
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('library_requests', 'loan_id')) {
+            $up['loan_id'] = $loan['id'];
+        }
+        DB::table('library_requests')->where('id', $id)->update($up);
+        Audit::log($actx, 'library.request_issue', 'library_request', $id, ['loan_id' => $loan['id'], 'copy_id' => $copyId]);
+
         return self::serializeRequest(self::requestQuery()->where('r.id', $id)->first());
     }
 
@@ -851,9 +949,9 @@ final class Library
             if ($dupQ->exists()) throw ApiError::conflict('ITEM_CODE_TAKEN', 'Book code already exists');
 
             $status = $data['status'] ?? ($existing ? $existing->status : 'active');
-            $domain = ! empty($data['domain']) ? $data['domain'] : ($existing ? $existing->domain : 'mezmur');
-            $qty = isset($data['quantity']) ? (int) $data['quantity'] : ($existing ? $existing->quantity : 1);
-            $borrowed = $existing ? ($existing->quantity - $existing->available_quantity) : 0;
+            $domain = ! empty($data['domain']) ? $data['domain'] : ($existing ? $existing->domain : 'timhirt');
+            $qty = max(1, isset($data['quantity']) ? (int) $data['quantity'] : ($existing ? $existing->quantity : 1));
+            $borrowed = $existing ? max(0, $existing->quantity - $existing->available_quantity) : 0;
             if ($qty < $borrowed) throw ApiError::field('quantity', 'QUANTITY_BELOW_BORROWED');
             $available = $qty - $borrowed;
 
@@ -891,8 +989,55 @@ final class Library
                 Audit::log($actx, 'library.physical_book_create', 'book', $bookId, ['name' => $name, 'status' => $status], inTrx: true);
             }
 
+            // Ensure library_copies exist up to $qty so members and circulation staff can select copies
+            $existingCopiesCount = DB::table('library_copies')->where('item_id', $bookId)->count();
+            if ($existingCopiesCount < $qty) {
+                $catCode = $categoryId ? (DB::table('library_categories')->where('id', $categoryId)->value('code') ?: 'GEN') : 'GEN';
+                $maxCopyNo = (int) DB::table('library_copies')->where('item_id', $bookId)->max('copy_no');
+                $toCreate = $qty - $existingCopiesCount;
+                for ($cIdx = 1; $cIdx <= $toCreate; $cIdx++) {
+                    $copyNo = $maxCopyNo + $cIdx;
+                    $copyCode = sprintf('LIB-%s-%04d-%02d', $catCode, $bookId, $copyNo);
+                    DB::table('library_copies')->insert([
+                        'item_id' => $bookId,
+                        'copy_no' => $copyNo,
+                        'copy_code' => $copyCode,
+                        'condition' => 'good',
+                        'location' => $row['location'] ?? null,
+                        'status' => 'available',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
             return self::book($actx['auth'], $bookId);
         });
+    }
+
+    public static function deleteBook(array $actx, int $id): array
+    {
+        $table = self::bookTable();
+        $book = DB::table($table)->where('id', $id)->whereNull('deleted_at')->first();
+        if (! $book) throw ApiError::notFound('BOOK_NOT_FOUND', 'Book not found');
+
+        $hasActiveLoan = DB::table('library_loans as l')
+            ->join('library_copies as c', 'c.id', '=', 'l.copy_id')
+            ->where('c.item_id', $id)
+            ->where('l.status', 'active')
+            ->exists();
+        if ($hasActiveLoan) {
+            throw ApiError::conflict('BOOK_ON_LOAN', 'Cannot delete a book with active loans');
+        }
+
+        DB::table($table)->where('id', $id)->update([
+            'deleted_at' => now(),
+            'status' => 'retired',
+            'updated_by' => $actx['auth']->id,
+            'updated_at' => now(),
+        ]);
+        Audit::log($actx, 'library.book_delete', 'book', $id, ['name' => $book->name]);
+        return ['id' => $id, 'deleted' => true];
     }
 
     public static function uploadDigitalBookFile(array $actx, int $id, \Illuminate\Http\UploadedFile $file): array

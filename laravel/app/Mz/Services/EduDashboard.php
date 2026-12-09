@@ -75,21 +75,6 @@ final class EduDashboard
         $assignedGrades = EduLearning::studentAssignedGrades($auth->id);
         $mySubjects = EduLearning::studentAssignedClassSubjects($auth->id);
 
-        if (empty($mySubjects) && ($isAdmin || $auth->isAdmin || $isEditor)) {
-            $adminSubjects = EduLearning::subjects($auth, null);
-            $mySubjects = array_map(function ($s) {
-                return $s + [
-                    'assigned_grade' => 7,
-                    'grade' => 7,
-                    'enrolled' => true,
-                    'can_open' => true,
-                ];
-            }, $adminSubjects);
-            if (empty($assignedGrades)) {
-                $assignedGrades = [7];
-            }
-        }
-
         return [
             'featured' => EduLearning::featured($auth),
             'categories' => EduLearning::categories($auth),
@@ -387,7 +372,8 @@ final class EduDashboard
             ];
         }
 
-        // Add recent quiz attempts
+        // Add recent quiz attempts (respecting pending manual grading & release_at masking)
+        $nowSql = Dates::sql(Dates::now());
         $recentAttempts = DB::table('edu_quiz_attempts as a')
             ->join('edu_quizzes as q', 'q.id', '=', 'a.quiz_id')
             ->leftJoin('edu_courses as co', 'co.id', '=', 'q.course_id')
@@ -395,12 +381,15 @@ final class EduDashboard
             ->whereIn('a.status', ['submitted', 'graded', 'pending_grading'])
             ->orderByDesc('a.submitted_at')
             ->limit(3)
-            ->get(['a.id as attempt_id', 'q.title as quiz_title', 'co.name as course_name', 'a.auto_score', 'a.manual_score', 'a.max_score', 'a.submitted_at']);
+            ->get(['a.id as attempt_id', 'q.title as quiz_title', 'q.results_release_at', 'co.name as course_name', 'a.status', 'a.needs_grading', 'a.auto_score', 'a.manual_score', 'a.max_score', 'a.submitted_at']);
 
         foreach ($recentAttempts as $ra) {
+            $pending = ! empty($ra->needs_grading)
+                || $ra->status === 'pending_grading'
+                || (! empty($ra->results_release_at) && $ra->results_release_at > $nowSql);
             $totalScore = (float) ($ra->auto_score ?? 0) + (float) ($ra->manual_score ?? 0);
             $maxScore = (float) ($ra->max_score ?? 0);
-            $scoreText = $maxScore > 0 ? Num::n($totalScore) . ' / ' . Num::n($maxScore) : '';
+            $scoreText = $pending ? 'Pending results' : ($maxScore > 0 ? Num::n($totalScore) . ' / ' . Num::n($maxScore) : '');
             $recentActivities[] = [
                 'type' => 'quiz_completed',
                 'title' => $ra->quiz_title,

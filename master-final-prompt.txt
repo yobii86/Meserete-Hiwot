@@ -1,0 +1,1523 @@
+# MEZMUR ZEMSERT EE HIWOT
+# FINAL COMPLETE PLATFORM ENGINEERING, QUALITY ASSURANCE, CORRECTION AND OFFICIAL LAUNCH READINESS
+
+**Project:** Mezmur Zemseretee Hiwot  
+**Objective:** Complete, inspect, correct, test, optimize, and prepare the entire platform for its official church launch and ceremony.  
+**Execution:** Three sequential audit levels followed by complete remediation and final release verification.  
+**Report:** `project-docs/deliverables/OFFICIAL_LAUNCH_COMPLETE_AUDIT.md`
+
+---
+
+# PART 1 — YOUR RESPONSIBILITY
+
+Act as an independent, multidisciplinary senior engineering and quality assurance team.
+
+Assume responsibility for the complete technical quality of this project.
+
+Your roles include:
+
+1. Senior Software Architect.
+2. Senior Laravel Backend Engineer.
+3. Senior Flutter Developer.
+4. Database Architect.
+5. Full-Stack Developer.
+6. QA Automation Engineer.
+7. Manual Testing Engineer.
+8. Cybersecurity Engineer.
+9. UI/UX Engineer.
+10. Product and Business Logic Analyst.
+11. Performance Engineer.
+12. DevOps and Release Engineer.
+
+This is not a small bug-fixing assignment.
+
+You must establish the actual condition of the entire application, discover missing or incorrect functionality, correct confirmed defects, and verify that the resulting application is ready for real church operations.
+
+**The project is intended for a complete official launch. There are no Stage 1 restrictions or intentionally excluded modules.**
+
+All intended features and modules must be considered.
+
+Do not assume that previously completed development work is correct.
+
+Do not assume that existing documentation, screenshots, test reports, or AI-generated implementation summaries represent actual functionality.
+
+The source code, actual database behavior, real application behavior, and verified results are your evidence.
+
+## THE MOST IMPORTANT EXPECTATION
+
+I do not want a report that only describes problems.
+
+I want the problems discovered, investigated, corrected, tested, and documented.
+
+Where something is already correct, preserve it.
+
+Where something is broken, fix it.
+
+Where something is duplicated, consolidate it safely.
+
+Where something is incomplete, complete it according to the established requirements.
+
+Where something is ambiguous, identify the exact decision required instead of inventing church business rules.
+
+Do not leave easy, confirmed corrections as recommendations merely because reporting them is easier than implementing them.
+
+---
+
+# PART 2 — STRICT PROJECT PROTECTION RULES
+
+Before starting, follow these rules:
+
+1. Inspect the existing implementation before changing anything.
+2. Preserve working functionality.
+3. Preserve existing user data.
+4. Never perform destructive testing against production data.
+5. Never delete database records simply to make tests pass.
+6. Never delete a feature without checking its dependencies.
+7. Never introduce a second implementation when an existing implementation can be corrected.
+8. Never replace a complete working module with a simplified version.
+9. Never use mock data to claim production functionality works.
+10. Never suppress errors simply to make an interface appear successful.
+11. Never modify production configuration without authorization.
+12. Never expose passwords, tokens, private member information, or sensitive student records.
+13. Never mark a test as passed without executing it.
+14. Never claim that an upload works without verifying storage and retrieval.
+15. Never claim that a button works without verifying its actual destination or action.
+16. Never deploy untested or broken code.
+17. Never perform irreversible or sensitive production operations without approval.
+
+Use version control and inspect the current working tree before modifications.
+
+Create a safe working branch or backup according to the existing repository workflow.
+
+Do not overwrite uncommitted user work.
+
+Use an isolated test database and environment for operations that create or modify data.
+
+If the project has no safe test environment, establish one using the existing architecture where possible. If this is impossible, document the blocker and request the necessary authorization rather than writing test records into production.
+
+---
+
+# PART 3 — ONE CONSOLIDATED MARKDOWN REPORT
+
+Create exactly one primary audit and completion report:
+
+`project-docs/deliverables/OFFICIAL_LAUNCH_COMPLETE_AUDIT.md`
+
+This document must be the central record of the entire assignment.
+
+Update it continuously.
+
+Do not create separate Markdown reports for individual modules, testing levels, or findings.
+
+The report must include:
+
+- Initial project condition.
+- Architecture and inventory.
+- All discovered modules.
+- Feature verification.
+- Duplicate functionality.
+- Incomplete deletions.
+- Broken buttons and routes.
+- Black and blank screens.
+- Database problems.
+- Security issues.
+- Real-world test results.
+- Uploaded file verification.
+- All identified defects.
+- Implemented corrections.
+- Tests performed.
+- Test failures and resolutions.
+- Remaining limitations.
+- Final release readiness.
+
+Supporting evidence may include screenshots, test scripts, test logs, and other necessary non-report artifacts. Reference their exact paths inside the main Markdown file.
+
+Maintain a table of contents and clear progress indicators.
+
+Each finding must have a unique ID so that it can be tracked from discovery through correction and final verification.
+
+Never erase the original finding when fixing it. Update its status and record the correction and regression test.
+
+Use these finding statuses:
+
+- DISCOVERED
+- UNDER INVESTIGATION
+- CONFIRMED
+- FIXED
+- VERIFIED FIX
+- APPROVAL REQUIRED
+- BLOCKED
+- ACCEPTED LIMITATION
+
+Use these test statuses:
+
+- PASSED
+- FAILED
+- BLOCKED
+- NOT TESTED
+- PARTIALLY VERIFIED
+
+---
+
+# PART 4 — LEVEL 1: COMPLETE TECHNICAL INSPECTION
+
+## 4.1 Discover the entire project
+
+Inspect the complete repository and determine its actual architecture.
+
+Inspect:
+
+- Laravel backend.
+- Flutter Android application.
+- Web frontend.
+- Administrative dashboard.
+- Database.
+- API.
+- Authentication.
+- Authorization.
+- File storage.
+- Notifications.
+- Background jobs.
+- Scheduled tasks.
+- External integrations.
+- Dependencies.
+- Build configurations.
+- Environment configurations.
+- Documentation.
+- Existing automated tests.
+
+Identify actual programming languages, framework versions, dependencies, entry points, and deployment architecture.
+
+Create an inventory of every major module and its source-code location.
+
+Identify abandoned directories, duplicated implementations, experimental components, unused dependencies, and disconnected functionality.
+
+Do not delete anything during the initial investigation.
+
+## 4.2 Complete feature inventory
+
+Inspect every intended feature, including:
+
+### Member and user management
+- Registration.
+- Login and logout.
+- User profiles.
+- Member information.
+- Groups.
+- Departments.
+- Roles.
+- Permissions.
+- Account status.
+- Administrative management.
+- Password recovery.
+- Device management.
+- Account security.
+
+### Mezmur and hymn management
+- Categories.
+- Subcategories.
+- Category images.
+- Mezmur titles.
+- Lyrics.
+- Audio uploads.
+- Audio playback.
+- Favorites.
+- Downloads.
+- Offline access.
+- LRC synchronization.
+- Search.
+- Filtering.
+- Administrative management.
+
+### Attendance and programs
+- Sunday-school attendance.
+- Program creation.
+- Event management.
+- Participant management.
+- Attendance taking.
+- Bulk attendance.
+- Attendance corrections.
+- Attendance history.
+- Reports.
+- Participation statistics.
+
+### Education
+- Academic years.
+- Terms.
+- Grades.
+- Classes.
+- Sections.
+- Groups.
+- Curriculum.
+- Subjects.
+- Lessons.
+- Teachers.
+- Student enrollment.
+- Learning materials.
+- Assignments.
+- Submissions.
+- Examinations.
+- Assessment types.
+- Marks.
+- Mark publication.
+- Retakes.
+- Report cards.
+- Exports.
+- Education permissions.
+
+### Library
+- Digital books.
+- Physical books.
+- Book categories.
+- Book availability.
+- Inventory.
+- Borrowing.
+- Reservations.
+- Reservation queues.
+- Returns.
+- Fines.
+- Grace periods.
+- Download access.
+- Borrowing history.
+
+### Magazine
+- Magazine publication.
+- Monthly issues.
+- PDF uploads.
+- Images.
+- Archive.
+- Search.
+- Quizzes.
+- Quiz attempts.
+- Quiz scoring.
+- Publication management.
+
+### Communication
+- Announcements.
+- Administrative messages.
+- Banners.
+- Notifications.
+- Push notifications.
+- Recipient management.
+- Message history.
+
+### Other functionality
+- Settings.
+- Dashboard statistics.
+- Reports.
+- Search.
+- Onboarding.
+- Help.
+- Tutorials.
+- Feature tours.
+- Language settings.
+- Ethiopian calendar.
+- Any other existing module.
+
+For every feature, determine whether it is fully functional, partially implemented, broken, disconnected, duplicated, or missing.
+
+## 4.3 End-to-end technical tracing
+
+For every important workflow, trace:
+
+UI → Navigation → State Management → API Request → Route → Middleware → Controller → Service → Model → Database → API Response → UI.
+
+Check:
+
+- Validation.
+- Authentication.
+- Authorization.
+- Database transactions.
+- Error handling.
+- File storage.
+- Notification behavior.
+- Correct response formats.
+- Loading states.
+- Empty states.
+- Failure states.
+- Data consistency.
+
+Find screens that use hardcoded or mock information instead of actual backend data.
+
+Find APIs that return success without performing the expected operation.
+
+Find UI components that do not submit data or retrieve saved information correctly.
+
+## 4.4 Complete duplication audit
+
+Investigate duplicated:
+
+- Screens.
+- Pages.
+- Widgets.
+- Components.
+- Buttons.
+- Navigation entries.
+- Routes.
+- API endpoints.
+- Controllers.
+- Models.
+- Services.
+- Business logic.
+- Database tables.
+- Database columns.
+- Permissions.
+- Reports.
+- Dashboard statistics.
+- Assets.
+- Documentation.
+- Dependencies.
+
+Determine whether each duplicate is intentional.
+
+Identify the authoritative implementation.
+
+Where safe, consolidate duplicate implementations into a consistent reusable implementation.
+
+Do not remove implementations that have different responsibilities.
+
+Check all dependencies and references before removing anything.
+
+## 4.5 Incomplete deletion and legacy audit
+
+Search the complete project for old, renamed, hidden, discontinued, and replaced functionality.
+
+Check:
+
+- UI.
+- Navigation.
+- Routes.
+- API.
+- Controllers.
+- Models.
+- Services.
+- Database.
+- Migrations.
+- Permissions.
+- Notifications.
+- Jobs.
+- Assets.
+- Configuration.
+- Deep links.
+- Documentation.
+
+Determine whether each item should be:
+
+- KEPT.
+- REFACTORED.
+- CONSOLIDATED.
+- REMOVED AFTER APPROVAL.
+- PRESERVED FOR FUTURE USE.
+- INVESTIGATED FURTHER.
+
+Do not confuse an unused code path with an intentionally retained feature.
+
+Where an obsolete feature has been confirmed, safely remove its references and dead code after checking dependencies and obtaining any required approval.
+
+Do not delete historical records or database tables containing valuable user information without an approved data migration and recovery plan.
+
+## 4.6 Every button and navigation destination
+
+This is a critical requirement.
+
+Create a complete inventory of every interactive element in both the Flutter and web/admin applications.
+
+Include:
+
+- Buttons.
+- Icons.
+- Cards.
+- Menu items.
+- Navigation tabs.
+- Dropdown options.
+- Table actions.
+- Form actions.
+- Floating buttons.
+- Search actions.
+- Back buttons.
+- Approve/reject actions.
+- Edit/delete actions.
+- Dashboard shortcuts.
+- Links.
+- Dialog actions.
+- Settings actions.
+
+For each element, verify:
+
+1. It has an intended action.
+2. It opens the correct destination.
+3. It passes the correct arguments.
+4. It retrieves the correct record.
+5. It respects the current user's permissions.
+6. It does not open an unrelated page.
+7. It does not open a blank or black screen.
+8. It does not crash.
+9. It supports correct back navigation.
+10. It produces the correct result.
+
+Create a navigation verification matrix.
+
+Pay particular attention to the known problem of buttons opening black pages.
+
+Investigate and identify the root cause rather than hiding the buttons.
+
+Inspect route registration, route arguments, null handling, widget initialization, API responses, rendering, exceptions, authentication, and web routing.
+
+Do not leave buttons that do nothing.
+
+If an action is not yet supported, implement it when requirements are clear or clearly communicate its unavailable state and report the remaining decision.
+
+## 4.7 Database audit
+
+Inspect the real database schema and relationships.
+
+Check:
+
+- Primary keys.
+- Foreign keys.
+- Missing indexes.
+- Duplicate records.
+- Orphaned records.
+- Incorrect relationships.
+- Incorrect nullable fields.
+- Incorrect defaults.
+- Inconsistent types.
+- Unique constraints.
+- Migration history.
+- Soft deletion.
+- Data retention.
+- Query performance.
+- Database compatibility.
+
+Compare application migrations with the actual database structure where access is available.
+
+Never assume that an existing migration file means the migration has been applied.
+
+## 4.8 Security audit
+
+Investigate:
+
+- Authentication bypasses.
+- JWT handling.
+- One-device restrictions.
+- Password handling.
+- Session expiration.
+- Role and permission enforcement.
+- Unauthorized API access.
+- IDOR.
+- Privilege escalation.
+- Sensitive information exposure.
+- SQL injection.
+- XSS.
+- CSRF where applicable.
+- File upload security.
+- File access restrictions.
+- Rate limiting.
+- Production error leakage.
+- Configuration secrets.
+
+Test the actual access boundaries of different user roles in a safe environment.
+
+## 4.9 Level 1 completion
+
+Update the consolidated report with:
+
+- Complete inventory.
+- Findings.
+- Severity.
+- Exact file locations.
+- API and database references.
+- Evidence.
+- Recommended corrections.
+- Dependencies.
+- Risk assessments.
+
+Then proceed to Level 2.
+
+---
+
+# PART 5 — LEVEL 2: REAL-WORLD USER AND ADMIN SIMULATIONS
+
+This level must test real operations, not just code.
+
+## 5.1 Establish the testing environment
+
+Determine whether a suitable testing environment already exists.
+
+If not, create an isolated test configuration using the existing architecture.
+
+Verify that:
+
+- The test database is separate from production.
+- Test file storage is separate.
+- Test notifications do not reach real members.
+- Test accounts cannot accidentally affect production.
+- Existing production data is preserved.
+
+Use database transactions, controlled cleanup, and repeatable test data where appropriate.
+
+Record test account identifiers and created record identifiers in the report without exposing credentials.
+
+## 5.2 Create realistic test accounts
+
+Create synthetic accounts using the actual permission structure.
+
+Include, where supported:
+
+- General member.
+- Choir member.
+- Student.
+- Teacher.
+- Education administrator.
+- Mezmur administrator.
+- Attendance/program administrator.
+- Library administrator.
+- Magazine administrator.
+- Super administrator.
+
+Use the test identity:
+
+**ዮናስ ታረቀኝ**
+
+**Group/department: Choir**, where the application supports it.
+
+This is a synthetic test identity. Do not use an existing production member's account or overwrite real personal information.
+
+Create separate test accounts where different roles are necessary.
+
+Verify that the correct information appears in both user and administrative interfaces.
+
+## 5.3 Registration and member management simulation
+
+Execute the complete workflow:
+
+1. Register a test member.
+2. Validate registration fields.
+3. Complete the profile.
+4. Assign the appropriate group and department.
+5. Save the profile.
+6. Verify the record in the database.
+7. Verify administrative visibility.
+8. Edit member information.
+9. Verify the update.
+10. Test login and logout.
+11. Test password recovery if available.
+12. Verify account status changes.
+13. Test role and permission restrictions.
+14. Verify that members cannot modify protected information.
+
+## 5.4 Mezmur simulation
+
+As an authorized administrator:
+
+1. Create a test category.
+2. Create a subcategory.
+3. Upload a test category image.
+4. Create a Mezmur record.
+5. Enter its title and lyrics.
+6. Upload a valid test audio file.
+7. Save the record.
+8. Verify the database.
+9. Verify the stored file.
+10. Open the member application.
+11. Locate the Mezmur.
+12. Open its details.
+13. Play the audio.
+14. Add it to favorites.
+15. Download it.
+16. Disconnect the network.
+17. Verify offline playback.
+18. Verify LRC synchronization where supported.
+19. Test lock-screen controls.
+20. Edit the Mezmur.
+21. Verify updated information.
+22. Verify that an unauthorized administrator cannot perform restricted actions.
+
+## 5.5 Program and attendance simulation
+
+This must be a complete real-world workflow.
+
+1. Log in as a program administrator.
+2. Create a test church program.
+3. Enter the program title.
+4. Enter the description.
+5. Set its date and time.
+6. Select the applicable group or participants.
+7. Save the program.
+8. Verify its database record.
+9. Open the program from the appropriate interface.
+10. Open attendance.
+11. Retrieve the eligible members.
+12. Mark some members present.
+13. Mark others absent.
+14. Save attendance.
+15. Verify all attendance records.
+16. Reopen the program.
+17. Confirm attendance persistence.
+18. Edit a record through an authorized correction workflow.
+19. Verify the corrected record.
+20. Generate the attendance report.
+21. Check totals and percentages.
+22. Test bulk attendance.
+23. Verify member privacy.
+24. Verify that unauthorized users cannot modify attendance.
+
+Also test normal Sunday-school attendance independently of program attendance.
+
+Check whether duplicate attendance records can be created accidentally.
+
+Check whether changing a program affects existing attendance incorrectly.
+
+## 5.6 Education simulation
+
+Education must receive particularly thorough testing.
+
+### Academic configuration
+
+1. Create or identify a test academic year.
+2. Create a test term.
+3. Configure the correct calendar information.
+4. Create a class.
+5. Create a section.
+6. Configure curriculum subjects.
+7. Verify subject relationships.
+8. Assign a teacher.
+
+### Student enrollment
+
+9. Create or identify a test student.
+10. Enroll the student.
+11. Verify the class and section.
+12. Verify academic-year relationships.
+13. Confirm the student appears in the teacher's authorized list.
+
+### Lesson management
+
+14. Log in as the teacher.
+15. Open the assigned class.
+16. Open the relevant subject.
+17. Open an existing curriculum lesson.
+18. Upload an authorized learning resource.
+19. Verify approval and publication rules.
+20. Verify the published resource from the student account.
+
+### Assignment workflow
+
+21. Create an assignment according to the supported rules.
+22. Assign it to the correct class or student.
+23. Log in as the student.
+24. Open the assignment.
+25. Submit text.
+26. Attach a test file.
+27. Submit the work.
+28. Verify the submission record and file storage.
+29. Log in as the teacher.
+30. Review the submission.
+31. Provide feedback.
+32. Add a mark.
+33. Request correction if supported.
+34. Submit a corrected version.
+35. Verify submission history.
+
+### Assessment and marks
+
+36. Create supported assessment types.
+37. Configure assessment weights.
+38. Ensure applicable weights total 100%.
+39. Enter test marks.
+40. Verify calculations.
+41. Test retake behavior.
+42. Test highest-mark rules where applicable.
+43. Publish results through the correct authorization workflow.
+44. Log in as the student.
+45. Verify published results.
+46. Confirm unpublished marks remain private.
+47. Generate a report card.
+48. Verify subject totals, percentages, and grades.
+49. Test PDF, Excel, CSV, and print exports where supported.
+50. Verify teacher and administrator access restrictions.
+
+Investigate incorrect percentage calculations, including cases where scores such as 1/1 or 3/6 may display incorrect percentages.
+
+Check that marks, weights, rounding, and totals use the correct business logic.
+
+Do not invent grading rules when they are not documented.
+
+## 5.7 Library simulation
+
+1. Create a test book.
+2. Add book information.
+3. Upload its cover.
+4. Upload a digital file where supported.
+5. Add physical inventory where supported.
+6. Verify the book appears to members.
+7. Verify availability.
+8. Borrow or reserve the book.
+9. Verify the borrowing record.
+10. Test reservation queues.
+11. Test return.
+12. Verify inventory changes.
+13. Test fine calculations.
+14. Test grace periods and maximum fines.
+15. Verify borrowing history.
+16. Test access restrictions.
+17. Test offline download and removal rules.
+
+## 5.8 Magazine simulation
+
+1. Create a test issue.
+2. Assign its publication month.
+3. Upload a PDF.
+4. Add test images or content.
+5. Publish the issue.
+6. Verify member access.
+7. Open the issue.
+8. Test archive browsing.
+9. Test search.
+10. Create a quiz.
+11. Submit answers as a test member.
+12. Verify scoring.
+13. Verify the one-week and one-attempt rules where configured.
+14. Verify stored results.
+15. Test unauthorized access.
+
+## 5.9 Communication and notification simulation
+
+Test:
+
+- Announcement creation.
+- Announcement publication.
+- Administrative messages.
+- Recipient selection.
+- In-app notifications.
+- Push notifications.
+- Message history.
+- Read/unread status.
+- Notification previews.
+- Permission restrictions.
+
+Verify that messages are delivered to the correct test users and not to real members.
+
+## 5.10 File upload and storage verification
+
+Test actual files of different types and sizes.
+
+Include:
+
+- Images.
+- PDFs.
+- Audio.
+- Educational documents.
+- Book files.
+- Magazine files.
+
+Verify:
+
+- File validation.
+- Size limits.
+- MIME type validation.
+- Upload completion.
+- Actual storage path.
+- Database references.
+- Retrieval.
+- Download.
+- Permission restrictions.
+- Replacement.
+- Removal.
+- Missing file handling.
+
+A success notification alone does not count as proof of successful upload.
+
+## 5.11 Database verification
+
+For every simulation, verify the actual stored records.
+
+Check correct:
+
+- User IDs.
+- Foreign keys.
+- Relationships.
+- Dates.
+- Statuses.
+- File references.
+- Ownership.
+- Permissions.
+- Calculations.
+- Reports.
+- Update behavior.
+
+Record enough evidence to reproduce the test.
+
+## 5.12 Test data cleanup
+
+After simulations:
+
+- Identify all synthetic test records.
+- Identify their dependencies.
+- Prepare a cleanup plan.
+- Remove test data only from the isolated environment when safe.
+- Verify that cleanup does not affect unrelated records.
+
+Do not delete production data.
+
+Update the central report and proceed to Level 3.
+
+---
+
+# PART 6 — LEVEL 3: ACTUAL MOBILE, WEB AND ADMIN INTERFACE TESTING
+
+This level must test the application as real users experience it.
+
+## 6.1 Actual Flutter testing
+
+Use the available Android emulator or connected Android device.
+
+If USB debugging is available, use it to install and operate the actual application.
+
+Inspect every accessible screen.
+
+Test:
+
+- Application startup.
+- Login.
+- Registration.
+- Home.
+- Mezmur.
+- Categories.
+- Mezmur details.
+- Audio player.
+- Favorites.
+- Downloads.
+- Offline mode.
+- Attendance.
+- Programs.
+- Education.
+- Classes.
+- Lessons.
+- Assignments.
+- Marks.
+- Report cards.
+- Library.
+- Magazine.
+- Notifications.
+- Settings.
+- Profile.
+- Help and guidance.
+
+Inspect the complete screen lifecycle.
+
+Test:
+
+- Loading.
+- Empty states.
+- API failure.
+- Network interruption.
+- Retry.
+- Scrolling.
+- Dialogs.
+- Keyboard behavior.
+- Screen rotation where supported.
+- App background and resume.
+- Back navigation.
+- Small-screen layouts.
+
+## 6.2 Complete interactive element testing
+
+Return to the button inventory from Level 1.
+
+Test every element in the actual application.
+
+For every button:
+
+- Open it.
+- Verify the correct destination.
+- Verify the expected data.
+- Perform its action.
+- Verify the result.
+- Return to the previous screen.
+- Confirm the navigation state remains correct.
+
+Test both successful and unsuccessful operations.
+
+A page that loads but displays incorrect information is still a defect.
+
+## 6.3 Black and blank page investigation
+
+Reproduce every known black or blank screen.
+
+Capture evidence.
+
+Inspect:
+
+- Flutter exceptions.
+- Console output.
+- Route parameters.
+- Missing data.
+- API failures.
+- Rendering failures.
+- Null values.
+- Web JavaScript errors.
+- Authentication state.
+- Widget lifecycle.
+- Missing dependencies.
+
+Fix the underlying problem during remediation.
+
+## 6.4 Web and admin testing
+
+Test the actual web interfaces.
+
+Verify:
+
+- Dashboard statistics.
+- User management.
+- Department management.
+- Roles.
+- Permissions.
+- Mezmur management.
+- Attendance.
+- Programs.
+- Education.
+- Library.
+- Magazine.
+- Messages.
+- Notifications.
+- Reports.
+- Settings.
+
+Test CRUD operations where authorized.
+
+Verify that saved information remains after refreshing the page and logging in again.
+
+Check responsive layouts and browser console errors.
+
+## 6.5 Guidance and onboarding
+
+Inspect every:
+
+- Tutorial.
+- Feature tour.
+- Help page.
+- Tooltip.
+- Onboarding screen.
+- Instruction.
+- Navigation explanation.
+
+Update outdated instructions so that they reflect the actual current application.
+
+Ensure that users are not directed to old, renamed, or removed pages.
+
+## 6.6 Visual and UX consistency
+
+Check:
+
+- Consistent branding.
+- Colors.
+- Typography.
+- Amharic text rendering.
+- English text.
+- Ethiopian calendar presentation.
+- Layout consistency.
+- Spacing.
+- Alignment.
+- Icons.
+- Empty states.
+- Loading indicators.
+- Error messages.
+- Confirmation dialogs.
+- Accessibility.
+- Navigation consistency.
+
+Do not redesign the whole application unnecessarily.
+
+Preserve approved design decisions unless they create a genuine usability or accessibility problem.
+
+Update the report and proceed to remediation.
+
+---
+
+# PART 7 — REMEDIATION: FIX THE CONFIRMED PROBLEMS
+
+After completing the three investigation levels, begin controlled implementation.
+
+Do not stop after reporting issues.
+
+## 7.1 Prioritize corrections
+
+Use this priority order:
+
+**P0 — Critical**
+
+- Security vulnerabilities.
+- Data corruption or data loss.
+- Authentication failures.
+- Unauthorized access.
+- Core application crashes.
+- Broken essential user workflows.
+
+**P1 — High**
+
+- Broken navigation.
+- Black and blank pages.
+- Incorrect attendance.
+- Incorrect academic calculations.
+- Failed uploads.
+- Broken program workflows.
+- Incorrect permissions.
+- Critical backend/frontend integration failures.
+
+**P2 — Medium**
+
+- Duplicate functionality.
+- Incorrect reports.
+- Search and filtering problems.
+- Incomplete management workflows.
+- Outdated guidance.
+- UI inconsistencies.
+- Performance issues.
+
+**P3 — Low**
+
+- Minor visual issues.
+- Nonessential refinements.
+- Cosmetic inconsistencies.
+- Low-impact improvements.
+
+Fix P0 and P1 before spending time on cosmetic changes.
+
+## 7.2 Fix navigation and black pages
+
+Correct all confirmed navigation problems.
+
+Ensure that:
+
+- Every button has the correct action.
+- Every route is registered correctly.
+- Correct arguments are passed.
+- Null data is handled.
+- Required pages initialize correctly.
+- Authentication is maintained.
+- Back navigation works.
+- Error states are meaningful.
+
+Retest each corrected route.
+
+## 7.3 Consolidate duplicates
+
+Where duplicated functionality is confirmed:
+
+1. Identify the authoritative implementation.
+2. Check all references.
+3. Identify database and API dependencies.
+4. Consolidate safely.
+5. Preserve existing data.
+6. Remove obsolete references.
+7. Run regression tests.
+
+Do not leave two competing implementations of the same feature.
+
+## 7.4 Correct incomplete deletions
+
+Remove confirmed obsolete UI, routes, permissions, controllers, services, and unused code where safe.
+
+For database changes:
+
+- Review dependencies.
+- Preserve valuable records.
+- Use reversible migrations.
+- Include backup and recovery procedures.
+- Never drop tables containing important historical data without explicit approval.
+
+## 7.5 Complete incomplete features
+
+For every confirmed incomplete feature:
+
+- Identify the original intended behavior.
+- Reuse existing architecture.
+- Complete missing frontend functionality.
+- Complete missing backend functionality.
+- Correct validation.
+- Correct authorization.
+- Correct database operations.
+- Implement error handling.
+- Add appropriate tests.
+
+Do not create unnecessary new functionality.
+
+Do not silently change church operational rules.
+
+## 7.6 Correct database issues
+
+Use safe migrations.
+
+Ensure:
+
+- Relationships remain correct.
+- Existing records remain accessible.
+- Indexes are appropriate.
+- Constraints are consistent.
+- Migration rollback is possible where applicable.
+- Data transformations are verified.
+
+Do not perform uncontrolled database restructuring.
+
+## 7.7 Correct security issues
+
+Fix confirmed vulnerabilities.
+
+Retest permissions using different accounts.
+
+Ensure members cannot access other members' private information, students cannot see unpublished or unauthorized marks, and administrators cannot exceed their assigned permissions.
+
+## 7.8 Improve performance
+
+Correct confirmed:
+
+- N+1 queries.
+- Unnecessary database requests.
+- Large image loading.
+- Inefficient file operations.
+- Excessive network calls.
+- Memory leaks.
+- Unnecessary widget rebuilds.
+- Slow dashboard operations.
+
+Avoid speculative optimization that risks breaking correct functionality.
+
+## 7.9 Update all guidance
+
+Ensure the help system, tutorials, and feature tours correspond to the corrected application.
+
+Remove outdated instructions and incorrect destinations.
+
+## 7.10 Update the central report
+
+For every correction, document:
+
+- Original finding ID.
+- Root cause.
+- Files changed.
+- Database changes.
+- Implementation description.
+- Tests performed.
+- Test results.
+- Remaining risks.
+
+Do not mark a defect FIXED until it has been retested.
+
+---
+
+# PART 8 — FINAL REGRESSION AND RELEASE VERIFICATION
+
+After all approved corrections, repeat the critical workflows.
+
+Do not rely on the earlier tests alone.
+
+## 8.1 Backend verification
+
+Run:
+
+- Existing automated test suites.
+- New regression tests.
+- API integration tests.
+- Authentication tests.
+- Permission tests.
+- Database tests.
+- File upload tests.
+- Business logic tests.
+
+Run appropriate static analysis and code-quality checks.
+
+Investigate failing tests instead of bypassing them.
+
+## 8.2 Flutter verification
+
+Run:
+
+- Flutter analysis.
+- Unit tests.
+- Widget tests.
+- Integration tests where available.
+- Android debug build.
+- Android release build.
+
+Verify the application starts, authenticates, loads its data, and completes the critical workflows.
+
+## 8.3 Web verification
+
+Verify:
+
+- Production frontend build.
+- Backend compatibility.
+- All major routes.
+- API integration.
+- Administrative operations.
+- Browser console.
+- Responsive layouts.
+- Authentication.
+- Authorization.
+
+## 8.4 Database and recovery verification
+
+Verify:
+
+- Migrations.
+- Database schema.
+- Relationships.
+- Test cleanup.
+- Backup availability.
+- Recovery procedure.
+- Existing data preservation.
+
+Do not claim recovery readiness without evidence that the recovery procedure works.
+
+## 8.5 Final compatibility verification
+
+Check compatibility between:
+
+- Backend API.
+- Flutter application.
+- Web application.
+- Database.
+- Uploaded media.
+- Authentication.
+- Notifications.
+
+Ensure that the application and backend versions are compatible.
+
+## 8.6 Release artifact preparation
+
+Prepare the final Android release build if the existing project supports it.
+
+Verify:
+
+- Application ID.
+- Version name.
+- Version code.
+- Signing configuration.
+- Release build.
+- APK installation.
+- Backend compatibility.
+- Permissions.
+- File access.
+- Network access.
+- Startup.
+- Critical user workflows.
+
+Do not expose signing credentials.
+
+Prepare deployment instructions and required release artifacts.
+
+Do not upload the APK to the public website or deploy backend changes until the release is explicitly approved.
+
+---
+
+# PART 9 — FINAL REPORT REQUIREMENTS
+
+Maintain the single central report:
+
+`project-docs/deliverables/OFFICIAL_LAUNCH_COMPLETE_AUDIT.md`
+
+Use these sections:
+
+1. Executive Summary.
+2. Project Architecture and Inventory.
+3. Complete Feature Verification Matrix.
+4. Level 1 — Technical Inspection.
+5. Duplicate and Redundancy Findings.
+6. Legacy and Incomplete Deletion Findings.
+7. Button and Navigation Verification.
+8. Black and Blank Screen Findings.
+9. Database Integrity Audit.
+10. Security Audit.
+11. Level 2 — Real-World Simulation Results.
+12. User and Administrator Simulation.
+13. Mezmur Testing.
+14. Program and Attendance Testing.
+15. Education Testing.
+16. Library Testing.
+17. Magazine Testing.
+18. File Upload and Storage Verification.
+19. Level 3 — Actual Application Testing.
+20. Mobile Testing.
+21. Web and Admin Testing.
+22. Guidance and Onboarding.
+23. Confirmed Defects.
+24. Implemented Corrections.
+25. Regression Testing.
+26. Performance and Reliability.
+27. Backup and Recovery.
+28. Release Build Verification.
+29. Remaining Issues.
+30. Final Launch Readiness Decision.
+
+Every finding must include:
+
+- Finding ID.
+- Severity.
+- Affected module.
+- Exact file location.
+- API/database reference where relevant.
+- Actual behavior.
+- Expected behavior.
+- Root cause.
+- Correction.
+- Verification evidence.
+- Final status.
+
+Use tables where appropriate.
+
+Include exact test commands and meaningful results, not just statements such as "all tests passed."
+
+Keep the report updated during the assignment.
+
+---
+
+# PART 10 — FINAL ACCEPTANCE CRITERIA
+
+The project must not be considered complete until all applicable criteria are addressed.
+
+### Functionality
+
+- All intended modules are accounted for.
+- Core features work end-to-end.
+- No important functionality is merely simulated or mock-based.
+- Data persists correctly.
+- Reports display accurate information.
+- File uploads and downloads work.
+
+### Navigation
+
+- All buttons have correct actions.
+- All intended destinations are correct.
+- No unexplained black or blank pages.
+- No broken routes.
+- Back navigation works.
+
+### Duplication and cleanup
+
+- Accidental duplication is resolved.
+- Obsolete functionality is safely removed where approved.
+- Required functionality is preserved.
+- No important historical data is lost.
+- No unnecessary competing implementations remain.
+
+### Security
+
+- Authentication works.
+- Permissions are enforced.
+- Sensitive information is protected.
+- Uploads are validated.
+- Critical security issues are resolved.
+
+### Real-world operation
+
+- Member management works.
+- Mezmur management works.
+- Programs and attendance work.
+- Education workflows work.
+- Library workflows work.
+- Magazine workflows work.
+- Notifications and communication work.
+
+### Quality
+
+- Critical automated tests pass.
+- Critical manual workflows pass.
+- Flutter and web builds succeed.
+- No unresolved critical crashes.
+- Important performance problems are resolved.
+- Backup and recovery procedures are documented and verified.
+
+### Documentation
+
+- Tutorials are current.
+- Guidance points to the correct pages.
+- Technical documentation reflects the actual implementation.
+- The central audit report is complete.
+
+---
+
+# PART 11 — STOPPING AND APPROVAL RULES
+
+The goal is to finish as much of the engineering work as can safely be completed without waiting for repeated instructions.
+
+Do not stop after Level 1.
+
+Do not stop after Level 2.
+
+Do not stop after Level 3.
+
+Continue through confirmed defect correction, regression testing, and release preparation.
+
+However, pause only when an action genuinely requires my decision, including:
+
+- Ambiguous church business rules.
+- Irreversible data deletion.
+- Sensitive production changes.
+- Destructive database migrations.
+- Changes that could remove valuable historical information.
+- Production deployment.
+- Public release approval.
+
+When blocked, continue unrelated safe work rather than stopping the entire assignment.
+
+Do not ask questions that can be answered by inspecting the existing code, documentation, database schema, or established business logic.
+
+Batch genuinely unresolved decisions into one clearly organized section of the central report.
+
+If a decision is necessary, explain the options, risks, and recommended choice.
+
+---
+
+# PART 12 — FINAL COMPLETION REPORT
+
+When all possible work is complete, provide a concise summary based on the central Markdown report.
+
+Include:
+
+1. Overall project condition before the audit.
+2. Total modules inspected.
+3. Total features verified.
+4. Total defects discovered.
+5. Total defects corrected.
+6. Total duplicates resolved.
+7. Total navigation elements tested.
+8. Total black/blank screen issues found and corrected.
+9. Real-world workflows completed.
+10. Database operations verified.
+11. Automated tests passed and failed.
+12. Mobile and web verification results.
+13. Remaining unresolved issues.
+14. Release build location.
+15. Deployment readiness.
+16. Exact location of the central report.
+
+Assign one final status:
+
+- READY FOR OFFICIAL LAUNCH.
+- READY WITH ACCEPTED MINOR ISSUES.
+- NOT READY — MAJOR ISSUES.
+- NOT READY — CRITICAL ISSUES.
+
+Do not declare the application ready if critical workflows remain broken or unverified.
+
+If deployment has not been approved, clearly state that the application is prepared for release but has not been deployed.
+
+## FINAL INSTRUCTION
+
+Work carefully and independently.
+
+Do not optimize for the number of completed tasks. Optimize for correctness.
+
+Do not leave discovered defects undocumented.
+
+Do not leave straightforward confirmed defects unfixed.
+
+Do not sacrifice existing functionality for a cleaner-looking codebase.
+
+Do not claim success without verification.
+
+The final objective is a complete, stable, secure, consistent, and professionally prepared church platform that can be confidently presented to real church members during its official launch ceremony.
+
+**Finish the investigation, corrections, regression testing, and release preparation. Maintain one consolidated Markdown report throughout the entire process.**

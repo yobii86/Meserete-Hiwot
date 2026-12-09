@@ -16,10 +16,10 @@ final class EduReportCard
     /**
      * Gather report card data for a student.
      */
-    public static function generateData(AuthContext $auth, int $studentId): array
+    public static function generateData(AuthContext $auth, int $studentId, array $filters = []): array
     {
         $isSelf = (int) $auth->id === $studentId;
-        if (! $isSelf && ! $auth->can('education.reports') && ! $auth->can('education.manage') && ! $auth->isAdmin) {
+        if (! $isSelf && ! $auth->isSystem && ! $auth->can('education.reports') && ! $auth->can('education.manage')) {
             $enrolledClasses = DB::table('edu_enrollments')->where('user_id', $studentId)->pluck('class_id')->all();
             $teachesStudent = false;
             if ($enrolledClasses) {
@@ -54,15 +54,23 @@ final class EduReportCard
             $selectCols[] = 'c.level_id';
         }
 
-        $enrollment = DB::table('edu_enrollments as e')
+        $enrollmentQ = DB::table('edu_enrollments as e')
             ->join('edu_classes as c', 'c.id', '=', 'e.class_id')
             ->leftJoin('edu_academic_years as y', 'y.id', '=', 'c.academic_year_id')
             ->leftJoin('edu_terms as t', 't.id', '=', 'c.term_id')
-            ->where('e.user_id', $studentId)
-            ->where('e.status', 'active')
-            ->select($selectCols)
-            ->orderByDesc('e.id')
-            ->first();
+            ->where('e.user_id', $studentId);
+        if (! empty($filters['class_id'])) {
+            $enrollmentQ->where('e.class_id', (int) $filters['class_id']);
+        } else {
+            $enrollmentQ->where('e.status', 'active');
+        }
+        if (! empty($filters['academic_year_id'])) {
+            $enrollmentQ->where('c.academic_year_id', (int) $filters['academic_year_id']);
+        }
+        if (! empty($filters['term_id'])) {
+            $enrollmentQ->where('c.term_id', (int) $filters['term_id']);
+        }
+        $enrollment = $enrollmentQ->select($selectCols)->orderByDesc('e.id')->first();
 
         // Published subject course outcomes
         $courseNameCol = Schema::hasColumn('edu_courses', 'name') ? 'c.name' : 'c.title';
@@ -113,7 +121,25 @@ final class EduReportCard
                     } elseif (Schema::hasColumn('edu_assessments', 'status')) {
                         $q->where('a.status', 'published');
                     }
-                    $avgMark = $q->avg('s.score');
+                    $rows = $q->get(['s.score', 'a.max_score', 'a.weight']);
+                    if ($rows->isNotEmpty()) {
+                        $wSum = 0.0;
+                        $wEarned = 0.0;
+                        $uSum = 0.0;
+                        $uCnt = 0;
+                        foreach ($rows as $r) {
+                            $max = (float) ($r->max_score ?? 100);
+                            $w = (float) ($r->weight ?? 0);
+                            if ($max > 0) {
+                                $pct = ((float) $r->score / $max) * 100.0;
+                                $wEarned += ((float) $r->score / $max) * $w;
+                                $wSum += $w;
+                                $uSum += $pct;
+                                $uCnt++;
+                            }
+                        }
+                        $avgMark = $wSum > 0 ? ($wEarned / $wSum) * 100.0 : ($uCnt > 0 ? $uSum / $uCnt : null);
+                    }
                 }
 
                 $score = $avgMark !== null ? (float) Num::round1($avgMark) : 0.0;
@@ -426,9 +452,9 @@ final class EduReportCard
     /**
      * Generate the complete binary PDF string.
      */
-    public static function generatePdf(AuthContext $auth, int $studentId): string
+    public static function generatePdf(AuthContext $auth, int $studentId, array $filters = []): string
     {
-        $data = self::generateData($auth, $studentId);
+        $data = self::generateData($auth, $studentId, $filters);
         $html = self::renderHtml($data);
 
         $o = new Options();

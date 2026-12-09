@@ -98,10 +98,11 @@ Route::prefix('library')->middleware('mz')->group(function () {
         return Http::ok(Library::saveProgress(Ctx::auth()->id, Ctx::id(), $b));
     });
 
-    // ---- Requests (Legacy / Hold requests) ----
+    // ---- Requests (Physical book borrow requests) ----
     Route::post('books/{id}/request', function () {
         $id = Ctx::id();
         $b = Ctx::body(Z::object([
+            'copy_id' => Z::number()->int()->positive()->nullable()->optional(),
             'quantity' => Z::number()->int()->min(1)->max(20)->optional(),
             'note' => V::optionalText(500),
             'needed_on' => V::dateOnly()->nullable()->optional(),
@@ -110,6 +111,23 @@ Route::prefix('library')->middleware('mz')->group(function () {
     });
     Route::get('requests/me', fn () => Http::page(Library::myRequests(Ctx::auth(), Page::params(Ctx::q()))));
     Route::delete('requests/{id}', fn () => Http::ok(Library::cancel(Ctx::actx(), Ctx::id())));
+
+    // ---- Member Physical Book Loans (My Borrowed Books) ----
+    Route::get('loans/me', function () {
+        $q = Ctx::q();
+        return Http::page(LibraryCirculation::myLoans(Ctx::auth()->id, [
+            'status' => is_string($q['status'] ?? null) ? $q['status'] : null,
+        ], Page::params($q)));
+    });
+    Route::get('loans/me/{id}', fn () => Http::ok(LibraryCirculation::myLoanDetail(Ctx::auth()->id, Ctx::id())));
+    Route::get('loans/me/{id}/signature', function () {
+        $id = Ctx::id();
+        $loan = DB::table('library_loans')->where(['id' => $id, 'user_id' => Ctx::auth()->id])->first();
+        if (! $loan || ! $loan->signature_path) throw \App\Mz\Support\ApiError::notFound('SIGNATURE_NOT_FOUND', 'Signature not found');
+        $abs = Storage::privatePath($loan->signature_path);
+        if (! is_file($abs)) throw \App\Mz\Support\ApiError::notFound('SIGNATURE_NOT_FOUND', 'Signature file not found on disk');
+        return response()->file($abs, ['Content-Type' => 'image/png']);
+    });
 
     // ---- Staff: Categories Management (items.manage / library.circulate) ----
     Route::middleware('mz:any,items.manage,library.circulate,borrowing.manage,education.manage')->group(function () {
@@ -164,11 +182,7 @@ Route::prefix('library')->middleware('mz')->group(function () {
         Route::put('physical-books/{id}', fn () => Http::ok(Library::savePhysicalBook(Ctx::actx(), Ctx::input(), Ctx::id())));
         Route::post('physical-books/{id}/image', fn () => Http::ok(Library::uploadBookCover(Ctx::actx(), Ctx::id(), \App\Mz\Http\Upload::single('image'))));
 
-        Route::delete('books/{id}', function () {
-            $id = Ctx::id();
-            \App\Mz\Services\Items::remove(Ctx::actx(), $id);
-            return Http::ok(null);
-        });
+        Route::delete('books/{id}', fn () => Http::ok(Library::deleteBook(Ctx::actx(), Ctx::id())));
     });
 
     // ---- Librarian Requests (borrowing.manage) ----
@@ -189,6 +203,7 @@ Route::prefix('library')->middleware('mz')->group(function () {
         Route::post('requests/{id}/issue', function () {
             $id = Ctx::id();
             $b = Ctx::body(Z::object([
+                'copy_id' => Z::number()->int()->positive()->nullable()->optional(),
                 'signature' => BorrowSchemas::signature(),
                 'due_on' => V::dateOnly()->optional(),
                 'loan_days' => Z::number()->int()->min(1)->max(365)->optional(),

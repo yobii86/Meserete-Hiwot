@@ -506,46 +506,50 @@ final class EduAssignments
 
         // Maintain immutable version history in edu_submissions and edu_submission_versions
         if (Schema::hasTable('edu_submissions')) {
-            $groupId = null;
-            if (! empty($a->is_group) && ! empty($a->course_id) && Schema::hasTable('edu_group_members') && Schema::hasTable('edu_groups')) {
-                $groupId = DB::table('edu_group_members as gm')
-                    ->join('edu_groups as g', 'g.id', '=', 'gm.group_id')
-                    ->where('gm.user_id', $auth->id)
-                    ->where('g.course_id', $a->course_id)
-                    ->value('g.id');
-            }
+            try {
+                $groupId = null;
+                if (! empty($a->is_group) && ! empty($a->course_id) && Schema::hasTable('edu_group_members') && Schema::hasTable('edu_groups')) {
+                    $groupId = DB::table('edu_group_members as gm')
+                        ->join('edu_groups as g', 'g.id', '=', 'gm.group_id')
+                        ->where('gm.user_id', $auth->id)
+                        ->where('g.course_id', $a->course_id)
+                        ->value('g.id');
+                }
 
-            $primarySub = DB::table('edu_submissions')
-                ->where(['assignment_id' => $id, 'user_id' => $auth->id])
-                ->first();
-            $subData = [
-                'assignment_id' => $id,
-                'user_id' => $auth->id,
-                'group_id' => $groupId,
-                'text' => $row['text_response'],
-                'file' => $file ? $saved['path'] : ($primarySub->file ?? null),
-                'file_name' => $file ? $file->getClientOriginalName() : ($primarySub->file_name ?? null),
-                'is_late' => $row['is_late'],
-                'submitted_at' => $now,
-            ];
-            if ($primarySub) {
-                DB::table('edu_submissions')->where('id', $primarySub->id)->update($subData);
-                $subId = $primarySub->id;
-            } else {
-                $subId = DB::table('edu_submissions')->insertGetId($subData);
-            }
-
-            if (Schema::hasTable('edu_submission_versions')) {
-                DB::table('edu_submission_versions')->insert([
-                    'submission_id' => $subId,
+                $primarySub = DB::table('edu_submissions')
+                    ->where(['assignment_id' => $id, 'user_id' => $auth->id])
+                    ->first();
+                $subData = [
+                    'assignment_id' => $id,
+                    'user_id' => $auth->id,
+                    'group_id' => $groupId,
                     'text' => $row['text_response'],
                     'file' => $file ? $saved['path'] : ($primarySub->file ?? null),
                     'file_name' => $file ? $file->getClientOriginalName() : ($primarySub->file_name ?? null),
-                    'submitted_at' => $now,
                     'is_late' => $row['is_late'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
+                    'submitted_at' => $now,
+                ];
+                if ($primarySub) {
+                    DB::table('edu_submissions')->where('id', $primarySub->id)->update($subData);
+                    $subId = $primarySub->id;
+                } else {
+                    $subId = DB::table('edu_submissions')->insertGetId($subData);
+                }
+
+                if (Schema::hasTable('edu_submission_versions')) {
+                    DB::table('edu_submission_versions')->insert([
+                        'submission_id' => $subId,
+                        'text' => $row['text_response'],
+                        'file' => $file ? $saved['path'] : ($primarySub->file ?? null),
+                        'file_name' => $file ? $file->getClientOriginalName() : ($primarySub->file_name ?? null),
+                        'submitted_at' => $now,
+                        'is_late' => $row['is_late'],
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            } catch (\Throwable) {
+                // Legacy mirror must not fail primary edu_assignment_submissions persistence.
             }
         }
 
@@ -554,14 +558,20 @@ final class EduAssignments
             ->first();
 
         // Notify teacher of submission
-        Notifications::createForUsers([(int) $a->teacher_id], [
-            'type' => 'education',
-            'title' => "የተማሪ የቤት ሥራ ምላሽ: {$a->title}",
-            'body' => "ተማሪ {$auth->user?->full_name} ለ'{$a->title}' ምላሽ አስገብቷል።",
-            'entityType' => 'edu_assignment',
-            'entityId' => $id,
-            'dedupeKey' => fn (int $uid) => "edu_sub:{$id}:{$auth->id}:" . date('YmdH'),
-        ]);
+        if (! empty($a->teacher_id) && DB::table('users')->where('id', (int) $a->teacher_id)->exists()) {
+            try {
+                Notifications::createForUsers([(int) $a->teacher_id], [
+                    'type' => 'education',
+                    'title' => "የተማሪ የቤት ሥራ ምላሽ: {$a->title}",
+                    'body' => "ተማሪ {$auth->fullName} ለ'{$a->title}' ምላሽ አስገብቷል።",
+                    'entityType' => 'edu_assignment',
+                    'entityId' => $id,
+                    'dedupeKey' => fn (int $uid) => "edu_sub:{$id}:{$auth->id}:" . date('YmdH'),
+                ]);
+            } catch (\Throwable) {
+                // Notification failure must not abort a valid submission.
+            }
+        }
 
         return self::serializeSubmission($sub, true);
     }

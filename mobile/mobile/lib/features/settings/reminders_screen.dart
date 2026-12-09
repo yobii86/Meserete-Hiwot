@@ -12,6 +12,7 @@ import '../../services/reminder_service.dart';
 import '../../widgets/brand.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/states.dart';
+import '../guidance/contextual_help_sheet.dart';
 import 'account_screens.dart' show showReminderEditor;
 
 /// Screen for managing all scheduled reminders (Task 6).
@@ -23,17 +24,33 @@ class RemindersManagementScreen extends ConsumerStatefulWidget {
   ConsumerState<RemindersManagementScreen> createState() => _RemindersManagementScreenState();
 }
 
-class _RemindersManagementScreenState extends ConsumerState<RemindersManagementScreen> {
+class _RemindersManagementScreenState extends ConsumerState<RemindersManagementScreen>
+    with WidgetsBindingObserver {
   int _tabIndex = 0; // 0: All, 1: Programs, 2: Education / Library, 3: Personal
   bool _notificationsOk = true;
   bool _exactAlarmsOk = true;
   bool _fullScreenOk = true;
+  bool _overlayOk = true;
   bool _batteryOk = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkPermissions();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkPermissions();
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -41,6 +58,7 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
       final notifs = await ref.read(localNotificationsProvider).notificationsEnabled();
       bool exact = true;
       bool fullScreen = true;
+      bool overlay = true;
       bool battery = true;
       try {
         const channel = MethodChannel('mezmur/settings');
@@ -50,16 +68,61 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
       try {
         const alarmChan = MethodChannel('mezmur/alarm');
         fullScreen = await alarmChan.invokeMethod<bool>('canUseFullScreenIntent') ?? true;
+        overlay = await alarmChan.invokeMethod<bool>('canDrawOverlays') ?? true;
       } catch (_) {}
       if (mounted) {
         setState(() {
           _notificationsOk = notifs;
           _exactAlarmsOk = exact;
           _fullScreenOk = fullScreen;
+          _overlayOk = overlay;
           _batteryOk = battery;
         });
       }
     } catch (_) {}
+  }
+
+  Future<bool> _ensureBackgroundAlarmPermissions(BuildContext context) async {
+    await _checkPermissions();
+    if (_overlayOk && _fullScreenOk) return true;
+    if (!context.mounted) return true;
+    final isEn = context.l10n.isEn;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isEn ? 'Allow Alarm Screen Over Apps' : 'ማንቂያው በሌሎች መተግበሪያዎች ላይ እንዲከፈት ፍቀድ'),
+        content: Text(
+          isEn
+              ? 'To open the full reminder alarm page automatically while another app is running or on the lock screen, please allow "Appear on top" and "Full screen alarm" permissions.'
+              : 'ሌላ መተግበሪያ እየተጠቀሙ ወይም ስልኩ ተቆልፎ እያለ የማንቂያ ገጹ በቀጥታ እንዲከፈት፣ "በሌሎች መተግበሪያዎች ላይ አሳይ" እና "የሙሉ ገጽ ፈቃድ" ያብሩ።',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('continue'),
+            child: Text(isEn ? 'Continue Anyway' : 'ለጊዜው እለፍ'),
+          ),
+          if (!_overlayOk)
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop('overlay'),
+              child: Text(isEn ? 'Allow Over Apps' : 'በሌሎች ላይ ፍቀድ'),
+            ),
+          if (_overlayOk && !_fullScreenOk)
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop('fullscreen'),
+              child: Text(isEn ? 'Allow Full Screen' : 'ሙሉ ገጽ ፍቀድ'),
+            ),
+        ],
+      ),
+    );
+    if (action == 'overlay') {
+      await const MethodChannel('mezmur/alarm').invokeMethod('openOverlaySettings');
+      return false;
+    }
+    if (action == 'fullscreen') {
+      await const MethodChannel('mezmur/alarm').invokeMethod('openFullScreenIntentSettings');
+      return false;
+    }
+    return action == 'continue';
   }
 
   @override
@@ -79,10 +142,13 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
       appBar: AppBar(
         title: Text(isEn ? 'Reminders' : 'ማስታወሻዎች'),
         actions: [
+          const ContextualHelpButton(screenRoute: '/settings/reminders'),
           IconButton(
             icon: const Icon(Icons.alarm_on_rounded),
             tooltip: isEn ? 'Test Real Alarm (3s)' : 'የእውነተኛ ማንቂያ ሙከራ (3 ሰከንድ)',
             onPressed: () async {
+              final ok = await _ensureBackgroundAlarmPermissions(context);
+              if (!ok || !context.mounted) return;
               try {
                 const channel = MethodChannel('mezmur/alarm');
                 await channel.invokeMethod('testAlarm', {'delaySeconds': 3});
@@ -107,11 +173,16 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
         foregroundColor: Colors.black,
         icon: const Icon(Icons.add_alert_rounded),
         label: Text(isEn ? 'New Reminder' : 'አዲስ ማስታወሻ'),
-        onPressed: () => showReminderEditor(context, ref),
+        onPressed: () async {
+          await _ensureBackgroundAlarmPermissions(context);
+          if (context.mounted) {
+            showReminderEditor(context, ref);
+          }
+        },
       ),
       body: Column(
         children: [
-          if (!_notificationsOk || !_exactAlarmsOk || !_fullScreenOk || !_batteryOk)
+          if (!_notificationsOk || !_exactAlarmsOk || !_fullScreenOk || !_overlayOk || !_batteryOk)
             Container(
               margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               padding: const EdgeInsets.all(12),
@@ -161,6 +232,15 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
                     ),
                     const SizedBox(height: 4),
                   ],
+                  if (!_overlayOk) ...[
+                    Text(
+                      isEn
+                          ? '• "Appear on top" permission is needed to open the alarm page while another app is running.'
+                          : '• ሌላ መተግበሪያ እየተጠቀሙ የማንቂያ ገጹ እንዲከፈት "በሌሎች መተግበሪያዎች ላይ አሳይ" ፈቃድ ያስፈልጋል።',
+                      style: context.sans(12, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   if (!_batteryOk) ...[
                     Text(
                       isEn
@@ -201,6 +281,16 @@ class _RemindersManagementScreenState extends ConsumerState<RemindersManagementS
                           label: Text(isEn ? 'Full Screen Alarm' : 'የሙሉ ገጽ ፈቃድ'),
                           onPressed: () async {
                             const MethodChannel('mezmur/alarm').invokeMethod('openFullScreenIntentSettings');
+                            await Future.delayed(const Duration(seconds: 1));
+                            _checkPermissions();
+                          },
+                        ),
+                      if (!_overlayOk)
+                        ActionChip(
+                          avatar: const Icon(Icons.layers_rounded, size: 16),
+                          label: Text(isEn ? 'Appear on Top' : 'በሌሎች ላይ አሳይ'),
+                          onPressed: () async {
+                            const MethodChannel('mezmur/alarm').invokeMethod('openOverlaySettings');
                             await Future.delayed(const Duration(seconds: 1));
                             _checkPermissions();
                           },

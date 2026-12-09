@@ -43,7 +43,7 @@ class ApiClient {
               receiveTimeout: AppConfig.receiveTimeout,
               headers: {
                 'Accept': 'application/json',
-                'User-Agent': 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+                if (!kIsWeb) 'User-Agent': 'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
               },
             )) {
     final cachedCookie = _store.imunifyCookie;
@@ -192,7 +192,9 @@ class ApiClient {
     // An expired or unreadable access token is simply replaced: the session itself goes on.
     final refreshable = res?.statusCode == 401 && (code == 'TOKEN_EXPIRED' || code == 'INVALID_TOKEN') && !isRetry && _store.refreshToken != null;
     if (!refreshable) {
-      if (res?.statusCode == 401 && ApiException.sessionEndingCodes.contains(code)) {
+      if (res?.statusCode == 401 &&
+          (ApiException.sessionEndingCodes.contains(code) ||
+              (code == 'TOKEN_EXPIRED' && _store.refreshToken == null))) {
         onSessionExpired?.call();
       }
       if (res?.statusCode == 403 && e.requestOptions.path != '/me' && !e.requestOptions.path.contains('/auth/login')) onForbidden?.call();
@@ -338,6 +340,7 @@ class ApiClient {
     required String filePath,
     Uint8List? fileBytes,
     String? filename,
+    String fileField = 'file',
     Map<String, dynamic>? fields,
     T Function(dynamic data)? parse,
     void Function(double)? onProgress,
@@ -364,7 +367,7 @@ class ApiClient {
 
           final form = FormData.fromMap({
             ...?fields,
-            'file': multipart,
+            fileField: multipart,
           });
           final result = await dio.post(
             path,

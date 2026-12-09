@@ -36,13 +36,31 @@ class MemberFilter {
     this.profession,
     this.professionOther,
     this.employmentStatus,
+    this.subCity,
+    this.neighborhood,
+    this.marriageType,
+    this.priesthoodRank,
+    this.theologyEducation,
+    this.secularEducation,
+    this.employerType,
+    this.pledgeConfirmed,
+    this.hasChurchService,
   });
 
   // Personal
   final String? gender;
   final String? maritalStatus;
+  final String? marriageType;
+  final String? subCity;
+  final String? neighborhood;
   final int? ageMin;
   final int? ageMax;
+  // Spiritual & Education
+  final String? priesthoodRank;
+  final String? theologyEducation;
+  final String? secularEducation;
+  final bool? hasChurchService;
+  final bool? pledgeConfirmed;
   // Membership
   final String? memberGroup;
   final String? memberType;
@@ -63,11 +81,20 @@ class MemberFilter {
   final String? profession;
   final String? professionOther;
   final String? employmentStatus;
+  final String? employerType;
 
   /// Typed values (bulk-target body).
   Json toBody() => {
         'gender': ?gender,
         'marital_status': ?maritalStatus,
+        'marriage_type': ?marriageType,
+        'sub_city': ?subCity,
+        'neighborhood': ?neighborhood,
+        'priesthood_rank': ?priesthoodRank,
+        'theology_education': ?theologyEducation,
+        'secular_education': ?secularEducation,
+        'has_church_service': ?hasChurchService,
+        'pledge_confirmed': ?pledgeConfirmed,
         'age_min': ?ageMin,
         'age_max': ?ageMax,
         'member_group': ?memberGroup,
@@ -85,6 +112,7 @@ class MemberFilter {
         'profession': ?profession,
         'profession_other': ?professionOther,
         'employment_status': ?(employmentStatus ?? memberType),
+        'employer_type': ?employerType,
       };
 
   /// Query-string values (GET lists): booleans and numbers as text; can_login is a list-only filter.
@@ -102,15 +130,68 @@ class MemberFilter {
   int get hashCode => toQuery().toString().hashCode;
 }
 
+const _priesthoodOpts = {
+  'qes': 'ቄስ',
+  'deacon': 'ዲያቆን',
+  'none': 'የለኝም',
+  'other': 'ሌላ',
+};
+
+const _theologyOpts = {
+  'masters': 'ቲዎሎጂ ማስተርስ',
+  'degree': 'ቲዎሎጂ ዲግሪ',
+  'diploma': 'ቲዎሎጂ ዲፕሎማ',
+  'certificate': 'ቲዎሎጂ ሰርተፊኬት',
+  'ss_7': 'የሰ/ት/ቤት 7ኛ ክፍል',
+  'ss_8': 'የሰ/ት/ቤት 8ኛ ክፍል',
+  'ss_9': 'የሰ/ት/ቤት 9ኛ ክፍል',
+  'ss_10': 'የሰ/ት/ቤት 10ኛ ክፍል',
+  'ss_11': 'የሰ/ት/ቤት 11ኛ ክፍል',
+  'ss_12': 'የሰ/ት/ቤት 12ኛ ክፍል',
+  'none': 'የለኝም',
+  'other': 'ሌላ',
+};
+
+const _secularOpts = {
+  'doctorate': 'ዶክትሬት',
+  'masters': 'ማስተርስ',
+  'degree': 'ዲግሪ',
+  'diploma': 'ዲፕሎማ',
+  'certificate': 'ሰርተፊኬት',
+  'none': 'የለኝም',
+  'other': 'ሌላ',
+};
+
+const _employerOpts = {
+  'private': 'ሠራተኛ / የግል',
+  'government': 'ሠራተኛ / የመንግሥት',
+  'student': 'ተማሪ',
+  'other': 'ሌላ',
+};
+
+const _marriageOpts = {
+  'teklil': 'ተክሊል',
+  'kurban': 'ቁርባን',
+  'other': 'ሌላ',
+};
+
 /// The active filters as short labels (shown as chips above a list).
 List<String> memberFilterLabels(AppLocalizations l, MemberFilter f) => [
       if (f.gender != null) f.gender == 'male' ? l.male : l.female,
       if (f.maritalStatus != null) f.maritalStatus == 'married' ? l.married : l.single,
+      if (f.marriageType != null) 'ጋብቻ: ${_marriageOpts[f.marriageType] ?? f.marriageType}',
+      if (f.subCity != null) 'ክ/ከተማ: ${f.subCity}',
+      if (f.neighborhood != null) 'ሰፈር: ${f.neighborhood}',
       if (f.ageMin != null || f.ageMax != null) '${l.fAge} ${f.ageMin ?? 0}–${f.ageMax ?? '…'}',
       if (f.memberGroup != null) memberGroupLabel(l, f.memberGroup),
       if (f.memberType != null) f.memberType == 'student' ? l.memberStudent : l.memberWorker,
       if (f.membershipStatus != null) membershipStatusLabel(l, f.membershipStatus),
       if (f.spiritualLevel != null) '${l.spiritualLevel} ${f.spiritualLevel}',
+      if (f.priesthoodRank != null) 'ክህነት: ${_priesthoodOpts[f.priesthoodRank] ?? f.priesthoodRank}',
+      if (f.theologyEducation != null) 'መንፈሳዊ: ${_theologyOpts[f.theologyEducation] ?? f.theologyEducation}',
+      if (f.secularEducation != null) 'ዓለማዊ: ${_secularOpts[f.secularEducation] ?? f.secularEducation}',
+      if (f.hasChurchService != null) f.hasChurchService! ? 'አገልግሎት: አለው' : 'አገልግሎት: የለውም',
+      if (f.pledgeConfirmed != null) f.pledgeConfirmed! ? 'ቃል ኪዳን: የተረጋገጠ' : 'ቃል ኪዳን: ያልተረጋገጠ',
       if (f.accountType != null) f.accountType == 'admin' ? l.adminBadge : l.fMembersOnly,
       if (f.canLogin != null) f.canLogin! ? l.canLogin : l.cannotLogin,
       if (f.hasDevice != null) f.hasDevice! ? l.fHasDevice : l.fNoDevice,
@@ -122,6 +203,7 @@ List<String> memberFilterLabels(AppLocalizations l, MemberFilter f) => [
       if (f.profession != null) 'ሙያ: ${f.profession}',
       if (f.professionOther != null) 'ሌላ: ${f.professionOther}',
       if (f.employmentStatus != null) f.employmentStatus == 'student' ? l.memberStudent : l.memberWorker,
+      if (f.employerType != null) 'መተዳደሪያ: ${_employerOpts[f.employerType] ?? f.employerType}',
     ];
 
 /// Opens the categorized filter sheet; returns the new filter (null = closed without applying).
@@ -163,10 +245,36 @@ class _MemberFilterSheetState extends ConsumerState<_MemberFilterSheet> {
   late final String? _profession = widget.initial.profession;
   late final String? _professionOther = widget.initial.professionOther;
   late String? _employmentStatus = widget.initial.employmentStatus ?? widget.initial.memberType;
+  late String? _employerType = widget.initial.employerType;
+  late String? _marriageType = widget.initial.marriageType;
+  late String? _priesthoodRank = widget.initial.priesthoodRank;
+  late String? _theologyEducation = widget.initial.theologyEducation;
+  late String? _secularEducation = widget.initial.secularEducation;
+  late bool? _hasChurchService = widget.initial.hasChurchService;
+  late bool? _pledgeConfirmed = widget.initial.pledgeConfirmed;
+  late final _subCityCtrl = TextEditingController(text: widget.initial.subCity ?? '');
+  late final _neighborhoodCtrl = TextEditingController(text: widget.initial.neighborhood ?? '');
+
+  @override
+  void dispose() {
+    _subCityCtrl.dispose();
+    _neighborhoodCtrl.dispose();
+    super.dispose();
+  }
+
+  String? _trimmed(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
   MemberFilter get _value => MemberFilter(
         gender: _gender,
         maritalStatus: _marital,
+        marriageType: _marriageType,
+        subCity: _trimmed(_subCityCtrl),
+        neighborhood: _trimmed(_neighborhoodCtrl),
+        priesthoodRank: _priesthoodRank,
+        theologyEducation: _theologyEducation,
+        secularEducation: _secularEducation,
+        hasChurchService: _hasChurchService,
+        pledgeConfirmed: _pledgeConfirmed,
         ageMin: _age == null || _age!.start <= 0 ? null : _age!.start.round(),
         ageMax: _age == null || _age!.end >= 80 ? null : _age!.end.round(),
         memberGroup: _group,
@@ -184,6 +292,7 @@ class _MemberFilterSheetState extends ConsumerState<_MemberFilterSheet> {
         profession: _profession,
         professionOther: _professionOther,
         employmentStatus: _employmentStatus,
+        employerType: _employerType,
       );
 
   Widget _section(String title, IconData icon, List<Widget> children) => Padding(
@@ -231,6 +340,25 @@ class _MemberFilterSheetState extends ConsumerState<_MemberFilterSheet> {
               _section(l.fPersonal, Icons.person_outline_rounded, [
                 _choices(l.gender, _gender, [('male', l.male), ('female', l.female)], (v) => _gender = v),
                 _choices(l.maritalSection, _marital, [('married', l.married), ('single', l.single)], (v) => _marital = v),
+                _choices('የጋብቻ ሁኔታ', _marriageType, [for (final e in _marriageOpts.entries) (e.key, e.value)], (v) => _marriageType = v),
+                Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _subCityCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(labelText: 'ክፍለ ከተማ', isDense: true),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _neighborhoodCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(labelText: 'ሰፈር', isDense: true),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 8),
                 Row(children: [
                   Text(l.fAge, style: context.sans(12, color: context.palette.muted)),
                   const Spacer(),
@@ -245,6 +373,13 @@ class _MemberFilterSheetState extends ConsumerState<_MemberFilterSheet> {
                   onChanged: (v) => setState(() => _age = v),
                 ),
               ]),
+              _section('መንፈሳዊ እና ዓለማዊ ትምህርት', Icons.menu_book_outlined, [
+                _choices('የክህነት ደረጃ', _priesthoodRank, [for (final e in _priesthoodOpts.entries) (e.key, e.value)], (v) => _priesthoodRank = v),
+                _choices('የመንፈሳዊ ትምህርት ደረጃ', _theologyEducation, [for (final e in _theologyOpts.entries) (e.key, e.value)], (v) => _theologyEducation = v),
+                _choices('የዓለማዊ ትምህርት ደረጃ', _secularEducation, [for (final e in _secularOpts.entries) (e.key, e.value)], (v) => _secularEducation = v),
+                _choices('የቤተ ክርስቲያን አገልግሎት', _hasChurchService, const [(true, 'አለው'), (false, 'የለውም')], (v) => _hasChurchService = v),
+                _choices('የአባልነት ቃል ኪዳን', _pledgeConfirmed, const [(true, 'የተረጋገጠ'), (false, 'ያልተረጋገጠ')], (v) => _pledgeConfirmed = v),
+              ]),
               _section(l.fMembership, Icons.badge_outlined, [
                 _choices(l.memberGroup, _group, [for (final g in MemberGroups.keys(activeOnly: false)) (g, memberGroupLabel(l, g))], (v) => _group = v),
                 _choices(l.memberTypeLabel, _type, [('student', l.memberStudent), ('worker', l.memberWorker)], (v) => _type = v),
@@ -252,6 +387,7 @@ class _MemberFilterSheetState extends ConsumerState<_MemberFilterSheet> {
                 _choices(l.spiritualLevel, _level, [for (var i = 1; i <= 5; i++) (i, '$i')], (v) => _level = v),
               ]),
               _section('ሙያ እና የሥራ ሁኔታ (Profession & Work)', Icons.work_outline_rounded, [
+                _choices('የመተዳደሪያ ዐይነት', _employerType, [for (final e in _employerOpts.entries) (e.key, e.value)], (v) => _employerType = v),
                 _choices('የሥራ ሁኔታ', _employmentStatus, [('student', l.memberStudent), ('worker', l.memberWorker)], (v) => _employmentStatus = v),
                 _choices('የሙያ ዘርፍ', _professionCategory, [
                   ('ቴክኖሎጂ እና ኢንጂነሪንግ (Technology & Engineering)', 'ቴክኖሎጂ'),
